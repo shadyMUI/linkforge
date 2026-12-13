@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import uniffi.linkforge_core.RemoteFileEntry
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Lists phone folders and moves file bytes for the desktop.
@@ -21,7 +22,11 @@ import java.io.RandomAccessFile
 object FileStore {
 
     private const val TAG = "LinkForgeFiles"
+    private const val NAME_TAKEN = "A file with this name already exists."
     private const val MAX_ENTRIES = 2000
+
+    /** Unfinished uploads by transfer id. */
+    private val uploads = ConcurrentHashMap<String, File>()
 
     /** One folder listing. */
     data class Listing(
@@ -102,27 +107,58 @@ object FileStore {
     /**
      * Write one chunk at `offset`; returns the new file size.
      *
-     * The last chunk sets the final length, so an upload never leaves old
-     * bytes behind.
+     * Bytes go to a hidden `.part` file. Only the last chunk gives it the real
+     * name, so a broken upload never leaves half a file, and a file that
+     * already has this name is never replaced.
      */
     fun writeChunk(
+        transferId: String,
         targetDir: String,
         fileName: String,
         offset: Long,
         data: ByteArray,
         last: Boolean,
     ): Long {
-        val dir = resolveOrCreateDir(targetDir)
-        val name = cleanName(fileName)
-        val file = File(dir, name)
-        RandomAccessFile(file, "rw").use { handle ->
-            handle.seek(offset)
-            handle.write(data)
-            if (last) {
-                handle.setLength(offset + data.size)
+        val target = File(resolveOrCreateDir(targetDir), cleanName(fileName))
+        val part = if (offset == 0L) {
+            if (target.exists()) {
+                error(NAME_TAKEN)
             }
+            val id = transferId.filter { it.isLetterOrDigit() }.take(64)
+            File(target.parentFile, ".linkforge-$id.part").also { uploads[transferId] = it }
+        } else {
+            uploads[transferId] ?: error("The upload was interrupted. Try again.")
+        }
+        try {
+            RandomAccessFile(part, "rw").use { handle ->
+                handle.seek(offset)
+                handle.write(data)
+                if (last) {
+                    handle.setLength(offset + data.size)
+                }
+            }
+            if (last) {
+                if (target.exists()) {
+                    error(NAME_TAKEN)
+                }
+                if (!part.renameTo(target)) {
+                    error("Cannot save this file.")
+                }
+                uploads.remove(transferId)
+            }
+        } catch (error: Exception) {
+            uploads.remove(transferId)
+            part.delete()
+            throw error
         }
         return offset + data.size
+    }
+
+    /** Remove the uploads that the closed session left unfinished. */
+    fun discardUploads() {
+        for (id in uploads.keys.toList()) {
+            uploads.remove(id)?.delete()
+        }
     }
 
     /** Rename one file or folder in its own folder; returns the new path. */
@@ -131,7 +167,7 @@ object FileStore {
         val parent = entry.parentFile ?: error("This file is not available.")
         val target = File(parent, cleanName(newName))
         if (target.exists()) {
-            error("A file with this name already exists.")
+            error(NAME_TAKEN)
         }
         if (!entry.renameTo(target)) {
             error("Cannot rename this file.")

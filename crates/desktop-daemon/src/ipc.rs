@@ -182,12 +182,32 @@ pub enum IpcError {
     Empty,
 }
 
+/// Open the daemon pipe. The window sends several requests at once, and Windows
+/// answers "all pipe instances are busy" until the daemon opens the next one.
+#[cfg(windows)]
+async fn open_pipe(
+    name: &str,
+) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient> {
+    const ERROR_PIPE_BUSY: i32 = 231;
+
+    let mut attempts = 0;
+    loop {
+        match tokio::net::windows::named_pipe::ClientOptions::new().open(name) {
+            Err(err) if err.raw_os_error() == Some(ERROR_PIPE_BUSY) && attempts < 200 => {
+                attempts += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            other => return other,
+        }
+    }
+}
+
 /// Send one request and read one response.
 pub async fn call(request: &Request) -> Result<Response, IpcError> {
     #[cfg(windows)]
     {
-        let stream = tokio::net::windows::named_pipe::ClientOptions::new()
-            .open(WINDOWS_PIPE)
+        let stream = open_pipe(WINDOWS_PIPE)
+            .await
             .map_err(IpcError::Unavailable)?;
         return roundtrip(stream, request).await;
     }
@@ -223,28 +243,58 @@ where
     Ok(serde_json::from_str(line.trim_end())?)
 }
 
+/// Create the first pipe instance. It fails while another daemon owns the name,
+/// so two daemons can never answer the same window. The short retry covers a
+/// daemon that has just stopped.
+#[cfg(windows)]
+async fn claim_pipe(
+    name: &str,
+) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeServer> {
+    use tokio::net::windows::named_pipe::ServerOptions;
+
+    for _ in 0..8 {
+        match ServerOptions::new().first_pipe_instance(true).create(name) {
+            Ok(server) => return Ok(server),
+            Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AddrInUse,
+        "another linkforge daemon is already running",
+    ))
+}
+
 /// Run the daemon-side IPC server forever.
 #[cfg(windows)]
 pub async fn serve(daemon: Arc<Daemon>) -> std::io::Result<()> {
     use std::time::Duration;
     use tokio::net::windows::named_pipe::ServerOptions;
 
+    let mut server = claim_pipe(WINDOWS_PIPE).await?;
     loop {
-        let server = match ServerOptions::new().create(WINDOWS_PIPE) {
-            Ok(server) => server,
-            Err(err) => {
-                tracing::warn!(%err, "cannot create IPC pipe; retrying");
-                tokio::time::sleep(Duration::from_millis(250)).await;
-                continue;
+        let connected = server.connect().await;
+        // Open the next instance before this one is served, so the name always
+        // exists and the window never sees a missing daemon.
+        let next = loop {
+            match ServerOptions::new().create(WINDOWS_PIPE) {
+                Ok(next) => break next,
+                Err(err) => {
+                    tracing::warn!(%err, "cannot create IPC pipe; retrying");
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                }
             }
         };
-        if let Err(err) = server.connect().await {
+        let current = std::mem::replace(&mut server, next);
+        if let Err(err) = connected {
             tracing::debug!(%err, "IPC client did not connect");
             continue;
         }
         let daemon = Arc::clone(&daemon);
         tokio::spawn(async move {
-            handle(daemon, server).await;
+            handle(daemon, current).await;
         });
     }
 }
@@ -439,5 +489,27 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
             Ok(path) => Response::FileSaved { path },
             Err(message) => Response::Error { message },
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pong_reply_uses_the_name_the_window_reads() {
+        let json = serde_json::to_string(&Response::Pong { rtt_ms: 8 }).unwrap();
+        assert_eq!(json, r#"{"type":"pong","rtt_ms":8}"#);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_second_daemon_cannot_claim_the_pipe() {
+        let name = format!(r"\\.\pipe\linkforge-test-{}", std::process::id());
+        let first = claim_pipe(&name).await.unwrap();
+        let second = claim_pipe(&name).await.unwrap_err();
+        assert_eq!(second.kind(), std::io::ErrorKind::AddrInUse);
+        drop(first);
+        assert!(claim_pipe(&name).await.is_ok());
     }
 }

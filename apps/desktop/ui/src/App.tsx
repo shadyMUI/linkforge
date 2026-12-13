@@ -61,6 +61,9 @@ const PAIRING_SECONDS = 120;
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  // `offline` follows the poll; `error` keeps the last failed action until the
+  // user closes it or an action succeeds.
+  const [offline, setOffline] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [latency, setLatency] = useState<number | null>(null);
@@ -68,16 +71,16 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     if (!isDesktop()) {
-      setError("This page must run inside the LinkForge desktop app.");
+      setOffline("This page must run inside the LinkForge desktop app.");
       return;
     }
     try {
       const next = await getSnapshot();
       setSnapshot(next);
-      setError(null);
+      setOffline(null);
     } catch (failure) {
       setSnapshot(null);
-      setError(messageOf(failure));
+      setOffline(messageOf(failure));
     }
   }, []);
 
@@ -339,17 +342,29 @@ export default function App() {
           </div>
           <div className={session ? "status-chip live" : "status-chip"}>
             <span className="status-dot" />
-            {session ? "Connected" : error ? "Offline" : "Waiting"}
+            {session ? "Connected" : offline ? "Offline" : "Waiting"}
           </div>
         </header>
 
-        {error && (
+        {offline && (
           <div className="banner" role="alert">
             <div>
               <strong>Daemon not reachable.</strong>
-              <span>{error}</span>
+              <span>{offline}</span>
             </div>
             <code>linkforge-daemon run</code>
+          </div>
+        )}
+
+        {error && !offline && (
+          <div className="banner" role="alert">
+            <div>
+              <strong>That did not work.</strong>
+              <span>{error}</span>
+            </div>
+            <button className="ghost small" onClick={() => setError(null)}>
+              Close
+            </button>
           </div>
         )}
 

@@ -202,6 +202,7 @@ class SessionController(
                 NotificationRelay.setSink(null)
                 SmsStore.setSink(null)
                 mirror.onSessionClosed()
+                FileStore.discardUploads()
                 probeJob?.cancel()
                 probeJob = null
                 handle = null
@@ -471,6 +472,7 @@ class SessionController(
                 scope.launch {
                     val written = try {
                         FileStore.writeChunk(
+                            event.transferId,
                             event.targetDir,
                             event.fileName,
                             event.offset.toLong(),
@@ -583,6 +585,7 @@ class SessionController(
         NotificationRelay.setSink(null)
         SmsStore.setSink(null)
         mirror.onSessionClosed()
+        FileStore.discardUploads()
         probeJob?.cancel()
         probeJob = null
         val current = handle ?: return

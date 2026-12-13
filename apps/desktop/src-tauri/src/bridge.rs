@@ -6,7 +6,9 @@
 
 use serde_json::{json, Value};
 
-const MAX_LINE: usize = 1024 * 1024;
+/// Image bytes travel as JSON numbers, up to four characters per byte, and the
+/// phone may send 16 MiB in one control message.
+const MAX_LINE: usize = 64 * 1024 * 1024;
 
 /// Read the daemon state.
 #[tauri::command]
@@ -228,13 +230,16 @@ pub async fn pick_file() -> Result<Option<String>, String> {
 /// Measure one round trip through the daemon.
 #[tauri::command]
 pub async fn ping() -> Result<u64, String> {
-    let response = request(json!({ "cmd": "ping" })).await?;
+    round_trip(&request(json!({ "cmd": "ping" })).await?)
+}
+
+fn round_trip(response: &Value) -> Result<u64, String> {
     match response.get("type").and_then(Value::as_str) {
         Some("pong") => response
-            .get("rttMs")
+            .get("rtt_ms")
             .and_then(Value::as_u64)
             .ok_or_else(|| "daemon returned no latency".to_owned()),
-        Some("error") => Err(error_message(&response)),
+        Some("error") => Err(error_message(response)),
         _ => Err("daemon returned an unexpected reply".to_owned()),
     }
 }
@@ -276,13 +281,33 @@ async fn request(payload: Value) -> Result<Value, String> {
     roundtrip(bytes).await
 }
 
+/// Open the daemon pipe. The window sends several requests at once, and Windows
+/// answers "all pipe instances are busy" until the daemon opens the next one.
+#[cfg(windows)]
+async fn open_pipe(
+    name: &str,
+) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient> {
+    const ERROR_PIPE_BUSY: i32 = 231;
+
+    let mut attempts = 0;
+    loop {
+        match tokio::net::windows::named_pipe::ClientOptions::new().open(name) {
+            Err(err) if err.raw_os_error() == Some(ERROR_PIPE_BUSY) && attempts < 200 => {
+                attempts += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            other => return other,
+        }
+    }
+}
+
 #[cfg(windows)]
 async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
     const PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
-    let stream = tokio::net::windows::named_pipe::ClientOptions::new()
-        .open(PIPE)
+    let stream = open_pipe(PIPE)
+        .await
         .map_err(|err| format!("daemon is not running: {err}"))?;
     let (read_half, mut write_half) = tokio::io::split(stream);
     write_half
@@ -368,6 +393,33 @@ mod tests {
     fn saved_path_reply_is_unwrapped() {
         let response = json!({ "type": "file_saved", "path": "C:\\Temp\\a.txt" });
         assert_eq!(saved_path(&response).unwrap(), "C:\\Temp\\a.txt");
+    }
+
+    #[test]
+    fn pong_reply_is_unwrapped() {
+        // Same bytes the daemon test `pong_reply_uses_the_name_the_window_reads`
+        // expects from the other side of the pipe.
+        let response: Value = serde_json::from_str(r#"{"type":"pong","rtt_ms":8}"#).unwrap();
+        assert_eq!(round_trip(&response).unwrap(), 8);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_busy_pipe_is_tried_again() {
+        use tokio::net::windows::named_pipe::ServerOptions;
+
+        let name = format!(r"\\.\pipe\linkforge-busy-test-{}", std::process::id());
+        let _first_server = ServerOptions::new().create(&name).unwrap();
+        let _first_client = open_pipe(&name).await.unwrap();
+
+        let waiting = tokio::spawn({
+            let name = name.clone();
+            async move { open_pipe(&name).await.map(|_| ()) }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(!waiting.is_finished());
+        let _second_server = ServerOptions::new().create(&name).unwrap();
+        assert!(waiting.await.unwrap().is_ok());
     }
 
     #[test]

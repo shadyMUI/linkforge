@@ -43,7 +43,7 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use store::{PinRecord, Store};
 use tokio::sync::Mutex;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, info, warn};
 
 /// QUIC port the daemon prefers. A phone keeps this address between runs.
 const DEFAULT_QUIC_PORT: u16 = 62658;
@@ -556,7 +556,7 @@ impl Daemon {
                             reply_to: envelope.msg_id,
                             status: None,
                             body: Some(envelope::Body::Pong(core_proto::Pong {
-                                sent_at_unix_ms: u64::try_from(unix_now()).unwrap_or(0),
+                                sent_at_unix_ms: unix_now_ms(),
                                 echoed_unix_ms: ping.sent_at_unix_ms,
                             })),
                         };
@@ -1005,9 +1005,7 @@ impl Daemon {
     ) -> Result<String, String> {
         let active = self.active_session().await?;
         let name = photo_name(&name)?;
-        let local = local_target(&save_to, &name)?;
-        let mut file = std::fs::File::create(&local)
-            .map_err(|err| format!("cannot create {}: {err}", local.display()))?;
+        let mut file = IncomingFile::create(&save_to, &name)?;
         let transfer = client_token();
         let mut offset = 0u64;
         loop {
@@ -1034,8 +1032,7 @@ impl Daemon {
             }
             match response.body {
                 Some(envelope::Body::MediaChunk(chunk)) => {
-                    file.write_all(&chunk.data)
-                        .map_err(|err| format!("cannot write the photo: {err}"))?;
+                    file.write(&chunk.data)?;
                     offset += chunk.data.len() as u64;
                     if offset > MAX_PHOTO_BYTES {
                         return Err("This photo is too large to copy.".to_owned());
@@ -1050,8 +1047,7 @@ impl Daemon {
                 _ => return Err("phone sent an unexpected reply".to_owned()),
             }
         }
-        file.flush().map_err(|err| err.to_string())?;
-        Ok(local.display().to_string())
+        Ok(file.finish()?.display().to_string())
     }
 
     /// List one phone folder in the Files panel.
@@ -1100,8 +1096,7 @@ impl Daemon {
     ) -> Result<String, String> {
         let active = self.active_session().await?;
         let name = file_name(&path)?;
-        let local = local_target(&save_to, &name)?;
-        let mut file = std::fs::File::create(&local).map_err(|err| format!("cannot create {}: {err}", local.display()))?;
+        let mut file = IncomingFile::create(&save_to, &name)?;
         let transfer = client_token();
         let mut offset = 0u64;
         loop {
@@ -1128,8 +1123,7 @@ impl Daemon {
             }
             match response.body {
                 Some(envelope::Body::FileChunk(chunk)) => {
-                    file.write_all(&chunk.data)
-                        .map_err(|err| format!("cannot write the file: {err}"))?;
+                    file.write(&chunk.data)?;
                     offset += chunk.data.len() as u64;
                     if chunk.last {
                         break;
@@ -1141,8 +1135,7 @@ impl Daemon {
                 _ => return Err("phone sent an unexpected reply".to_owned()),
             }
         }
-        file.flush().map_err(|err| err.to_string())?;
-        Ok(local.display().to_string())
+        Ok(file.finish()?.display().to_string())
     }
 
     /// Copy one desktop file to the open phone folder.
@@ -1162,10 +1155,9 @@ impl Daemon {
         let mut buffer = vec![0u8; FILE_CHUNK];
         loop {
             let read = file.read(&mut buffer).map_err(|err| err.to_string())?;
-            if read == 0 {
-                break;
-            }
-            let last = offset + read as u64 >= size;
+            // An empty file still needs one last chunk, or the phone never
+            // creates it.
+            let last = read == 0 || offset + read as u64 >= size;
             let response = active
                 .session
                 .control
@@ -1190,6 +1182,9 @@ impl Daemon {
             }
             match response.body {
                 Some(envelope::Body::FileChunkAck(ack)) => {
+                    if let Some(message) = status_error(ack.status.as_ref()) {
+                        return Err(message);
+                    }
                     if ack.written != offset + read as u64 {
                         return Err("The phone stored a different number of bytes.".to_owned());
                     }
@@ -1198,6 +1193,9 @@ impl Daemon {
             }
             offset += read as u64;
             seq = seq.saturating_add(1);
+            if last {
+                break;
+            }
         }
         Ok(format!("{}/{name}", target_dir.trim_end_matches('/')))
     }
@@ -1346,7 +1344,7 @@ impl Daemon {
                 reply_to: 0,
                 status: None,
                 body: Some(envelope::Body::Ping(core_proto::Ping {
-                    sent_at_unix_ms: u64::try_from(unix_now()).unwrap_or(0),
+                    sent_at_unix_ms: unix_now_ms(),
                 })),
             })
             .await
@@ -1428,12 +1426,7 @@ impl Daemon {
 async fn run(pair: bool) -> Result<()> {
     let store = Store::open()?;
     let daemon = Daemon::start(store).await?;
-    let ipc_daemon = Arc::clone(&daemon);
-    tokio::spawn(async move {
-        if let Err(err) = ipc::serve(ipc_daemon).await {
-            error!(%err, "IPC server stopped");
-        }
-    });
+    let mut ipc_server = tokio::spawn(ipc::serve(Arc::clone(&daemon)));
 
     let snapshot = daemon.snapshot().await;
     println!(
@@ -1465,9 +1458,18 @@ async fn run(pair: bool) -> Result<()> {
 
     println!();
     println!("Press Ctrl+C to stop. The Tauri shell connects over local IPC.");
-    tokio::signal::ctrl_c().await?;
+    // Without IPC no window can reach this daemon, so stop instead of holding
+    // the phone in a second, invisible process.
+    let result = tokio::select! {
+        signal = tokio::signal::ctrl_c() => signal.context("wait for Ctrl+C"),
+        stopped = &mut ipc_server => match stopped {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(err)) => Err(err).context("local IPC stopped"),
+            Err(err) => Err(err).context("local IPC stopped"),
+        },
+    };
     daemon.shutdown().await;
-    Ok(())
+    result
 }
 
 /// Notifications kept for the desktop window.
@@ -1527,9 +1529,12 @@ fn handshake_options(
 
 /// First error message in a reply, if any.
 fn reply_error(reply: &Envelope) -> Option<String> {
-    reply
-        .status
-        .as_ref()
+    status_error(reply.status.as_ref())
+}
+
+/// Message of one failed status, if it is a failure.
+fn status_error(status: Option<&core_proto::Status>) -> Option<String> {
+    status
         .filter(|status| status.code != core_proto::ErrorCode::Ok as i32)
         .map(|status| {
             if status.message.is_empty() {
@@ -1605,6 +1610,108 @@ fn local_target(save_to: &str, name: &str) -> Result<PathBuf, String> {
             .map_err(|err| format!("cannot create {}: {err}", parent.display()))?;
     }
     Ok(target)
+}
+
+/// One file on its way from the phone.
+///
+/// Bytes go to a `.part` file in the target folder. Only a complete transfer
+/// gets the real name; a failed one is removed and changes nothing.
+struct IncomingFile {
+    file: Option<std::fs::File>,
+    part: PathBuf,
+    target: PathBuf,
+    /// The user picked this exact path in the save dialog, which already asked
+    /// about replacing a file.
+    replace: bool,
+}
+
+impl IncomingFile {
+    fn create(save_to: &str, name: &str) -> Result<Self, String> {
+        let target = local_target(save_to, name)?;
+        let replace = !save_to.trim().is_empty() && !std::path::Path::new(save_to).is_dir();
+        let part = target.with_file_name(format!(".linkforge-{}.part", client_token()));
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&part)
+            .map_err(|err| format!("cannot create {}: {err}", part.display()))?;
+        Ok(Self {
+            file: Some(file),
+            part,
+            target,
+            replace,
+        })
+    }
+
+    fn write(&mut self, data: &[u8]) -> Result<(), String> {
+        let file = self
+            .file
+            .as_mut()
+            .ok_or_else(|| "the file is already closed".to_owned())?;
+        file.write_all(data)
+            .map_err(|err| format!("cannot write {}: {err}", self.target.display()))
+    }
+
+    /// Give the file its real name and return the path.
+    fn finish(mut self) -> Result<PathBuf, String> {
+        if let Some(mut file) = self.file.take() {
+            file.flush().map_err(|err| err.to_string())?;
+        }
+        let target = if self.replace {
+            self.target.clone()
+        } else {
+            reserve_free_name(&self.target)?
+        };
+        if let Err(err) = std::fs::rename(&self.part, &target) {
+            if !self.replace {
+                // Remove the empty file that reserved the name.
+                let _ = std::fs::remove_file(&target);
+            }
+            return Err(format!("cannot save {}: {err}", target.display()));
+        }
+        Ok(target)
+    }
+}
+
+impl Drop for IncomingFile {
+    fn drop(&mut self) {
+        // Windows cannot remove an open file. After `finish` the part is gone
+        // and the removal does nothing.
+        drop(self.file.take());
+        let _ = std::fs::remove_file(&self.part);
+    }
+}
+
+/// Create an empty file at `target`, or at `name (1).ext` and so on when the
+/// name is taken.
+fn reserve_free_name(target: &std::path::Path) -> Result<PathBuf, String> {
+    let stem = target
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let extension = target
+        .extension()
+        .map(|extension| format!(".{}", extension.to_string_lossy()))
+        .unwrap_or_default();
+    for number in 0..10_000u32 {
+        let candidate = if number == 0 {
+            target.to_path_buf()
+        } else {
+            target.with_file_name(format!("{stem} ({number}){extension}"))
+        };
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(_) => return Ok(candidate),
+            // Windows reports a folder with this name as "access denied".
+            Err(_) if candidate.exists() => {}
+            Err(err) => return Err(format!("cannot create {}: {err}", candidate.display())),
+        }
+    }
+    Err(format!("too many files are named {}", target.display()))
 }
 
 /// Desktop folder that receives phone files.
@@ -1779,6 +1886,12 @@ fn unix_now() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
         .unwrap_or(0)
+}
+
+fn unix_now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX))
 }
 
 fn device_name() -> String {
@@ -2045,6 +2158,41 @@ mod tests {
             dir.join("a.txt")
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_second_file_with_the_same_name_keeps_the_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().display().to_string();
+        std::fs::write(dir.path().join("a.jpg"), b"old").unwrap();
+
+        let mut file = IncomingFile::create(&folder, "a.jpg").unwrap();
+        file.write(b"new").unwrap();
+        let saved = file.finish().unwrap();
+
+        assert_eq!(saved, dir.path().join("a (1).jpg"));
+        assert_eq!(std::fs::read(saved).unwrap(), b"new");
+        assert_eq!(std::fs::read(dir.path().join("a.jpg")).unwrap(), b"old");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_failed_transfer_leaves_the_chosen_file_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let chosen = dir.path().join("a.txt");
+        std::fs::write(&chosen, b"old").unwrap();
+        let path = chosen.display().to_string();
+
+        let mut failed = IncomingFile::create(&path, "a.txt").unwrap();
+        failed.write(b"half").unwrap();
+        drop(failed);
+        assert_eq!(std::fs::read(&chosen).unwrap(), b"old");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        let mut complete = IncomingFile::create(&path, "a.txt").unwrap();
+        complete.write(b"new").unwrap();
+        assert_eq!(complete.finish().unwrap(), chosen);
+        assert_eq!(std::fs::read(&chosen).unwrap(), b"new");
     }
 
     #[test]

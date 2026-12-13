@@ -1579,7 +1579,14 @@ impl SessionHandle {
         handle.spawn(async move {
             loop {
                 match events.recv().await {
-                    Ok(envelope) => listener.on_event(session_event(envelope)),
+                    Ok(envelope) => {
+                        if let Some(reply) = pong_reply(&envelope) {
+                            // A closed channel ends this loop on the next receive.
+                            let _ = session.control.send(reply).await;
+                            continue;
+                        }
+                        listener.on_event(session_event(envelope));
+                    }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => {
                         listener.on_event(SessionEvent::Disconnected {
@@ -1623,6 +1630,27 @@ fn sms_message(item: RemoteSms) -> core_proto::SmsMessage {
 }
 
 /// Map an unsolicited envelope to the event Kotlin acts on.
+/// Answer for a `Ping`; `None` for every other message.
+fn pong_reply(envelope: &core_proto::Envelope) -> Option<core_proto::Envelope> {
+    let Some(core_proto::envelope::Body::Ping(ping)) = &envelope.body else {
+        return None;
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        });
+    Some(core_proto::Envelope {
+        msg_id: 0,
+        reply_to: envelope.msg_id,
+        status: None,
+        body: Some(core_proto::envelope::Body::Pong(core_proto::Pong {
+            sent_at_unix_ms: now,
+            echoed_unix_ms: ping.sent_at_unix_ms,
+        })),
+    })
+}
+
 fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
     use core_proto::envelope::Body;
     match envelope.body {
@@ -2155,6 +2183,25 @@ mod tests {
             }
             other => panic!("unexpected event: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_ping_gets_a_matching_pong() {
+        let ping = core_proto::Envelope {
+            msg_id: 41,
+            reply_to: 0,
+            status: None,
+            body: Some(core_proto::envelope::Body::Ping(core_proto::Ping {
+                sent_at_unix_ms: 1_700,
+            })),
+        };
+        let reply = pong_reply(&ping).unwrap();
+        assert_eq!(reply.reply_to, 41);
+        assert!(matches!(
+            reply.body,
+            Some(core_proto::envelope::Body::Pong(pong)) if pong.echoed_unix_ms == 1_700
+        ));
+        assert!(pong_reply(&reply).is_none());
     }
 
     #[test]

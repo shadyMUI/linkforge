@@ -1,0 +1,171 @@
+# LinkForge — workspace root.
+#
+# Every version below is pinned. The companion file `docs/ARCHITECTURE.md`
+# (§3) is the single source of truth for these pins; a crate MUST NOT
+# declare a version that differs from its entry here.
+#
+# Pins were resolved against crates.io on 2026-12-11. `Cargo.lock` is
+# committed from Phase 1 on, which locks the exact transitive set.
+
+[workspace]
+resolver = "2"
+# Members are appended by the phase that creates the crate. By the end of
+# Phase 4 every path in docs/ARCHITECTURE.md §2 is listed here.
+members = [
+    "crates/core-proto",
+    "crates/core-crypto",
+    "crates/core-net",
+    "crates/core-uniffi",
+    "crates/desktop-daemon",
+    "crates/adb-client",
+    "crates/video-player",
+    "crates/bt-hfp",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/linkforge/linkforge"
+authors = ["LinkForge Contributors"]
+keywords = ["android", "phone-link", "quic", "local-first"]
+categories = ["network-programming"]
+
+# Hard invariant #5: no `.unwrap()` / `.expect()` in library crates, and
+# every `unsafe` block carries a `// SAFETY:` note. Tests opt out locally
+# with `#[allow(clippy::unwrap_used)]`.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+undocumented_unsafe_blocks = "deny"
+await_holding_lock = "deny"
+large_enum_variant = "warn"
+
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+unused_workspace_package_fields = "allow"
+
+[workspace.dependencies]
+# --- Serialization / control plane -------------------------------------------
+prost = "0.14.6"
+prost-build = "0.14.6"
+prost-types = "0.14.6"
+# Pure-Rust .proto compiler: feeds prost-build without an external protoc binary.
+protox = "0.10.0"
+ciborium = "0.2.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+serde_bytes = "0.11.19"
+
+# --- Async runtime -----------------------------------------------------------
+tokio = { version = "1.54.1", features = [
+    "rt-multi-thread",
+    "macros",
+    "sync",
+    "time",
+    "net",
+    "io-util",
+    "fs",
+    "signal",
+] }
+tokio-stream = "0.1.19"
+futures = "0.3.34"
+async-trait = "0.1.92"
+bytes = { version = "1.12.2", features = ["serde"] }
+parking_lot = "0.13.0"
+
+# --- QUIC / TLS / discovery --------------------------------------------------
+quinn = { version = "0.11.12", default-features = false, features = [
+    "runtime-tokio",
+    "rustls-ring",
+    "log",
+] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std"] }
+rustls-pki-types = "1.16.0"
+mdns-sd = "0.22.1"
+
+# --- Identity / crypto -------------------------------------------------------
+ed25519-dalek = { version = "3.0.0", features = ["rand_core", "pkcs8", "pem", "zeroize"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "ring"] }
+hmac = "0.13.0"
+sha2 = "0.11.3"
+blake3 = "1.8.9"
+hkdf = "0.13.0"
+rand = "0.10.5"
+zeroize = { version = "1.9.2", features = ["derive"] }
+
+# --- Encoding helpers --------------------------------------------------------
+base64 = "0.23.1"
+hex = "0.4.3"
+uuid = { version = "1.29.3", features = ["v7", "serde"] }
+url = "2.5.9"
+qrcode = "0.15.0"
+
+# --- UniFFI (locked to 0.28 by ARCHITECTURE §2.2; not the newest release) ----
+uniffi = "0.28"
+
+# --- ADB client (Pro Mode elevation) -----------------------------------------
+nusb = { version = "0.2.9", features = ["tokio"] }
+rsa = { version = "0.10.0", features = ["sha1", "pkcs1v15"] }
+sha1 = "0.11.0"
+
+# --- Mirroring window --------------------------------------------------------
+winit = "0.30.13"
+wgpu = "31.0.1"
+ffmpeg-next = { version = "9.1.0", default-features = false, features = [
+    "codec",
+    "format",
+    "device",
+    "filter",
+] }
+
+# --- Desktop integration -----------------------------------------------------
+tauri = "2.13.0"
+tauri-build = "2.8.0"
+keyring = "4.2.0"
+arboard = "3.7.0"
+notify-rust = "4.19.0"
+image = { version = "0.25.10", default-features = false, features = [
+    "png",
+    "jpeg",
+    "webp",
+] }
+windows = "0.101.0"
+
+# --- Linux Bluetooth HFP (feature-gated, Phase 5) ----------------------------
+zbus = "6.6.0"
+pipewire = "0.10.1"
+
+# --- Logging / errors / test support ----------------------------------------
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+tempfile = "3.27.0"
+criterion = "0.8.2"
+
+# Release profile: the daemon and the mirroring window ship from this profile.
+# `panic = "abort"` keeps the RSS/size budget; unwinding is not used for
+# error handling anywhere in the workspace.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+debug = false
+incremental = false
+
+[profile.release.package."*"]
+opt-level = 3
+
+# Phase 1/4 integration tests run in dev; keep them debuggable but fast.
+[profile.dev]
+opt-level = 1
+debug = 1

@@ -1,0 +1,35 @@
+[package]
+name = "bt-hfp"
+description = "Optional Bluetooth HFP call audio: 16 kHz mono bridge to the operating system audio endpoints."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+# Off by default: the daemon works without any audio permission or device.
+# Enabling it adds the platform backend (WASAPI on Windows, PipeWire on Linux).
+default = []
+bt-hfp = ["dep:zbus", "dep:pipewire", "dep:tracing", "dep:windows"]
+
+[dependencies]
+thiserror.workspace = true
+tracing = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { workspace = true, optional = true }
+pipewire = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
+
+[lints]
+workspace = true

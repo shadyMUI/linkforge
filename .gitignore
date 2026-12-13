@@ -1,0 +1,21 @@
+/target
+Cargo.lock.bak
+**/node_modules
+**/dist
+android/.gradle
+android/local.properties
+android/app/src/main/jniLibs
+*.log
+apps/desktop/src-tauri/gen
+
+# Android build output and local secrets
+.gradle/
+.kotlin/
+android/build
+android/app/build
+android-shell-server/build
+local.properties
+*.jks
+*.keystore
+.env
+.env.*

@@ -1,0 +1,33 @@
+[package]
+name = "core-net"
+description = "LinkForge QUIC transport, discovery, channels and resumable transfers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+core-proto = { path = "../core-proto" }
+core-crypto = { path = "../core-crypto" }
+quinn.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+tokio = { workspace = true, features = ["net", "sync", "time", "rt", "macros", "io-util"] }
+bytes.workspace = true
+hex.workspace = true
+mdns-sd.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rand.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+prost.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full"] }

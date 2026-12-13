@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11-12: there is no accessibility input method, so typing needs the
+  focused text field (canRetrieveWindowContent). The service subscribes to one
+  rare event type only, so it does not wake for screen changes.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/remote_service_description"
+    android:notificationTimeout="1000" />

@@ -1,0 +1,378 @@
+//! IPC client for the desktop daemon.
+//!
+//! One JSON line out, one JSON line back, one connection per call. The daemon
+//! enforces user-only access (named pipe DACL on Windows, `0600` on Linux), so
+//! this module carries no authentication token of its own.
+
+use serde_json::{json, Value};
+
+const MAX_LINE: usize = 1024 * 1024;
+
+/// Read the daemon state.
+#[tauri::command]
+pub async fn get_snapshot() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "snapshot" })).await?)
+}
+
+/// Open a pairing window.
+#[tauri::command]
+pub async fn start_pairing() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "start_pairing" })).await?)
+}
+
+/// Close the pairing window.
+#[tauri::command]
+pub async fn cancel_pairing() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "cancel_pairing" })).await?)
+}
+
+/// Close the phone session.
+#[tauri::command]
+pub async fn disconnect() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "disconnect" })).await?)
+}
+
+/// Dismiss one notification on the phone.
+#[tauri::command]
+pub async fn dismiss_notification(key: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "dismiss_notification", "key": key })).await?)
+}
+
+/// Reply to one notification on the phone.
+#[tauri::command]
+pub async fn reply_notification(
+    key: String,
+    action_index: u32,
+    text: String,
+) -> Result<Value, String> {
+    snapshot(
+        request(json!({
+            "cmd": "reply_notification",
+            "key": key,
+            "action_index": action_index,
+            "text": text,
+        }))
+        .await?,
+    )
+}
+
+/// Open the phone screen window.
+#[tauri::command]
+pub async fn start_mirror() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "start_mirror" })).await?)
+}
+
+/// Close the phone screen window.
+#[tauri::command]
+pub async fn stop_mirror() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "stop_mirror" })).await?)
+}
+
+/// Ask the phone for its conversation list.
+#[tauri::command]
+pub async fn request_conversations() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "fetch_conversations" })).await?)
+}
+
+/// Open one conversation.
+#[tauri::command]
+pub async fn open_thread(thread_id: i64) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "open_thread", "thread_id": thread_id })).await?)
+}
+
+/// Close the open conversation.
+#[tauri::command]
+pub async fn close_thread() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "close_thread" })).await?)
+}
+
+/// Send one SMS from the phone.
+#[tauri::command]
+pub async fn send_sms(
+    thread_id: i64,
+    recipients: Vec<String>,
+    body: String,
+) -> Result<Value, String> {
+    snapshot(
+        request(json!({
+            "cmd": "send_sms",
+            "thread_id": thread_id,
+            "recipients": recipients,
+            "body": body,
+        }))
+        .await?,
+    )
+}
+
+/// Load one page of photos.
+#[tauri::command]
+pub async fn fetch_photos(page_token: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "fetch_photos", "page_token": page_token })).await?)
+}
+
+/// Load one thumbnail or preview; returns the encoded bytes.
+#[tauri::command]
+pub async fn fetch_thumbnail(media_id: i64, max_dim: u32) -> Result<Vec<u8>, String> {
+    let response = request(json!({
+        "cmd": "fetch_thumbnail",
+        "media_id": media_id,
+        "max_dim": max_dim,
+    }))
+    .await?;
+    match response.get("type").and_then(Value::as_str) {
+        Some("thumbnail") => {
+            let bytes = response
+                .get("data")
+                .and_then(Value::as_array)
+                .ok_or_else(|| "daemon returned no thumbnail bytes".to_owned())?;
+            bytes
+                .iter()
+                .map(|value| {
+                    value
+                        .as_u64()
+                        .and_then(|number| u8::try_from(number).ok())
+                        .ok_or_else(|| "daemon returned a bad thumbnail byte".to_owned())
+                })
+                .collect()
+        }
+        Some("error") => Err(error_message(&response)),
+        _ => Err("daemon returned an unexpected reply".to_owned()),
+    }
+}
+
+/// Copy one phone photo to the desktop; `save_to` is empty for Downloads.
+#[tauri::command]
+pub async fn save_photo(media_id: i64, name: String, save_to: String) -> Result<String, String> {
+    let response = request(json!({
+        "cmd": "save_photo",
+        "media_id": media_id,
+        "name": name,
+        "save_to": save_to,
+    }))
+    .await?;
+    saved_path(&response)
+}
+
+/// List one folder on the phone.
+#[tauri::command]
+pub async fn list_files(path: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "list_files", "path": path })).await?)
+}
+
+/// Copy one phone file to the desktop; `save_to` is empty for Downloads.
+#[tauri::command]
+pub async fn download_file(path: String, save_to: String) -> Result<String, String> {
+    let response = request(json!({
+        "cmd": "download_file",
+        "path": path,
+        "save_to": save_to,
+    }))
+    .await?;
+    saved_path(&response)
+}
+
+/// Rename one phone file or folder.
+#[tauri::command]
+pub async fn rename_file(path: String, new_name: String) -> Result<Value, String> {
+    snapshot(
+        request(json!({ "cmd": "rename_file", "path": path, "new_name": new_name }))
+            .await?,
+    )
+}
+
+/// Delete one phone file or folder.
+#[tauri::command]
+pub async fn delete_file(path: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "delete_file", "path": path })).await?)
+}
+
+/// Copy one desktop file to the open phone folder.
+#[tauri::command]
+pub async fn upload_file(local_path: String, target_dir: String) -> Result<String, String> {
+    let response = request(json!({
+        "cmd": "upload_file",
+        "local_path": local_path,
+        "target_dir": target_dir,
+    }))
+    .await?;
+    saved_path(&response)
+}
+
+/// Open the system save dialog and return the chosen path.
+#[tauri::command]
+pub async fn save_file(name: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title("Save from the phone")
+            .set_file_name(&name)
+            .save_file()
+            .map(|path| path.display().to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())
+}
+
+/// Open the system file picker and return the chosen path.
+#[tauri::command]
+pub async fn pick_file() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Upload to the phone")
+            .pick_file()
+            .map(|path| path.display().to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())
+}
+
+/// Measure one round trip through the daemon.
+#[tauri::command]
+pub async fn ping() -> Result<u64, String> {
+    let response = request(json!({ "cmd": "ping" })).await?;
+    match response.get("type").and_then(Value::as_str) {
+        Some("pong") => response
+            .get("rttMs")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "daemon returned no latency".to_owned()),
+        Some("error") => Err(error_message(&response)),
+        _ => Err("daemon returned an unexpected reply".to_owned()),
+    }
+}
+
+fn snapshot(response: Value) -> Result<Value, String> {
+    match response.get("type").and_then(Value::as_str) {
+        Some("snapshot") => response
+            .get("snapshot")
+            .cloned()
+            .ok_or_else(|| "daemon returned an empty snapshot".to_owned()),
+        Some("error") => Err(error_message(&response)),
+        _ => Err("daemon returned an unexpected reply".to_owned()),
+    }
+}
+
+fn saved_path(response: &Value) -> Result<String, String> {
+    match response.get("type").and_then(Value::as_str) {
+        Some("file_saved") => response
+            .get("path")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| "daemon returned no saved path".to_owned()),
+        Some("error") => Err(error_message(response)),
+        _ => Err("daemon returned an unexpected reply".to_owned()),
+    }
+}
+
+fn error_message(response: &Value) -> String {
+    response
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("daemon command failed")
+        .to_owned()
+}
+
+async fn request(payload: Value) -> Result<Value, String> {
+    let mut bytes = serde_json::to_vec(&payload).map_err(|err| err.to_string())?;
+    bytes.push(b'\n');
+    roundtrip(bytes).await
+}
+
+#[cfg(windows)]
+async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    const PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
+    let stream = tokio::net::windows::named_pipe::ClientOptions::new()
+        .open(PIPE)
+        .map_err(|err| format!("daemon is not running: {err}"))?;
+    let (read_half, mut write_half) = tokio::io::split(stream);
+    write_half
+        .write_all(&bytes)
+        .await
+        .map_err(|err| err.to_string())?;
+    write_half.flush().await.map_err(|err| err.to_string())?;
+    let mut reader = BufReader::new(read_half);
+    let mut line = String::new();
+    if reader
+        .read_line(&mut line)
+        .await
+        .map_err(|err| err.to_string())?
+        == 0
+    {
+        return Err("daemon closed the connection".to_owned());
+    }
+    if line.len() > MAX_LINE {
+        return Err("daemon reply is too large".to_owned());
+    }
+    serde_json::from_str(line.trim_end()).map_err(|err| err.to_string())
+}
+
+#[cfg(unix)]
+async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let stream = tokio::net::UnixStream::connect(socket_path())
+        .await
+        .map_err(|err| format!("daemon is not running: {err}"))?;
+    let (read_half, mut write_half) = tokio::io::split(stream);
+    write_half
+        .write_all(&bytes)
+        .await
+        .map_err(|err| err.to_string())?;
+    write_half.flush().await.map_err(|err| err.to_string())?;
+    let mut reader = BufReader::new(read_half);
+    let mut line = String::new();
+    if reader
+        .read_line(&mut line)
+        .await
+        .map_err(|err| err.to_string())?
+        == 0
+    {
+        return Err("daemon closed the connection".to_owned());
+    }
+    if line.len() > MAX_LINE {
+        return Err("daemon reply is too large".to_owned());
+    }
+    serde_json::from_str(line.trim_end()).map_err(|err| err.to_string())
+}
+
+#[cfg(unix)]
+fn socket_path() -> std::path::PathBuf {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let user = std::env::var("USER").unwrap_or_else(|_| "user".to_owned());
+    dir.join(format!("linkforge-daemon-{user}.sock"))
+}
+
+#[cfg(not(any(windows, unix)))]
+async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
+    let _ = bytes;
+    Err("unsupported platform".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_reply_is_unwrapped() {
+        let response = json!({
+            "type": "snapshot",
+            "snapshot": { "pins": 0, "pairing": null, "session": null }
+        });
+        let value = snapshot(response).unwrap();
+        assert_eq!(value["pins"], 0);
+    }
+
+    #[test]
+    fn saved_path_reply_is_unwrapped() {
+        let response = json!({ "type": "file_saved", "path": "C:\\Temp\\a.txt" });
+        assert_eq!(saved_path(&response).unwrap(), "C:\\Temp\\a.txt");
+    }
+
+    #[test]
+    fn error_reply_keeps_the_message() {
+        let response = json!({ "type": "error", "message": "no phone" });
+        assert_eq!(snapshot(response).unwrap_err(), "no phone");
+    }
+}

@@ -1,0 +1,443 @@
+//! Local IPC between the daemon and the Tauri shell.
+//!
+//! Windows uses a named pipe (default DACL = creating user only). Linux uses a
+//! Unix socket in `$XDG_RUNTIME_DIR` with mode `0600`. The protocol is one JSON
+//! request line followed by one JSON response line per connection.
+
+use crate::projection::Snapshot;
+use crate::Daemon;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+
+/// Named pipe used on Windows.
+pub const WINDOWS_PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
+
+/// Maximum accepted request line.
+const MAX_LINE: usize = 64 * 1024;
+
+/// One IPC command.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+pub enum Request {
+    /// Read the current state.
+    Snapshot,
+    /// Open a 120 s pairing window.
+    StartPairing,
+    /// Close the pairing window.
+    CancelPairing,
+    /// Close the live session.
+    Disconnect,
+    /// Measure one round trip to the phone.
+    Ping,
+    /// Open the mirror window for the connected phone.
+    StartMirror,
+    /// Close the mirror window.
+    StopMirror,
+    /// Dismiss one notification on the phone.
+    DismissNotification {
+        /// Notification key from the last snapshot.
+        key: String,
+    },
+    /// Reply to one notification on the phone.
+    ReplyNotification {
+        /// Notification key from the last snapshot.
+        key: String,
+        /// Index of the reply action.
+        action_index: u32,
+        /// Text the user typed.
+        text: String,
+    },
+    /// Ask the phone for its conversation list again.
+    FetchConversations,
+    /// Open one conversation and load its newest messages.
+    OpenThread {
+        /// Provider thread id.
+        thread_id: i64,
+    },
+    /// Close the open conversation and show the list.
+    CloseThread,
+    /// Load one page of photos from the phone.
+    FetchPhotos {
+        /// Opaque page token; empty for the first page.
+        page_token: String,
+    },
+    /// Load one photo thumbnail from the phone.
+    FetchThumbnail {
+        /// MediaStore id.
+        media_id: i64,
+        /// Longest edge in pixels.
+        #[serde(default)]
+        max_dim: u32,
+    },
+    /// Load a large preview of one photo.
+    FetchPhotoPreview {
+        /// MediaStore id.
+        media_id: i64,
+    },
+    /// Copy the original photo file to the desktop.
+    SavePhoto {
+        /// MediaStore id.
+        media_id: i64,
+        /// Suggested file name.
+        name: String,
+        /// Chosen desktop file path; empty uses Downloads\LinkForge.
+        #[serde(default)]
+        save_to: String,
+    },
+    /// List one folder on the phone.
+    ListFiles {
+        /// Absolute path; empty opens the storage root.
+        path: String,
+    },
+    /// Copy one phone file to the desktop.
+    DownloadFile {
+        /// Absolute path on the phone.
+        path: String,
+        /// Chosen desktop file path; empty uses Downloads\LinkForge.
+        #[serde(default)]
+        save_to: String,
+    },
+    /// Rename one file or folder on the phone.
+    RenameFile {
+        /// Absolute path on the phone.
+        path: String,
+        /// New name only, without a folder.
+        new_name: String,
+    },
+    /// Delete one file or folder on the phone.
+    DeleteFile {
+        /// Absolute path on the phone.
+        path: String,
+    },
+    /// Copy one desktop file to the open phone folder.
+    UploadFile {
+        /// Absolute path on the desktop.
+        local_path: String,
+        /// Folder on the phone.
+        target_dir: String,
+    },
+    /// Send one SMS from the phone.
+    SendSms {
+        /// Provider thread id.
+        thread_id: i64,
+        /// Numbers that receive the message.
+        recipients: Vec<String>,
+        /// Message text.
+        body: String,
+    },
+}
+
+/// One IPC reply.
+///
+/// The snapshot carries a QR matrix; boxing it would only add an allocation
+/// for a message that is serialized immediately.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Response {
+    /// Complete state.
+    Snapshot {
+        /// Current snapshot.
+        snapshot: Snapshot,
+    },
+    /// Round trip measured by the daemon.
+    Pong {
+        /// Milliseconds.
+        rtt_ms: u64,
+    },
+    /// One photo thumbnail.
+    Thumbnail {
+        /// Image MIME type.
+        mime: String,
+        /// Encoded bytes, WebP or JPEG.
+        data: Vec<u8>,
+    },
+    /// One file was copied; path is on the side that received it.
+    FileSaved {
+        /// Saved path.
+        path: String,
+    },
+    /// Command failed.
+    Error {
+        /// Human readable reason.
+        message: String,
+    },
+}
+
+/// Client-side IPC failure.
+#[derive(Debug, thiserror::Error)]
+pub enum IpcError {
+    /// Nothing is listening; the daemon is not running.
+    #[error("daemon is not running: {0}")]
+    Unavailable(#[source] std::io::Error),
+    /// Read or write failed.
+    #[error("io: {0}")]
+    Io(#[from] std::io::Error),
+    /// JSON failed.
+    #[error("json: {0}")]
+    Json(#[from] serde_json::Error),
+    /// The daemon closed the connection without a reply.
+    #[error("daemon closed the connection")]
+    Empty,
+}
+
+/// Send one request and read one response.
+pub async fn call(request: &Request) -> Result<Response, IpcError> {
+    #[cfg(windows)]
+    {
+        let stream = tokio::net::windows::named_pipe::ClientOptions::new()
+            .open(WINDOWS_PIPE)
+            .map_err(IpcError::Unavailable)?;
+        return roundtrip(stream, request).await;
+    }
+    #[cfg(unix)]
+    {
+        let stream = tokio::net::UnixStream::connect(socket_path())
+            .await
+            .map_err(IpcError::Unavailable)?;
+        return roundtrip(stream, request).await;
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = request;
+        Err(IpcError::Empty)
+    }
+}
+
+async fn roundtrip<S>(stream: S, request: &Request) -> Result<Response, IpcError>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let (read_half, mut write_half) = tokio::io::split(stream);
+    let mut payload = serde_json::to_vec(request)?;
+    payload.push(b'\n');
+    write_half.write_all(&payload).await?;
+    write_half.flush().await?;
+
+    let mut reader = BufReader::new(read_half);
+    let mut line = String::new();
+    if reader.read_line(&mut line).await? == 0 {
+        return Err(IpcError::Empty);
+    }
+    Ok(serde_json::from_str(line.trim_end())?)
+}
+
+/// Run the daemon-side IPC server forever.
+#[cfg(windows)]
+pub async fn serve(daemon: Arc<Daemon>) -> std::io::Result<()> {
+    use std::time::Duration;
+    use tokio::net::windows::named_pipe::ServerOptions;
+
+    loop {
+        let server = match ServerOptions::new().create(WINDOWS_PIPE) {
+            Ok(server) => server,
+            Err(err) => {
+                tracing::warn!(%err, "cannot create IPC pipe; retrying");
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                continue;
+            }
+        };
+        if let Err(err) = server.connect().await {
+            tracing::debug!(%err, "IPC client did not connect");
+            continue;
+        }
+        let daemon = Arc::clone(&daemon);
+        tokio::spawn(async move {
+            handle(daemon, server).await;
+        });
+    }
+}
+
+/// Run the daemon-side IPC server forever.
+#[cfg(unix)]
+pub async fn serve(daemon: Arc<Daemon>) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = socket_path();
+    if path.exists() {
+        if tokio::net::UnixStream::connect(&path).await.is_ok() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AddrInUse,
+                "another linkforge daemon is already running",
+            ));
+        }
+        std::fs::remove_file(&path)?;
+    }
+    let listener = tokio::net::UnixListener::bind(&path)?;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+
+    loop {
+        let (stream, _) = listener.accept().await?;
+        let daemon = Arc::clone(&daemon);
+        tokio::spawn(async move {
+            handle(daemon, stream).await;
+        });
+    }
+}
+
+#[cfg(unix)]
+fn socket_path() -> std::path::PathBuf {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let user = std::env::var("USER").unwrap_or_else(|_| "user".to_owned());
+    dir.join(format!("linkforge-daemon-{user}.sock"))
+}
+
+async fn handle<S>(daemon: Arc<Daemon>, stream: S)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (read_half, mut write_half) = tokio::io::split(stream);
+    let mut reader = BufReader::new(read_half);
+    let mut line = String::new();
+    match reader.read_line(&mut line).await {
+        Ok(0) | Err(_) => return,
+        Ok(_) => {}
+    }
+    if line.len() > MAX_LINE {
+        return;
+    }
+    let response = match serde_json::from_str::<Request>(line.trim_end()) {
+        Ok(request) => dispatch(daemon, request).await,
+        Err(err) => Response::Error {
+            message: format!("invalid request: {err}"),
+        },
+    };
+    let Ok(mut payload) = serde_json::to_vec(&response) else {
+        return;
+    };
+    payload.push(b'\n');
+    let _ = write_half.write_all(&payload).await;
+    let _ = write_half.flush().await;
+}
+
+async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
+    match request {
+        Request::Snapshot => Response::Snapshot {
+            snapshot: daemon.snapshot().await,
+        },
+        Request::StartPairing => match daemon.start_pairing().await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::CancelPairing => {
+            daemon.cancel_pairing().await;
+            Response::Snapshot {
+                snapshot: daemon.snapshot().await,
+            }
+        }
+        Request::Disconnect => {
+            daemon.disconnect("desktop requested").await;
+            Response::Snapshot {
+                snapshot: daemon.snapshot().await,
+            }
+        }
+        Request::Ping => match daemon.probe().await {
+            Ok(rtt_ms) => Response::Pong { rtt_ms },
+            Err(message) => Response::Error { message },
+        },
+        Request::StartMirror => match daemon.start_mirror().await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::StopMirror => {
+            daemon.stop_mirror().await;
+            Response::Snapshot {
+                snapshot: daemon.snapshot().await,
+            }
+        }
+        Request::DismissNotification { key } => match daemon.dismiss_notification(key).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::ReplyNotification {
+            key,
+            action_index,
+            text,
+        } => match daemon.reply_notification(key, action_index, text).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::FetchConversations => match daemon.request_conversations().await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::OpenThread { thread_id } => match daemon.open_thread(thread_id).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::CloseThread => {
+            daemon.close_thread().await;
+            Response::Snapshot {
+                snapshot: daemon.snapshot().await,
+            }
+        }
+        Request::SendSms {
+            thread_id,
+            recipients,
+            body,
+        } => match daemon.send_sms(thread_id, recipients, body).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::FetchPhotos { page_token } => match daemon.fetch_photos(page_token).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::FetchThumbnail { media_id, max_dim } => match daemon
+            .fetch_thumbnail(
+                media_id,
+                if max_dim == 0 {
+                    crate::THUMBNAIL_DIM
+                } else {
+                    max_dim
+                },
+            )
+            .await
+        {
+            Ok((mime, data)) => Response::Thumbnail { mime, data },
+            Err(message) => Response::Error { message },
+        },
+        Request::FetchPhotoPreview { media_id } => {
+            match daemon.fetch_photo_preview(media_id).await {
+                Ok((mime, data)) => Response::Thumbnail { mime, data },
+                Err(message) => Response::Error { message },
+            }
+        }
+        Request::SavePhoto {
+            media_id,
+            name,
+            save_to,
+        } => match daemon.save_photo(media_id, name, save_to).await {
+            Ok(path) => Response::FileSaved { path },
+            Err(message) => Response::Error { message },
+        },
+        Request::ListFiles { path } => match daemon.list_files(path).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::DownloadFile { path, save_to } => match daemon.download_file(path, save_to).await {
+            Ok(path) => Response::FileSaved { path },
+            Err(message) => Response::Error { message },
+        },
+        Request::RenameFile { path, new_name } => {
+            match daemon.rename_file(path, new_name).await {
+                Ok(snapshot) => Response::Snapshot { snapshot },
+                Err(message) => Response::Error { message },
+            }
+        }
+        Request::DeleteFile { path } => match daemon.delete_file(path).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
+        Request::UploadFile {
+            local_path,
+            target_dir,
+        } => match daemon.upload_file(local_path, target_dir).await {
+            Ok(path) => Response::FileSaved { path },
+            Err(message) => Response::Error { message },
+        },
+    }
+}

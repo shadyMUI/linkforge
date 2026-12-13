@@ -1,0 +1,153 @@
+# LinkForge
+
+Your phone on your desk, without the cloud.
+
+LinkForge links one Windows 11 or Linux desktop with one Android phone over the
+local network. There is no account, no relay and no telemetry. A daemon on the
+desktop owns the identity and the network session; a thin desktop window shows
+the state; the Android app pairs with a QR code and keeps the link alive.
+
+The source is complete through Phase 5 of the roadmap. Phase 6 adds the release
+files: licenses, CI and this document. Device verification is still pending:
+the code compiles and the tests pass, but no phone was attached to this machine.
+
+## What works today
+
+| Area | State |
+|---|---|
+| Pairing | QR code, single-use secret, Ed25519 identity, fingerprint pinning |
+| Session | QUIC over TLS 1.3 with mutual certificates, local network only |
+| Discovery | mDNS advertisement and browsing on the local link |
+| Desktop daemon | `run`, `pair`, `status`, `enable-pro`; JSON over a local IPC pipe |
+| Desktop window | Tauri v2 shell that reads daemon snapshots and sends commands |
+| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, input and clipboard |
+| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop |
+| Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
+| Messages | SMS conversation list, thread view and send from the desktop window |
+| Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |
+| Files | Browse phone folders and upload files. Each file has a menu to rename, delete, download to a folder you choose, or copy to `Downloads\LinkForge` |
+| Call audio | `bt-hfp` crate, feature-gated: WASAPI on Windows, BlueZ + PipeWire on Linux |
+
+The phone screen opens from the window, but it is a separate window with its
+own decoder, not a view inside the Tauri page.
+
+## Privacy
+
+- No cloud service, no account and no analytics.
+- Discovery uses mDNS on the local link only.
+- QUIC connects only to addresses from the QR code, from mDNS or from pinned
+  peers. `core-net` never dials a public address.
+- The pairing secret exists only in the QR code and in memory. The desktop
+  stores the phone public key and its fingerprint, not the secret.
+- `LINKFORGE_STATE_DIR` selects portable mode: identity and pins go to files
+  in that directory instead of the OS keyring.
+
+## Repository
+
+```text
+crates/core-proto      Protobuf schema, framing, limits
+crates/core-crypto     Ed25519 identity, pairing, certificates, BLAKE3
+crates/core-net        QUIC endpoint, discovery, sessions, channels
+crates/core-uniffi     Kotlin bindings for the Android app
+crates/adb-client      ADB over USB/TCP for Pro Mode
+crates/video-player    Mirroring window and decoders
+crates/bt-hfp          Optional Bluetooth HFP call audio
+crates/desktop-daemon  Resident daemon, IPC, Pro Mode, mirroring
+apps/desktop           Tauri v2 shell and React UI
+android                Kotlin companion app
+android-shell-server   Java dex that runs as UID 2000
+docs                   Architecture and protocol changelog
+```
+
+## Build the desktop side
+
+Requirements: Rust (stable, 1.85 or newer), Node 20 or newer, and the Tauri v2
+system packages for your OS.
+
+```bash
+cargo build --release -p desktop-daemon
+cd apps/desktop/ui && npm ci && npm run build
+cd ../src-tauri && cargo tauri build     # needs: cargo install tauri-cli --version "^2"
+```
+
+Without the Tauri CLI you can still run the two processes separately:
+
+```bash
+cargo run -p desktop-daemon -- run
+cd apps/desktop/ui && npm run dev        # then start the Tauri shell in dev mode
+```
+
+The UIs read the daemon over `\\.\pipe\linkforge-daemon-v1` on Windows or
+`$XDG_RUNTIME_DIR/linkforge-daemon-<user>.sock` on Linux. Start the daemon
+first; the window shows "Daemon offline" otherwise.
+
+## Build the Android side
+
+Requirements: JDK 17, Android SDK 36, Android NDK, `cargo-ndk`, and the
+generated Kotlin bindings. Gradle builds the Rust core for three ABIs before
+packaging:
+
+```bash
+cd android
+./gradlew :app:assembleDebug
+# Kotlin only, no NDK:
+./gradlew :app:compileDebugKotlin -Plinkforge.skipRust
+```
+
+The Pro Mode dex is a separate Gradle project:
+
+```bash
+cd android-shell-server
+./gradlew buildDex verifyDexBudget
+```
+
+This machine has no JDK, Android SDK or NDK, so both builds are unverified.
+
+## Check the source
+
+```bash
+cargo check --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test -p core-proto -p core-crypto -p core-net -p core-uniffi \
+  -p desktop-daemon -p linkforge-desktop -p adb-client -p video-player \
+  -p bt-hfp -- --test-threads=1
+cargo test -p bt-hfp --features bt-hfp
+```
+
+## Measured on this machine
+
+Windows 11, release profile, empty state directory, daemon only:
+
+| Metric | Value |
+|---|---|
+| Daemon ready (first `status` answer) | 140-158 ms over three runs |
+| Idle working set after 5 s | 13.3-13.4 MiB (13,955,072-14,008,320 bytes) |
+| Binary size | 11.3 MB (11,290,624 bytes) |
+
+These cover the daemon, not the desktop window. One first run directly after
+the release build took 5.5 s; the cause was not established. Cold start to an
+interactive window, mirroring latency and phone battery drain are not measured.
+
+## Known limits
+
+- The Pro Mode dex and the HFP backend have not run on a device.
+- The Linux HFP module was never compiled: it needs PipeWire and BlueZ
+  development packages.
+- The Windows installers under `target/release/bundle/` are unsigned, so
+  SmartScreen warns on first run. The Android APK is debug-signed.
+- Photos shows a 1600 px preview in the viewer. Save to PC and Copy to PC
+  write the original file, up to 64 MB.
+- Files needs All files access on the phone. Without it the panel shows a
+  hint. Copies run one file at a time and have no progress bar. Uploads go to
+  the folder shown in the panel. Rename and delete change the phone directly;
+  a deleted folder also loses its content.
+- Messages needs SMS access on the phone. LinkForge is not the default SMS
+  app, so texts it sends are not stored in the phone's message history.
+- The desktop reports version 0.1.0; the phone app is 0.2.0.
+
+See `docs/ARCHITECTURE.md` for the binding specification and
+`docs/RELEASE.md` for packaging steps.
+
+## License
+
+MIT OR Apache-2.0. See `LICENSE-MIT` and `LICENSE-APACHE`.

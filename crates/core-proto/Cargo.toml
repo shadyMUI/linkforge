@@ -1,0 +1,21 @@
+[package]
+name = "core-proto"
+description = "LinkForge wire protocol: protobuf control plane and raw binary data plane"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+protox.workspace = true
+prost-build.workspace = true
+
+[dependencies]
+prost.workspace = true
+bytes.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util"] }

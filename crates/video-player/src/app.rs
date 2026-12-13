@@ -1,0 +1,930 @@
+//! The native mirroring window: winit event loop, surface, decoder pump and
+//! input forwarding.
+//!
+//! [`run`] blocks until the window closes. winit allows one event loop per
+//! process, so the loop lives on one long-lived `linkforge-window` thread and
+//! every mirror session runs on it with `run_app_on_demand`. Callers may use
+//! any thread.
+
+use crate::decode::{create_decoder, DecodeError, Decoder, FrameRing, PtsGate, VideoEvent};
+use crate::dnd::{DropMapper, DropSink};
+use crate::input::{
+    android_keycode, is_text_key, shortcut_keycode, InputEvent, InputMapper, InputSink, KeyInput,
+    Viewport, META_ALT_ON, META_CTRL_ON, META_META_ON, META_SHIFT_ON,
+};
+use crate::render::{RenderError, Renderer};
+use core_proto::dataplane::{video_flags, VideoConfig};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use thiserror::Error;
+use winit::application::ApplicationHandler;
+use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::ModifiersState;
+use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
+use winit::window::{Window, WindowId};
+
+/// Receive times kept for frames not yet presented (two seconds at 60 fps).
+const MAX_TRACKED_ARRIVALS: usize = 120;
+
+/// Start distance between the two pinch fingers, in window pixels.
+const PINCH_START_DISTANCE: f32 = 200.0;
+/// Closest and farthest the pinch fingers may be.
+const PINCH_MIN_DISTANCE: f32 = 24.0;
+const PINCH_MAX_DISTANCE: f32 = 900.0;
+/// End a pinch when the wheel stops for this long.
+const PINCH_IDLE: Duration = Duration::from_millis(700);
+
+/// A two-finger pinch driven by Ctrl + wheel.
+struct PinchState {
+    points: [(u32, f32, f32); 2],
+    distance: f32,
+    last_wheel: Instant,
+}
+
+/// Two fingers around `centre`, separated by `distance` horizontally.
+fn pinch_points(centre: (f32, f32), distance: f32) -> [(u32, f32, f32); 2] {
+    let half = distance * 0.5;
+    [
+        (0, centre.0 - half, centre.1),
+        (1, centre.0 + half, centre.1),
+    ]
+}
+
+/// Desktop-side mirror measurements, shared with the daemon.
+///
+/// The window adds one sample per presented frame: the time from the daemon
+/// reading the frame off the network to the frame being presented. That
+/// covers the channel to the window thread, decoder buffering, decode, upload
+/// and present. The daemon reads and resets the counters once per second.
+#[derive(Debug, Default)]
+pub struct PlayerStats {
+    presented: AtomicU64,
+    latency_us_sum: AtomicU64,
+}
+
+/// One read of [`PlayerStats`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerStatsWindow {
+    /// Frames presented since the last read.
+    pub presented: u64,
+    /// Mean receive-to-present time in milliseconds.
+    pub mean_latency_ms: u64,
+}
+
+impl PlayerStats {
+    fn record(&self, latency: Duration) {
+        let micros = u64::try_from(latency.as_micros()).unwrap_or(u64::MAX);
+        self.presented.fetch_add(1, Ordering::Relaxed);
+        self.latency_us_sum.fetch_add(micros, Ordering::Relaxed);
+    }
+
+    /// Read the counters and reset them.
+    pub fn take(&self) -> PlayerStatsWindow {
+        let presented = self.presented.swap(0, Ordering::Relaxed);
+        let sum = self.latency_us_sum.swap(0, Ordering::Relaxed);
+        PlayerStatsWindow {
+            presented,
+            mean_latency_ms: sum.checked_div(presented).map_or(0, |mean| mean / 1000),
+        }
+    }
+}
+
+/// Window failures.
+#[derive(Debug, Error)]
+pub enum PlayerError {
+    /// The platform event loop could not start or keep running.
+    #[error("event loop error: {0}")]
+    EventLoop(#[from] winit::error::EventLoopError),
+    /// The operating system refused to create the window.
+    #[error("window creation failed: {0}")]
+    Window(#[from] winit::error::OsError),
+    /// The window has no GPU surface.
+    #[error("surface creation failed: {0}")]
+    Surface(#[from] wgpu::CreateSurfaceError),
+    /// The decoder could not be created.
+    #[error("decode error: {0}")]
+    Decode(#[from] DecodeError),
+    /// The renderer could not be created.
+    #[error("render error: {0}")]
+    Render(#[from] RenderError),
+    /// The shared window thread is not running.
+    #[error("window thread unavailable: {0}")]
+    WindowThread(String),
+}
+
+/// Everything the window needs before it opens.
+pub struct PlayerConfig {
+    /// Window title.
+    pub title: String,
+    /// Initial window width in logical pixels.
+    pub width: u32,
+    /// Initial window height in logical pixels.
+    pub height: u32,
+    /// `crc16(display_session_id)`, stamped on every input datagram.
+    pub session_tag: u16,
+    /// Encoder configuration and frames from the daemon.
+    pub events: Receiver<VideoEvent>,
+    /// Receives pointer, scroll and key events.
+    pub input: Arc<dyn InputSink>,
+    /// Receives completed file drops, when the caller wires the transfer
+    /// engine.
+    pub drops: Option<Arc<dyn DropSink>>,
+    /// Set by the daemon to close the window from another thread.
+    pub stop: Arc<AtomicBool>,
+    /// Desktop-side latency counters, read by the daemon.
+    pub stats: Option<Arc<PlayerStats>>,
+}
+
+impl std::fmt::Debug for PlayerConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PlayerConfig")
+            .field("title", &self.title)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("session_tag", &self.session_tag)
+            .finish_non_exhaustive()
+    }
+}
+
+/// One mirror session for the window thread, with its result channel.
+type WindowJob = (PlayerConfig, mpsc::Sender<Result<(), PlayerError>>);
+
+/// Open the mirroring window and run until it closes.
+pub fn run(config: PlayerConfig) -> Result<(), PlayerError> {
+    let jobs = window_thread()?;
+    let (done_tx, done_rx) = mpsc::channel();
+    jobs.lock()
+        .map_err(|_| PlayerError::WindowThread("queue lock poisoned".to_owned()))?
+        .send((config, done_tx))
+        .map_err(|_| PlayerError::WindowThread("the window thread stopped".to_owned()))?;
+    done_rx
+        .recv()
+        .map_err(|_| PlayerError::WindowThread("the window thread stopped".to_owned()))?
+}
+
+/// Start the window thread once and return its job queue.
+fn window_thread() -> Result<&'static Mutex<mpsc::Sender<WindowJob>>, PlayerError> {
+    static JOBS: OnceLock<Result<Mutex<mpsc::Sender<WindowJob>>, String>> = OnceLock::new();
+    JOBS.get_or_init(|| {
+        let (jobs_tx, jobs_rx) = mpsc::channel::<WindowJob>();
+        std::thread::Builder::new()
+            .name("linkforge-window".to_owned())
+            .spawn(move || window_loop(&jobs_rx))
+            .map_err(|error| error.to_string())?;
+        Ok(Mutex::new(jobs_tx))
+    })
+    .as_ref()
+    .map_err(|error| PlayerError::WindowThread(error.clone()))
+}
+
+fn window_loop(jobs: &Receiver<WindowJob>) {
+    let mut event_loop = match new_event_loop() {
+        Ok(event_loop) => event_loop,
+        Err(error) => {
+            let message = error.to_string();
+            while let Ok((_, done)) = jobs.recv() {
+                let _ = done.send(Err(PlayerError::WindowThread(message.clone())));
+            }
+            return;
+        }
+    };
+    while let Ok((config, done)) = jobs.recv() {
+        event_loop.set_control_flow(ControlFlow::Wait);
+        let mut app = PlayerApp::new(config);
+        // winit cannot build a second event loop in this process, so a panic
+        // in one session (for example a wgpu validation error) must not end
+        // the thread: every later mirror would fail.
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            event_loop.run_app_on_demand(&mut app)
+        }));
+        // Destroy the window before the next session starts.
+        drop(app);
+        let result = match result {
+            Ok(result) => result.map_err(PlayerError::from),
+            Err(_) => Err(PlayerError::WindowThread(
+                "the mirror window panicked".to_owned(),
+            )),
+        };
+        let _ = done.send(result);
+    }
+}
+
+/// Build the event loop for a thread that is not the process main thread.
+fn new_event_loop() -> Result<EventLoop<()>, winit::error::EventLoopError> {
+    let mut builder = EventLoop::builder();
+    #[cfg(windows)]
+    {
+        use winit::platform::windows::EventLoopBuilderExtWindows;
+        builder.with_any_thread(true);
+    }
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
+    {
+        use winit::platform::wayland::EventLoopBuilderExtWayland;
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        EventLoopBuilderExtX11::with_any_thread(&mut builder, true);
+        EventLoopBuilderExtWayland::with_any_thread(&mut builder, true);
+    }
+    builder.build()
+}
+
+struct PlayerApp {
+    config: PlayerConfig,
+    window: Option<Arc<Window>>,
+    surface: Option<wgpu::Surface<'static>>,
+    device: Option<wgpu::Device>,
+    queue: Option<wgpu::Queue>,
+    surface_config: Option<wgpu::SurfaceConfiguration>,
+    renderer: Option<Renderer>,
+    decoder: Option<Box<dyn Decoder>>,
+    video_config: Option<VideoConfig>,
+    ring: FrameRing,
+    gate: PtsGate,
+    mapper: InputMapper,
+    drops: DropMapper,
+    pending_drops: Vec<std::path::PathBuf>,
+    /// Receive time per pts, until the frame is presented.
+    arrivals: VecDeque<(u64, Instant)>,
+    presented_pts: Option<u64>,
+    cursor: (f32, f32),
+    modifiers: ModifiersState,
+    pinch: Option<PinchState>,
+    started: Instant,
+    last_flags: u32,
+    /// False after `VIDEO_EOS`. The window polls while the session is open,
+    /// because a still screen sends frames in bursts with long gaps.
+    session_open: bool,
+    /// Set when a new frame or size must reach the surface.
+    dirty: bool,
+    frames_seen: u64,
+    frames_dropped: u64,
+    frames_pumped: u64,
+    frames_presented: u64,
+    last_report: Instant,
+}
+
+impl std::fmt::Debug for PlayerApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PlayerApp")
+            .field("frames_seen", &self.frames_seen)
+            .field("frames_dropped", &self.frames_dropped)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PlayerApp {
+    fn new(config: PlayerConfig) -> Self {
+        let viewport = Viewport {
+            window_width: config.width as f32,
+            window_height: config.height as f32,
+            video_width: 16.0,
+            video_height: 16.0,
+            rotation: 0,
+        };
+        Self {
+            mapper: InputMapper::new(config.session_tag, viewport),
+            config,
+            window: None,
+            surface: None,
+            device: None,
+            queue: None,
+            surface_config: None,
+            renderer: None,
+            decoder: None,
+            video_config: None,
+            ring: FrameRing::new(3),
+            gate: PtsGate::default(),
+            drops: DropMapper::default(),
+            pending_drops: Vec::new(),
+            arrivals: VecDeque::new(),
+            presented_pts: None,
+            cursor: (0.0, 0.0),
+            modifiers: ModifiersState::empty(),
+            pinch: None,
+            started: Instant::now(),
+            last_flags: 0,
+            session_open: true,
+            dirty: true,
+            frames_seen: 0,
+            frames_dropped: 0,
+            frames_pumped: 0,
+            frames_presented: 0,
+            last_report: Instant::now(),
+        }
+    }
+
+    fn now_ms(&self) -> u32 {
+        self.started.elapsed().as_millis() as u32
+    }
+
+    fn viewport(&self) -> Viewport {
+        let (window_width, window_height) = self
+            .window
+            .as_ref()
+            .map(|window| {
+                let size = window.inner_size();
+                (size.width as f32, size.height as f32)
+            })
+            .unwrap_or((self.config.width as f32, self.config.height as f32));
+        let (video_width, video_height, rotation) =
+            self.video_config
+                .as_ref()
+                .map_or((16.0, 16.0, 0), |config| {
+                    (
+                        f32::from(config.width),
+                        f32::from(config.height),
+                        config.rotation_quarter_turns,
+                    )
+                });
+        Viewport {
+            window_width,
+            window_height,
+            video_width,
+            video_height,
+            rotation,
+        }
+    }
+
+    /// The phone rotated: give the window the new shape, on the same monitor
+    /// and around the same centre.
+    fn fit_window(&self, width: f64, height: f64) {
+        let Some(window) = &self.window else {
+            return;
+        };
+        let (size, _) = fit_to_monitor(window.current_monitor(), width, height);
+        let factor = window.scale_factor();
+        if let (Ok(outer), Some(monitor)) = (window.outer_position(), window.current_monitor()) {
+            let current = window.inner_size().to_logical::<f64>(factor);
+            let outer = outer.to_logical::<f64>(factor);
+            let area = monitor.size().to_logical::<f64>(factor);
+            let origin = monitor.position().to_logical::<f64>(factor);
+            let centre_x = outer.x + current.width / 2.0;
+            let centre_y = outer.y + current.height / 2.0;
+            let x = (centre_x - size.width / 2.0)
+                .clamp(origin.x, origin.x + (area.width - size.width).max(0.0));
+            let y = (centre_y - size.height / 2.0)
+                .clamp(origin.y, origin.y + (area.height - size.height).max(0.0));
+            window.set_outer_position(LogicalPosition::new(x, y));
+        }
+        let _ = window.request_inner_size(size);
+    }
+
+    fn letterbox(&self) -> [f32; 2] {
+        let viewport = self.viewport();
+        let (display_width, display_height) = viewport.display_size();
+        let scale = viewport.scale();
+        let window_width = viewport.window_width.max(1.0);
+        let window_height = viewport.window_height.max(1.0);
+        [
+            display_width * scale / window_width,
+            display_height * scale / window_height,
+        ]
+    }
+
+    fn init_gpu(
+        &mut self,
+        window: Arc<Window>,
+        display: winit::event_loop::OwnedDisplayHandle,
+    ) -> Result<(), PlayerError> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(
+            Box::new(display),
+        ));
+        let surface = instance.create_surface(window.clone())?;
+        let adapter =
+            futures::executor::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                force_fallback_adapter: false,
+                compatible_surface: Some(&surface),
+                apply_limit_buckets: false,
+            }))
+            .map_err(|error| RenderError::NoAdapter(error.to_string()))?;
+        let (device, queue) =
+            futures::executor::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                label: Some("linkforge-mirror-device"),
+                ..Default::default()
+            }))
+            .map_err(|error| RenderError::Device(error.to_string()))?;
+        let size = window.inner_size();
+        let width = size.width.max(2);
+        let height = size.height.max(2);
+        let mut config = surface
+            .get_default_config(&adapter, width, height)
+            .ok_or(RenderError::UnsupportedSurface)?;
+        config.present_mode = wgpu::PresentMode::AutoNoVsync;
+        config.desired_maximum_frame_latency = 1;
+        surface.configure(&device, &config);
+        let renderer = Renderer::new(&device, config.format, 16, 16)?;
+        let decoder = create_decoder()?;
+        tracing::info!("mirror decoder created");
+
+        self.surface = Some(surface);
+        self.device = Some(device);
+        self.queue = Some(queue);
+        self.surface_config = Some(config);
+        self.renderer = Some(renderer);
+        self.decoder = Some(decoder);
+        Ok(())
+    }
+
+    /// Android meta bits for the modifiers that are down now.
+    fn android_meta_state(&self) -> u32 {
+        let mut meta = 0;
+        if self.modifiers.shift_key() {
+            meta |= META_SHIFT_ON;
+        }
+        if self.modifiers.control_key() {
+            meta |= META_CTRL_ON;
+        }
+        if self.modifiers.alt_key() {
+            meta |= META_ALT_ON;
+        }
+        if self.modifiers.super_key() {
+            meta |= META_META_ON;
+        }
+        meta
+    }
+
+    fn send_key(&self, keycode: u32, pressed: bool, repeat: bool) {
+        self.config.input.send(InputEvent::Key(KeyInput {
+            keycode,
+            pressed,
+            repeat,
+            meta_state: self.android_meta_state(),
+        }));
+    }
+
+    fn on_cursor_moved(&mut self, x: f32, y: f32) {
+        self.cursor = (x, y);
+        self.drops.set_cursor(x, y);
+        let viewport = self.viewport();
+        self.mapper.set_viewport(viewport);
+        if let Some(packet) = self.mapper.pointer_move(x, y, self.now_ms()) {
+            self.config.input.send(InputEvent::Packet(packet));
+        }
+    }
+
+    fn on_mouse_input(&mut self, state: ElementState, button: MouseButton) {
+        let (x, y) = self.cursor;
+        let now = self.now_ms();
+        match button {
+            MouseButton::Left => {
+                let packet = if state == ElementState::Pressed {
+                    self.mapper.pointer_down(x, y, now)
+                } else {
+                    self.mapper.pointer_up(x, y, now)
+                };
+                if let Some(packet) = packet {
+                    self.config.input.send(InputEvent::Packet(packet));
+                }
+            }
+            MouseButton::Right if state == ElementState::Pressed => {
+                // Android BACK, as a press and a release pair.
+                self.send_key(4, true, false);
+                self.send_key(4, false, false);
+            }
+            MouseButton::Middle if state == ElementState::Pressed => {
+                // Android HOME, as a press and a release pair.
+                self.send_key(3, true, false);
+                self.send_key(3, false, false);
+            }
+            _ => {}
+        }
+    }
+
+    fn on_mouse_wheel(&mut self, delta: MouseScrollDelta) {
+        let (dx, dy) = match delta {
+            MouseScrollDelta::LineDelta(x, y) => (x * 48.0, y * 48.0),
+            MouseScrollDelta::PixelDelta(position) => (position.x as f32, position.y as f32),
+        };
+        if self.modifiers.control_key() {
+            self.pinch_wheel(dy);
+            return;
+        }
+        self.end_pinch();
+        let (x, y) = self.cursor;
+        if let Some(packet) = self.mapper.scroll(dx, dy, x, y, self.now_ms()) {
+            self.config.input.send(InputEvent::Packet(packet));
+        }
+    }
+
+    /// Ctrl + wheel: two fingers move apart or together around the cursor.
+    fn pinch_wheel(&mut self, dy: f32) {
+        let now = self.now_ms();
+        if let Some(state) = &mut self.pinch {
+            // Wheel up (positive dy) moves the fingers apart: zoom in.
+            state.distance =
+                (state.distance + dy * 2.0).clamp(PINCH_MIN_DISTANCE, PINCH_MAX_DISTANCE);
+            state.points = pinch_points(self.cursor, state.distance);
+            state.last_wheel = Instant::now();
+            let points = state.points;
+            if let Some(packet) = self.mapper.multi_touch(crate::input::ACTION_MOVE, &points, now) {
+                self.config.input.send(InputEvent::Packet(packet));
+            }
+            return;
+        }
+        let points = pinch_points(self.cursor, PINCH_START_DISTANCE);
+        if let Some(packet) = self.mapper.multi_touch(crate::input::ACTION_DOWN, &points, now) {
+            self.config.input.send(InputEvent::Packet(packet));
+            self.pinch = Some(PinchState {
+                points,
+                distance: PINCH_START_DISTANCE,
+                last_wheel: Instant::now(),
+            });
+        }
+    }
+
+    /// Lift both pinch fingers, if they are down.
+    fn end_pinch(&mut self) {
+        let Some(state) = self.pinch.take() else {
+            return;
+        };
+        let now = self.now_ms();
+        if let Some(packet) = self
+            .mapper
+            .multi_touch(crate::input::ACTION_UP, &state.points, now)
+        {
+            self.config.input.send(InputEvent::Packet(packet));
+        }
+    }
+
+    fn on_key(&mut self, event: &KeyEvent) {
+        let pressed = event.state == ElementState::Pressed;
+        let shortcut = self.modifiers.control_key()
+            || self.modifiers.alt_key()
+            || self.modifiers.super_key();
+        if is_text_key(&event.logical_key) {
+            if shortcut {
+                // Ctrl+C, Alt+Tab and similar must be key events, not text.
+                if let Some(keycode) = shortcut_keycode(&event.logical_key) {
+                    self.send_key(keycode, pressed, event.repeat);
+                }
+                return;
+            }
+            if pressed {
+                if let Some(text) = &event.text {
+                    if !text.is_empty() {
+                        self.config.input.send(InputEvent::Text(text.to_string()));
+                    }
+                }
+            }
+            return;
+        }
+        if let Some(keycode) = android_keycode(&event.logical_key) {
+            self.send_key(keycode, pressed, event.repeat);
+        }
+    }
+
+    fn flush_drops(&mut self) {
+        if self.pending_drops.is_empty() {
+            return;
+        }
+        let Some(drops) = &self.config.drops else {
+            self.pending_drops.clear();
+            return;
+        };
+        let paths = std::mem::take(&mut self.pending_drops);
+        let viewport = self.viewport();
+        let files = self.drops.map(paths, &viewport);
+        if !files.is_empty() {
+            drops.dropped(files);
+        }
+    }
+
+    fn pump_events(&mut self) {
+        let mut frames = 0usize;
+        let mut decode_time = Duration::ZERO;
+        loop {
+            let event = match self.config.events.try_recv() {
+                Ok(event) => event,
+                Err(_) => break,
+            };
+            match event {
+                VideoEvent::Config(config) => {
+                    if let Some(decoder) = &mut self.decoder {
+                        if let Err(error) = decoder.configure(&config) {
+                            tracing::error!(%error, "decoder rejected VIDEO_CONFIG");
+                        }
+                    }
+                    self.gate.reset();
+                    self.ring.clear();
+                    let reshaped = self.video_config.as_ref().is_some_and(|previous| {
+                        (previous.width > previous.height) != (config.width > config.height)
+                    });
+                    if reshaped {
+                        self.fit_window(f64::from(config.width), f64::from(config.height));
+                    }
+                    self.video_config = Some(config);
+                    // The stream is live before the first frame arrives. Keep
+                    // polling so a frame that lands while the window is idle
+                    // wakes the decoder instead of waiting for an OS redraw.
+                    self.dirty = true;
+                    tracing::info!("video configuration updated");
+                }
+                VideoEvent::Frame(frame) => {
+                    frames += 1;
+                    let started = Instant::now();
+                    self.decode_frame(frame);
+                    decode_time += started.elapsed();
+                }
+                VideoEvent::End(reason) => {
+                    self.session_open = false;
+                    tracing::info!(reason, "video stream ended");
+                }
+            }
+        }
+        self.frames_pumped += frames as u64;
+        if frames > 1 || decode_time > Duration::from_millis(30) {
+            tracing::debug!(
+                frames,
+                decode_ms = decode_time.as_millis(),
+                "video frames pumped"
+            );
+        }
+    }
+
+    /// Report the frame counters once every two seconds of a live stream.
+    fn report_counters(&mut self) {
+        if self.last_report.elapsed() < Duration::from_secs(2) {
+            return;
+        }
+        self.last_report = Instant::now();
+        tracing::debug!(
+            pumped = self.frames_pumped,
+            decoded = self.frames_seen,
+            dropped = self.frames_dropped,
+            presented = self.frames_presented,
+            "mirror frame counters"
+        );
+    }
+
+    fn decode_frame(&mut self, frame: crate::decode::VideoFrame) {
+        if !self.gate.accept(frame.pts_us) {
+            self.frames_dropped += 1;
+            if self.frames_dropped <= 3 {
+                tracing::warn!(pts = frame.pts_us, "frame dropped by the PTS gate");
+            }
+            return;
+        }
+        if self.arrivals.len() >= MAX_TRACKED_ARRIVALS {
+            self.arrivals.pop_front();
+        }
+        self.arrivals.push_back((frame.pts_us, frame.received_at));
+        let Some(decoder) = &mut self.decoder else {
+            return;
+        };
+        match decoder.decode(&frame) {
+            Ok(Some(decoded)) => {
+                self.last_flags = frame.flags;
+                self.ring.push(decoded);
+                self.dirty = true;
+                self.frames_seen += 1;
+            }
+            Ok(None) => {}
+            Err(error) => tracing::warn!(%error, "decode failed"),
+        }
+    }
+
+    fn draw(&mut self) {
+        self.pump_events();
+        if !self.dirty {
+            return;
+        }
+        self.dirty = false;
+        let letterbox = self.letterbox();
+        let rotation = self
+            .video_config
+            .as_ref()
+            .map_or(0, |config| config.rotation_quarter_turns);
+        let screen_off = self.last_flags & video_flags::SCREEN_OFF != 0;
+
+        let (Some(surface), Some(device), Some(queue), Some(surface_config)) = (
+            &self.surface,
+            &self.device,
+            &self.queue,
+            &self.surface_config,
+        ) else {
+            return;
+        };
+        let Some(renderer) = &mut self.renderer else {
+            return;
+        };
+        if let Some(frame) = self.ring.latest() {
+            renderer.upload(device, queue, &frame.nv12);
+        }
+        let surface_frame = match surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                surface.configure(device, surface_config);
+                return;
+            }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => return,
+            wgpu::CurrentSurfaceTexture::Validation => {
+                tracing::warn!("surface validation error");
+                return;
+            }
+        };
+        let view = surface_frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        renderer.render(device, queue, &view, letterbox, rotation, screen_off);
+        queue.present(surface_frame);
+        self.record_presented();
+    }
+
+    /// Add one latency sample the first time a decoded frame is presented.
+    fn record_presented(&mut self) {
+        let Some(pts) = self.ring.latest().map(|frame| frame.pts_us) else {
+            return;
+        };
+        if self.presented_pts == Some(pts) {
+            return;
+        }
+        self.presented_pts = Some(pts);
+        self.frames_presented += 1;
+        while let Some(&(arrived_pts, arrived_at)) = self.arrivals.front() {
+            if arrived_pts > pts {
+                break;
+            }
+            self.arrivals.pop_front();
+            if arrived_pts == pts {
+                let latency = arrived_at.elapsed();
+                if latency > Duration::from_millis(100) {
+                    tracing::debug!(
+                        latency_ms = latency.as_millis(),
+                        "frame presented late"
+                    );
+                }
+                if let Some(stats) = &self.config.stats {
+                    stats.record(latency);
+                }
+            }
+        }
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        if let (Some(surface), Some(device), Some(config)) =
+            (&self.surface, &self.device, &mut self.surface_config)
+        {
+            config.width = width;
+            config.height = height;
+            surface.configure(device, config);
+        }
+    }
+}
+
+/// Initial window size and position: the video size, shrunk to fit 90 % of
+/// the primary monitor with the same aspect ratio, centred on it. A phone
+/// screen is taller than most desktop monitors, and Windows would otherwise
+/// clip only the height.
+fn fit_to_monitor(
+    monitor: Option<winit::monitor::MonitorHandle>,
+    width: f64,
+    height: f64,
+) -> (LogicalSize<f64>, Option<LogicalPosition<f64>>) {
+    let Some(monitor) = monitor else {
+        return (LogicalSize::new(width, height), None);
+    };
+    let factor = monitor.scale_factor();
+    let available = monitor.size().to_logical::<f64>(factor);
+    let origin = monitor.position().to_logical::<f64>(factor);
+    let scale = (available.width * 0.9 / width)
+        .min(available.height * 0.9 / height)
+        .min(1.0);
+    let size = LogicalSize::new((width * scale).round(), (height * scale).round());
+    let position = LogicalPosition::new(
+        origin.x + (available.width - size.width) / 2.0,
+        origin.y + (available.height - size.height) / 2.0,
+    );
+    (size, Some(position))
+}
+
+impl ApplicationHandler for PlayerApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let (size, position) = fit_to_monitor(
+            event_loop
+                .primary_monitor()
+                .or_else(|| event_loop.available_monitors().next()),
+            f64::from(self.config.width),
+            f64::from(self.config.height),
+        );
+        let mut attributes = Window::default_attributes()
+            .with_title(self.config.title.clone())
+            .with_inner_size(size)
+            .with_min_inner_size(LogicalSize::new(240.0, 240.0));
+        if let Some(position) = position {
+            attributes = attributes.with_position(position);
+        }
+        let window = match event_loop.create_window(attributes) {
+            Ok(window) => Arc::new(window),
+            Err(error) => {
+                tracing::error!(%error, "cannot create the mirror window");
+                event_loop.exit();
+                return;
+            }
+        };
+        if let Err(error) = self.init_gpu(window.clone(), event_loop.owned_display_handle()) {
+            tracing::error!(%error, "cannot start the mirror renderer");
+            event_loop.exit();
+            return;
+        }
+        self.window = Some(window.clone());
+        window.request_redraw();
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::Resized(size) => {
+                self.resize(size.width, size.height);
+                self.dirty = true;
+                if let Some(window) = &self.window {
+                    window.request_redraw();
+                }
+            }
+            WindowEvent::RedrawRequested => self.draw(),
+            WindowEvent::CursorMoved { position, .. } => {
+                self.on_cursor_moved(position.x as f32, position.y as f32);
+            }
+            WindowEvent::CursorLeft { .. } => self.drops.clear_cursor(),
+            WindowEvent::MouseInput { state, button, .. } => {
+                self.on_mouse_input(state, button);
+            }
+            WindowEvent::MouseWheel { delta, .. } => self.on_mouse_wheel(delta),
+            WindowEvent::KeyboardInput { event, .. } => self.on_key(&event),
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.modifiers = modifiers.state();
+                if !self.modifiers.control_key() {
+                    self.end_pinch();
+                }
+            }
+            WindowEvent::Ime(Ime::Commit(text)) => {
+                if !text.is_empty() {
+                    self.config.input.send(InputEvent::Text(text));
+                }
+            }
+            WindowEvent::DroppedFile(path) => self.pending_drops.push(path),
+            WindowEvent::HoveredFileCancelled => self.pending_drops.clear(),
+            WindowEvent::Focused(false) => {
+                self.end_pinch();
+                self.modifiers = ModifiersState::empty();
+                if let Some(packet) = self.mapper.cancel(self.now_ms()) {
+                    self.config.input.send(InputEvent::Packet(packet));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.config.stop.load(Ordering::Relaxed) {
+            tracing::info!("mirror window closing");
+            // The event loop keeps the window alive after `exit`, so hide it
+            // first. Without this the last frame stays on screen with no
+            // message pump behind it.
+            if let Some(window) = &self.window {
+                window.set_visible(false);
+            }
+            event_loop.exit();
+            return;
+        }
+        self.flush_drops();
+        if self
+            .pinch
+            .as_ref()
+            .is_some_and(|state| state.last_wheel.elapsed() >= PINCH_IDLE)
+        {
+            self.end_pinch();
+        }
+        // A still screen sends frames in bursts with gaps longer than two
+        // seconds. Poll for as long as the stream is open, otherwise the
+        // window sleeps and never reads the frames that follow the gap.
+        // Keep a slower poll after the stream ends: the daemon can set the
+        // stop flag at any time, and a sleeping event loop would never see it.
+        let interval = if self.session_open { 8 } else { 100 };
+        event_loop.set_control_flow(ControlFlow::WaitUntil(
+            Instant::now() + Duration::from_millis(interval),
+        ));
+        if self.session_open {
+            if let Some(window) = &self.window {
+                window.request_redraw();
+            }
+            self.report_counters();
+        }
+    }
+}

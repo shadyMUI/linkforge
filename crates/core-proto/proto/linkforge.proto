@@ -1,0 +1,1163 @@
+syntax = "proto3";
+
+package linkforge.v1;
+
+option java_package = "com.linkforge.proto";
+option java_outer_classname = "LinkForgeProto";
+option optimize_for = LITE_RUNTIME;
+
+// =============================================================================
+// Common
+// =============================================================================
+
+enum ProtocolVersion {
+  PROTOCOL_VERSION_UNSPECIFIED = 0;
+  PROTOCOL_VERSION_1 = 1;
+}
+
+enum DeviceKind {
+  DEVICE_KIND_UNSPECIFIED = 0;
+  DEVICE_KIND_DESKTOP = 1;
+  DEVICE_KIND_ANDROID = 2;
+}
+
+// Capability bits. Values are powers of two so the same enum doubles as the
+// DeviceCapabilities.mask bit positions. Do not renumber; only append.
+enum Capability {
+  CAPABILITY_UNSPECIFIED = 0;
+
+  // Base Mode (standard Android APIs)
+  CAPABILITY_NOTIFICATIONS = 1;
+  CAPABILITY_NOTIFICATION_REPLY = 2;
+  CAPABILITY_NOTIFICATION_ACTIONS = 4;
+  CAPABILITY_SMS = 8;
+  CAPABILITY_MMS = 16;
+  CAPABILITY_MEDIA_LIBRARY = 32;
+  CAPABILITY_MEDIA_FULL_FETCH = 64;
+  CAPABILITY_FILE_TRANSFER = 128;
+  CAPABILITY_TELEMETRY = 256;
+  CAPABILITY_QUICK_CONTROLS = 512;
+  CAPABILITY_MEDIA_SESSION = 1024;
+  CAPABILITY_CALL_SIGNALING = 4096;
+  CAPABILITY_CLIPBOARD_PUSH = 8192;
+  CAPABILITY_CLIPBOARD_ASSISTED_PULL = 16384;
+  CAPABILITY_MIRROR_BASE = 32768;
+  CAPABILITY_APPS_CATALOG = 1048576;
+
+  // Pro Mode (UID 2000 shell server)
+  CAPABILITY_MIRROR_PRO = 65536;
+  CAPABILITY_SINGLE_APP_STREAM = 131072;
+  CAPABILITY_INJECT_EVENTS = 262144;
+  CAPABILITY_CLIPBOARD_SILENT = 524288;
+  CAPABILITY_SHELL_ENCODER_TUNING = 2097152;
+
+  // Optional platform module
+  CAPABILITY_HFP_AUDIO = 4194304;
+}
+
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  TIER_BASE = 1;
+  TIER_PRO = 2;
+  // TIER_DEGRADED: the phone reports Pro capability but the shell socket is
+  // gone (post-reboot). Functionally identical to BASE; kept distinct so the
+  // desktop can surface "Plug USB for 1-Click Pro".
+  TIER_DEGRADED = 3;
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_OK = 1;
+  ERROR_CODE_AUTH = 2;
+  ERROR_CODE_UNKNOWN_PEER = 3;
+  ERROR_CODE_PAIRING_TOKEN_EXPIRED = 4;
+  ERROR_CODE_UNSUPPORTED_VERSION = 5;
+  ERROR_CODE_UNSUPPORTED_CAPABILITY = 6;
+  ERROR_CODE_PERMISSION_DENIED = 7;
+  ERROR_CODE_NOT_FOUND = 8;
+  ERROR_CODE_IO = 9;
+  ERROR_CODE_BUSY = 10;
+  ERROR_CODE_CANCELLED = 11;
+  ERROR_CODE_DEADLINE_EXCEEDED = 12;
+  ERROR_CODE_FRAME_TOO_LARGE = 13;
+  ERROR_CODE_INTEGRITY = 14;
+  ERROR_CODE_SHELL_UNAVAILABLE = 15;
+  ERROR_CODE_INTERNAL = 16;
+}
+
+message Status {
+  ErrorCode code = 1;
+  string message = 2;
+}
+
+message DeviceInfo {
+  string device_id = 1;        // 8 lowercase hex chars
+  string name = 2;
+  string model = 3;
+  string manufacturer = 4;
+  DeviceKind kind = 5;
+  uint32 android_api = 6;      // 0 on desktop
+  string app_version = 7;      // semver of companion app or desktop build
+  string cert_fp_sha256 = 8;   // lowercase hex
+  string os_version = 9;       // e.g. "Windows 11 23H2", "Android 14"
+}
+
+message DeviceCapabilities {
+  uint64 mask = 1;                     // OR of Capability values
+  Tier tier = 2;
+  repeated Capability capabilities = 3; // same bits, enumerated for readability
+  uint32 max_video_dimension = 4;       // longest edge, px
+  uint32 max_video_fps = 5;
+  uint32 max_file_streams = 6;
+  uint32 max_datagram_payload = 7;      // bytes, <= 1200
+}
+
+// =============================================================================
+// Session envelope
+// =============================================================================
+
+message ClientHello {
+  ProtocolVersion version = 1;
+  DeviceInfo device = 2;
+  DeviceCapabilities capabilities = 3;
+  bytes nonce = 4;              // 32 random bytes, nonce_d
+  string requested_tier_hint = 5; // "base" | "pro", advisory
+}
+
+message ServerHello {
+  ProtocolVersion version = 1;
+  DeviceInfo device = 2;
+  DeviceCapabilities capabilities = 3;
+  bytes nonce = 4;              // 32 random bytes, nonce_p
+  string session_id = 5;        // uuid v7 string
+}
+
+message AuthProof {
+  bytes proof = 1;              // HMAC-SHA256, 32 bytes (§4.4)
+  string peer_id = 2;           // sender device id
+}
+
+message PairRequest {
+  string desktop_id = 1;
+  string desktop_fp = 2;
+  bytes desktop_nonce = 3;
+  string secret_b64url = 4;
+}
+
+message PairResponse {
+  bool accepted = 1;
+  Status status = 2;
+  string peer_fp = 3;           // phone fingerprint to pin
+  string peer_id = 4;
+  string peer_name = 5;
+}
+
+message SessionEnd {
+  string reason = 1;
+  bool will_reconnect = 2;
+}
+
+message Ping {
+  uint64 sent_at_unix_ms = 1;
+}
+
+message Pong {
+  uint64 sent_at_unix_ms = 1;
+  uint64 echoed_unix_ms = 2;
+}
+
+// =============================================================================
+// Capabilities and telemetry
+// =============================================================================
+
+message CapabilityUpdate {
+  DeviceCapabilities capabilities = 1;
+  string reason = 2;            // "shell_ready" | "shell_lost" | "reboot"
+}
+
+message TelemetrySubscribe {
+  uint32 interval_idle_ms = 1;    // 0 = events only (default)
+  uint32 interval_active_ms = 2;  // default 2000 while the UI is open
+  bool include_wallpaper = 3;
+}
+
+message TelemetrySnapshot {
+  uint32 battery_percent = 1;
+  bool charging = 2;
+  bool battery_low = 3;
+  float battery_temp_c = 4;
+  string wifi_ssid = 5;
+  int32 wifi_rssi_dbm = 6;
+  string cellular_operator = 7;
+  CellularRadio cellular_radio = 8;
+  int32 cellular_signal_dbm = 9;
+  RingerMode ringer_mode = 10;
+  bool dnd_enabled = 11;
+  bool screen_on = 12;
+  bool device_locked = 13;
+  uint64 storage_free_bytes = 14;
+  uint32 media_volume = 15;
+  uint32 media_volume_max = 16;
+  uint32 alarm_volume = 17;
+  uint32 ring_volume = 18;
+  string wallpaper_hash = 19;   // content hash; empty when unknown
+  uint64 captured_at_unix_ms = 20;
+}
+
+enum CellularRadio {
+  CELLULAR_RADIO_UNSPECIFIED = 0;
+  CELLULAR_RADIO_NONE = 1;
+  CELLULAR_RADIO_2G = 2;
+  CELLULAR_RADIO_3G = 3;
+  CELLULAR_RADIO_LTE = 4;
+  CELLULAR_RADIO_5G = 5;
+}
+
+enum RingerMode {
+  RINGER_MODE_UNSPECIFIED = 0;
+  RINGER_MODE_SILENT = 1;
+  RINGER_MODE_VIBRATE = 2;
+  RINGER_MODE_NORMAL = 3;
+}
+
+// =============================================================================
+// Notifications
+// =============================================================================
+
+enum NotificationPriority {
+  NOTIFICATION_PRIORITY_UNSPECIFIED = 0;
+  NOTIFICATION_PRIORITY_MIN = 1;
+  NOTIFICATION_PRIORITY_LOW = 2;
+  NOTIFICATION_PRIORITY_DEFAULT = 3;
+  NOTIFICATION_PRIORITY_HIGH = 4;
+}
+
+message RemoteInputSpec {
+  string result_key = 1;
+  string label = 2;
+  bool allow_free_form = 3;
+  bool allow_free_form_without_mime = 4;
+  repeated string choices = 5;
+  string input_type = 6;        // MIME type hint, e.g. "text/plain"
+}
+
+message NotificationAction {
+  uint32 action_index = 1;      // index into Notification.actions of the org.
+  string title = 2;
+  string icon_hash = 3;
+  bool is_reply = 4;            // true when it carries a RemoteInput
+  bool is_dismiss = 5;
+  repeated RemoteInputSpec remote_inputs = 6;
+}
+
+message NotificationImage {
+  string mime = 1;              // "image/png" | "image/jpeg" | "image/webp"
+  uint32 width = 2;
+  uint32 height = 3;
+  string blob_hash = 4;         // BLAKE3 of the encoded bytes, fetched lazily
+  bytes inline_data = 5;        // present only when <= 96 KiB, else empty
+}
+
+message NotificationProgress {
+  int32 max = 1;
+  int32 progress = 2;
+  bool indeterminate = 3;
+}
+
+message NotificationMessage {
+  string title = 1;
+  string text = 2;
+  uint64 timestamp_unix_ms = 3;
+  string sender = 4;
+}
+
+message Notification {
+  string key = 1;               // StatusBarNotification key
+  string package_name = 2;
+  string app_label = 3;
+  string app_icon_hash = 4;     // sha256(package + versionCode + density)
+  string group_key = 5;
+  string thread_key = 6;        // Android 11+ conversation shortcut id, else ""
+  string category = 7;          // Notification.category, e.g. "msg"
+  string title = 8;
+  string text = 9;
+  string big_text = 10;
+  string sub_text = 11;
+  uint64 posted_at_unix_ms = 12;
+  bool is_ongoing = 13;
+  bool is_clearable = 14;
+  bool is_group_summary = 15;
+  NotificationPriority priority = 16;
+  NotificationImage image = 17;
+  NotificationProgress progress = 18;
+  repeated NotificationAction actions = 19;
+  repeated NotificationMessage messages = 20;  // MessagingStyle history
+  string conversation_title = 21;
+  bool is_messaging = 22;
+  uint32 importance = 23;
+  string conversation_summary = 24; // MessagingStyle summary text, may be ""
+}
+
+message NotificationPosted {
+  Notification notification = 1;
+  int32 rank = 2;               // position in the active ranking (0 = top)
+}
+
+message NotificationRemoved {
+  string key = 1;
+  string reason = 2;            // "dismissed" | "app_cancelled" | "group_cleared"
+}
+
+message NotificationRankingUpdate {
+  repeated string keys_in_order = 1;
+}
+
+message NotificationEvent {
+  oneof kind {
+    NotificationPosted posted = 1;
+    NotificationRemoved removed = 2;
+    NotificationRankingUpdate ranking = 3;
+  }
+}
+
+message NotificationSnapshot {
+  repeated NotificationPosted active = 1;   // full active set, sorted by rank
+  uint64 captured_at_unix_ms = 2;
+}
+
+message NotificationActionRequest {
+  string key = 1;
+  uint32 action_index = 2;
+}
+
+message NotificationReplyRequest {
+  string key = 1;
+  uint32 action_index = 2;
+  string result_key = 3;
+  string text = 4;
+}
+
+message NotificationDismissRequest {
+  repeated string keys = 1;
+}
+
+// =============================================================================
+// SMS / MMS
+// =============================================================================
+
+enum MessageDirection {
+  MESSAGE_DIRECTION_UNSPECIFIED = 0;
+  MESSAGE_DIRECTION_INCOMING = 1;
+  MESSAGE_DIRECTION_OUTGOING = 2;
+}
+
+enum MessageStatus {
+  MESSAGE_STATUS_UNSPECIFIED = 0;
+  MESSAGE_STATUS_PENDING = 1;
+  MESSAGE_STATUS_SENT = 2;
+  MESSAGE_STATUS_DELIVERED = 3;
+  MESSAGE_STATUS_READ = 4;
+  MESSAGE_STATUS_FAILED = 5;
+}
+
+message Conversation {
+  int64 thread_id = 1;
+  string address = 2;           // normalized number or short code
+  string display_name = 3;
+  string snippet = 4;
+  uint64 last_message_unix_ms = 5;
+  uint32 unread_count = 6;
+  uint32 participant_count = 7;
+  bool is_group = 8;
+  string avatar_hash = 9;
+}
+
+message ConversationListRequest {
+  uint32 limit = 1;             // default 100, max 500
+  string page_token = 2;
+  string query = 3;             // case-insensitive substring filter
+}
+
+message ConversationListResponse {
+  repeated Conversation conversations = 1;
+  string next_page_token = 2;
+}
+
+message Attachment {
+  uint32 part_id = 1;
+  string mime = 2;
+  string file_name = 3;
+  uint64 size_bytes = 4;
+  uint32 width = 5;
+  uint32 height = 6;
+  string blob_hash = 7;          // BLAKE3, fetched through a media fetch stream
+}
+
+message SmsMessage {
+  int64 message_id = 1;
+  int64 thread_id = 2;
+  string address = 3;
+  MessageDirection direction = 4;
+  string body = 5;
+  uint64 timestamp_unix_ms = 6;
+  MessageStatus status = 7;
+  bool is_mms = 8;
+  string subject = 9;
+  repeated Attachment attachments = 10;
+}
+
+message ThreadRequest {
+  int64 thread_id = 1;
+  uint32 page_size = 2;          // default 50
+  string page_token = 3;         // opaque, encodes (before_ts, before_id)
+}
+
+message ThreadResponse {
+  int64 thread_id = 1;
+  repeated SmsMessage messages = 2;
+  string next_page_token = 3;
+  bool has_more = 4;
+}
+
+message SendMessageRequest {
+  int64 thread_id = 1;           // 0 when starting a new thread
+  repeated string recipients = 2;
+  string body = 3;
+  repeated OutgoingAttachment attachments = 4;
+  string client_token = 5;       // uuid v7, idempotency key
+}
+
+message OutgoingAttachment {
+  string file_name = 1;
+  string mime = 2;
+  uint64 size_bytes = 3;
+  string source_path = 4;        // path inside the pushed transfer, phone side
+  string blob_hash = 5;
+}
+
+message SendMessageResponse {
+  int64 message_id = 1;
+  int64 thread_id = 2;
+  MessageStatus status = 3;
+  string client_token = 4;
+  Status error = 5;
+}
+
+message MessageUpdate {
+  SmsMessage message = 1;
+  uint32 unread_count = 2;
+}
+
+enum MediaKind {
+  MEDIA_KIND_UNSPECIFIED = 0;
+  MEDIA_KIND_PHOTO = 1;
+  MEDIA_KIND_VIDEO = 2;
+}
+
+message MediaItem {
+  int64 media_id = 1;
+  MediaKind kind = 2;
+  string bucket_name = 3;
+  string display_name = 4;
+  string mime = 5;
+  uint32 width = 6;
+  uint32 height = 7;
+  uint64 duration_ms = 8;
+  uint64 date_taken_unix_ms = 9;
+  uint64 size_bytes = 10;
+  string thumb_hash = 11;        // BLAKE3 of the cached WebP thumbnail
+}
+
+message MediaPageRequest {
+  uint32 limit = 1;              // default 120, max 500
+  string page_token = 2;
+  MediaKind kind_filter = 3;
+  string bucket = 4;
+}
+
+message MediaPageResponse {
+  repeated MediaItem items = 1;
+  string next_page_token = 2;
+  uint32 total_estimate = 3;
+}
+
+message ThumbnailRequest {
+  int64 media_id = 1;
+  uint32 max_dim = 2;            // default 320
+}
+
+// Bytes follow on the ephemeral bi-stream named by stream_token.
+message ThumbnailResponse {
+  int64 media_id = 1;
+  string mime = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  uint32 byte_length = 5;
+  string stream_token = 6;
+  bool already_cached = 7;       // desktop may skip the read
+  bytes inline_data = 8;         // present when the thumbnail fits one message
+}
+
+// One read request; the phone answers with MediaChunk.
+message MediaChunkRequest {
+  string transfer_id = 1;
+  int64 media_id = 2;
+  uint64 offset = 3;
+  uint32 max_bytes = 4;
+}
+
+// Chunk of a gallery file, for viewing and saving.
+message MediaChunk {
+  string transfer_id = 1;
+  uint64 offset = 2;
+  bytes data = 3;
+  bool last = 4;
+  string mime = 5;
+}
+
+message MediaFetchRequest {
+  int64 media_id = 1;
+}
+
+message MediaFetchResponse {
+  int64 media_id = 1;
+  string mime = 2;
+  uint64 size_bytes = 3;
+  string blob_hash = 4;
+  string stream_token = 5;
+  string suggested_name = 6;
+}
+
+enum TransferDirection {
+  TRANSFER_DIRECTION_UNSPECIFIED = 0;
+  TRANSFER_DIRECTION_PC_TO_PHONE = 1;
+  TRANSFER_DIRECTION_PHONE_TO_PC = 2;
+}
+
+message RemoteEntry {
+  string path = 1;               // absolute on device
+  string name = 2;
+  bool is_dir = 3;
+  uint64 size_bytes = 4;
+  uint64 mtime_unix_ms = 5;
+  string mime = 6;
+  bool is_hidden = 7;
+}
+
+message FileListRequest {
+  string path = 1;               // "" = default shared-storage root
+  string page_token = 2;
+}
+
+message FileListResponse {
+  string path = 1;
+  repeated RemoteEntry entries = 2;
+  string next_page_token = 3;
+  uint64 free_bytes = 4;
+  bool writable = 5;
+}
+
+message FileStatRequest {
+  string path = 1;
+}
+
+message FileStatResponse {
+  RemoteEntry entry = 1;
+}
+
+// One read request; the phone answers with FileChunk.
+message FileChunkRequest {
+  string transfer_id = 1;
+  string path = 2;               // absolute path on the phone
+  uint64 offset = 3;
+  uint32 max_bytes = 4;
+}
+
+// Chunk of file bytes, used for downloads (reply) and uploads (request).
+message FileChunk {
+  string transfer_id = 1;
+  uint32 seq = 2;
+  uint64 offset = 3;
+  bytes data = 4;
+  bool last = 5;
+  string file_name = 6;          // upload: name to create
+  string target_dir = 7;         // upload: folder on the phone
+}
+
+message FileChunkAck {
+  string transfer_id = 1;
+  uint32 seq = 2;
+  uint64 written = 3;
+  Status status = 4;
+}
+
+enum FileOpKind {
+  FILE_OP_KIND_UNSPECIFIED = 0;
+  FILE_OP_KIND_RENAME = 1;
+  FILE_OP_KIND_DELETE = 2;
+}
+
+// One change to one file or folder, asked by the desktop.
+message FileOpRequest {
+  string op_id = 1;
+  FileOpKind kind = 2;
+  string path = 3;               // absolute path on the phone
+  string new_name = 4;           // rename: new name only, no folder
+  bool recursive = 5;            // delete: also remove folder content
+}
+
+message FileOpResult {
+  string op_id = 1;
+  bool ok = 2;
+  string path = 3;               // path after the change
+  string message = 4;            // empty on success
+}
+
+message TransferFile {
+  string relative_path = 1;
+  uint64 size_bytes = 2;
+  string mime = 3;
+  uint64 mtime_unix_ms = 4;
+  string blake3_root = 5;        // hex, empty when unknown before send
+}
+
+message TransferOffer {
+  string transfer_id = 1;        // uuid v7
+  TransferDirection direction = 2;
+  repeated TransferFile files = 3;
+  uint32 chunk_size = 4;         // 1048576 or 4194304
+  uint32 parallel_streams = 5;
+  bool resumable = 6;
+  uint64 expires_at_unix_ms = 7;
+}
+
+message TransferAccept {
+  string transfer_id = 1;
+  bool accepted = 2;
+  repeated string resume_from_chunks = 3;  // "relative_path:chunk_index"
+  string stream_prefix_token = 4;
+  Status status = 5;
+}
+
+message TransferProgress {
+  string transfer_id = 1;
+  uint64 bytes_done = 2;
+  uint64 bytes_total = 3;
+  uint32 files_done = 4;
+  uint32 files_total = 5;
+  uint32 active_streams = 6;
+  uint64 measured_bps = 7;
+  uint32 eta_ms = 8;
+}
+
+message TransferFileResult {
+  string relative_path = 1;
+  string blake3_root = 2;
+  bool verified = 3;
+  uint64 bytes = 4;
+}
+
+message TransferComplete {
+  string transfer_id = 1;
+  bool success = 2;
+  repeated TransferFileResult results = 3;
+  Status status = 4;
+}
+
+message TransferCancel {
+  string transfer_id = 1;
+  bool delete_partial = 2;
+}
+
+message RemoteMkdirRequest {
+  string path = 1;
+}
+
+message RemoteDeleteRequest {
+  string path = 1;
+  bool recursive = 2;
+}
+
+enum CallState {
+  CALL_STATE_UNSPECIFIED = 0;
+  CALL_STATE_INCOMING = 1;
+  CALL_STATE_RINGING = 2;
+  CALL_STATE_ACTIVE = 3;
+  CALL_STATE_HELD = 4;
+  CALL_STATE_ENDED = 5;
+  CALL_STATE_MISSED = 6;
+  CALL_STATE_DECLINED = 7;
+}
+
+enum CallDirection {
+  CALL_DIRECTION_UNSPECIFIED = 0;
+  CALL_DIRECTION_INCOMING = 1;
+  CALL_DIRECTION_OUTGOING = 2;
+}
+
+enum CallAction {
+  CALL_ACTION_UNSPECIFIED = 0;
+  CALL_ACTION_ANSWER = 1;
+  CALL_ACTION_REJECT = 2;
+  CALL_ACTION_HANGUP = 3;
+  CALL_ACTION_MUTE = 4;
+  CALL_ACTION_UNMUTE = 5;
+  CALL_ACTION_HOLD = 6;
+  CALL_ACTION_UNHOLD = 7;
+  CALL_ACTION_DTMF = 8;
+}
+
+message CallEvent {
+  string call_id = 1;
+  CallState state = 2;
+  CallDirection direction = 3;
+  string number = 4;
+  string contact_name = 5;
+  string photo_hash = 6;
+  uint64 started_at_unix_ms = 7;
+  bool muted = 8;
+  uint32 sim_slot = 9;
+  bool is_conference = 10;
+}
+
+message CallActionRequest {
+  string call_id = 1;
+  CallAction action = 2;
+  string dtmf_digits = 3;        // only for CALL_ACTION_DTMF
+}
+
+message CallActionResponse {
+  string call_id = 1;
+  bool ok = 2;
+  Status status = 3;
+}
+
+message DialRequest {
+  string number = 1;
+  bool video = 2;
+  uint32 sim_slot = 3;
+}
+
+message CallLogEntry {
+  string call_id = 1;
+  string number = 2;
+  string contact_name = 3;
+  CallDirection direction = 4;
+  CallState outcome = 5;
+  uint64 started_at_unix_ms = 6;
+  uint64 duration_ms = 7;
+  bool is_new = 8;
+}
+
+message CallLogRequest {
+  uint32 limit = 1;              // default 50, max 200
+  string page_token = 2;
+}
+
+message CallLogResponse {
+  repeated CallLogEntry entries = 1;
+  string next_page_token = 2;
+}
+
+enum ClipboardKind {
+  CLIPBOARD_KIND_UNSPECIFIED = 0;
+  CLIPBOARD_KIND_TEXT = 1;
+  CLIPBOARD_KIND_IMAGE = 2;
+  CLIPBOARD_KIND_FILE_LIST = 3;
+}
+
+message ClipboardPush {
+  ClipboardKind kind = 1;
+  string text = 2;               // utf-8 when kind = TEXT
+  string mime = 3;
+  string blob_hash = 4;          // image / file list bytes on a stream
+  uint32 byte_length = 5;
+  string stream_token = 6;
+  bool sensitive = 7;            // android.isSensitive(); never cached
+  uint64 captured_at_unix_ms = 8;
+}
+
+message ClipboardContent {
+  ClipboardKind kind = 1;
+  string text = 2;
+  string mime = 3;
+  string blob_hash = 4;
+  bool sensitive = 5;
+  uint64 captured_at_unix_ms = 6;
+}
+
+// Desktop asks the phone for a one-shot capture (assisted pull reverse path).
+message ClipboardCaptureRequest {
+  bool include_image = 1;
+}
+
+message ClipboardCaptureResponse {
+  ClipboardContent content = 1;
+  Status status = 2;
+}
+
+message AppInfo {
+  string package = 1;
+  string label = 2;
+  string version_name = 3;
+  uint64 version_code = 4;
+  string icon_hash = 5;
+  bool is_system = 6;
+  bool is_launchable = 7;
+}
+
+message AppCatalogRequest {
+  string query = 1;
+  string page_token = 2;
+  bool launchable_only = 3;
+}
+
+message AppCatalogResponse {
+  repeated AppInfo apps = 1;
+  string next_page_token = 2;
+}
+
+message LaunchAppRequest {
+  string package = 1;
+  bool virtual_display = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  uint32 dpi = 5;
+  uint32 max_fps = 6;
+}
+
+message LaunchAppResponse {
+  string display_id = 1;
+  bool on_virtual_display = 2;
+  Status status = 3;
+}
+
+enum VideoCodec {
+  VIDEO_CODEC_UNSPECIFIED = 0;
+  VIDEO_CODEC_H264 = 1;
+  VIDEO_CODEC_HEVC = 2;
+}
+
+message DisplaySessionRequest {
+  string app_package = 1;        // empty = full screen
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 dpi = 4;
+  uint32 max_fps = 5;            // 30 or 60
+  VideoCodec codec = 6;
+  uint32 bitrate_kbps = 7;
+  bool prefer_prompt_free = 8;   // Pro path when available
+  string shell_token = 9;        // Pro only: token for the UID 2000 socket
+}
+
+message DisplaySessionResponse {
+  string session_id = 1;
+  string display_id = 2;
+  VideoCodec codec = 3;
+  uint32 width = 4;
+  uint32 height = 5;
+  uint32 fps = 6;
+  bool prompt_free = 7;
+  Status status = 8;
+}
+
+message DisplaySessionEnd {
+  string session_id = 1;
+  string reason = 2;
+}
+
+message VideoStats {
+  string session_id = 1;
+  uint32 fps = 2;
+  uint32 bitrate_kbps = 3;
+  uint32 dropped_frames = 4;
+  uint32 rtt_ms = 5;
+  uint32 glass_to_glass_ms_est = 6;
+  uint32 decode_queue_depth = 7;
+  uint32 encode_latency_ms = 8;  // phone: screen composition to encoded output
+}
+
+message VideoAdaptRequest {
+  string session_id = 1;
+  uint32 bitrate_kbps = 2;
+  uint32 max_fps = 3;
+  bool request_keyframe = 4;
+}
+
+message MediaSessionState {
+  string package = 1;
+  string title = 2;
+  string artist = 3;
+  string album = 4;
+  uint64 duration_ms = 5;
+  uint64 position_ms = 6;
+  bool playing = 7;
+  string art_hash = 8;
+  uint64 captured_at_unix_ms = 9;
+}
+
+enum MediaControl {
+  MEDIA_CONTROL_UNSPECIFIED = 0;
+  MEDIA_CONTROL_PLAY = 1;
+  MEDIA_CONTROL_PAUSE = 2;
+  MEDIA_CONTROL_NEXT = 3;
+  MEDIA_CONTROL_PREVIOUS = 4;
+  MEDIA_CONTROL_STOP = 5;
+  MEDIA_CONTROL_SEEK = 6;
+  MEDIA_CONTROL_SET_VOLUME = 7;
+}
+
+message MediaControlRequest {
+  MediaControl action = 1;
+  uint64 seek_position_ms = 2;
+  uint32 volume = 3;
+}
+
+enum KeyAction {
+  KEY_ACTION_UNSPECIFIED = 0;
+  KEY_ACTION_DOWN = 1;
+  KEY_ACTION_UP = 2;
+}
+
+message KeyInput {
+  uint32 keycode = 1;            // Android KeyEvent.KEYCODE_*
+  KeyAction action = 2;
+  uint32 meta_state = 3;
+  uint32 repeat = 4;
+}
+
+message TextInput {
+  string text = 1;               // utf-8, may contain any Unicode incl. emoji
+}
+
+message ScrollInput {
+  float x = 1;
+  float y = 2;
+  float dx = 3;
+  float dy = 4;
+}
+
+enum QuickControl {
+  QUICK_CONTROL_UNSPECIFIED = 0;
+  QUICK_CONTROL_DND_ON = 1;
+  QUICK_CONTROL_DND_OFF = 2;
+  QUICK_CONTROL_RINGER_SILENT = 3;
+  QUICK_CONTROL_RINGER_VIBRATE = 4;
+  QUICK_CONTROL_RINGER_NORMAL = 5;
+  QUICK_CONTROL_FIND_PHONE_RING = 6;
+  QUICK_CONTROL_FIND_PHONE_STOP = 7;
+  QUICK_CONTROL_REQUEST_WALLPAPER = 8;
+  QUICK_CONTROL_SET_MEDIA_VOLUME = 9;
+}
+
+message QuickControlRequest {
+  QuickControl control = 1;
+  uint32 volume = 2;             // only for QUICK_CONTROL_SET_MEDIA_VOLUME
+  uint32 ring_duration_ms = 3;   // only for FIND_PHONE_RING, default 30000
+}
+
+message QuickControlResponse {
+  bool ok = 1;
+  TelemetrySnapshot telemetry = 2;  // fresh state after the action
+  Status status = 3;
+}
+
+// Discrete input that must not be lost: sent on BiStream 0.
+message ReliableInput {
+  oneof kind {
+    KeyInput key = 1;
+    TextInput text = 2;
+    ScrollInput scroll = 3;
+  }
+  uint32 seq = 4;
+}
+
+message Envelope {
+  uint32 msg_id = 1;
+  uint32 reply_to = 2;
+  Status status = 3;
+
+  oneof body {
+    // session
+    ClientHello client_hello = 10;
+    ServerHello server_hello = 11;
+    AuthProof auth_proof = 12;
+    PairRequest pair_request = 13;
+    PairResponse pair_response = 14;
+    SessionEnd session_end = 15;
+    Ping ping = 16;
+    Pong pong = 17;
+
+    // capabilities / telemetry
+    CapabilityUpdate capability_update = 20;
+    TelemetrySnapshot telemetry = 21;
+    TelemetrySubscribe telemetry_subscribe = 22;
+
+    // notifications
+    NotificationEvent notification_event = 30;
+    NotificationSnapshot notification_snapshot = 31;
+    NotificationActionRequest notification_action = 32;
+    NotificationReplyRequest notification_reply = 33;
+    NotificationDismissRequest notification_dismiss = 34;
+
+    // sms
+    ConversationListRequest conversation_list_request = 40;
+    ConversationListResponse conversation_list_response = 41;
+    ThreadRequest thread_request = 42;
+    ThreadResponse thread_response = 43;
+    SendMessageRequest send_message_request = 44;
+    SendMessageResponse send_message_response = 45;
+    MessageUpdate message_update = 46;
+
+    // media
+    MediaPageRequest media_page_request = 50;
+    MediaPageResponse media_page_response = 51;
+    ThumbnailRequest thumbnail_request = 52;
+    ThumbnailResponse thumbnail_response = 53;
+    MediaFetchRequest media_fetch_request = 54;
+    MediaFetchResponse media_fetch_response = 55;
+    MediaChunkRequest media_chunk_request = 76;
+    MediaChunk media_chunk = 77;
+
+    // files
+    FileListRequest file_list_request = 60;
+    FileListResponse file_list_response = 61;
+    FileStatRequest file_stat_request = 62;
+    FileStatResponse file_stat_response = 63;
+    TransferOffer transfer_offer = 64;
+    TransferAccept transfer_accept = 65;
+    TransferProgress transfer_progress = 66;
+    TransferComplete transfer_complete = 67;
+    TransferCancel transfer_cancel = 68;
+    RemoteMkdirRequest remote_mkdir_request = 69;
+    RemoteDeleteRequest remote_delete_request = 70;
+    FileChunkRequest file_chunk_request = 71;
+    FileChunk file_chunk = 72;
+    FileChunkAck file_chunk_ack = 73;
+    FileOpRequest file_op_request = 74;
+    FileOpResult file_op_result = 75;
+
+    // calls
+    CallEvent call_event = 80;
+    CallActionRequest call_action_request = 81;
+    CallActionResponse call_action_response = 82;
+    DialRequest dial_request = 83;
+    CallLogRequest call_log_request = 84;
+    CallLogResponse call_log_response = 85;
+
+    // clipboard
+    ClipboardPush clipboard_push = 90;
+    ClipboardCaptureRequest clipboard_capture_request = 91;
+    ClipboardCaptureResponse clipboard_capture_response = 92;
+    ClipboardContent clipboard_content = 93;
+
+    // apps / displays
+    AppCatalogRequest app_catalog_request = 100;
+    AppCatalogResponse app_catalog_response = 101;
+    LaunchAppRequest launch_app_request = 102;
+    LaunchAppResponse launch_app_response = 103;
+
+    DisplaySessionRequest display_session_request = 110;
+    DisplaySessionResponse display_session_response = 111;
+    DisplaySessionEnd display_session_end = 112;
+    VideoStats video_stats = 113;
+    VideoAdaptRequest video_adapt_request = 114;
+
+    // media session
+    MediaSessionState media_session_state = 120;
+    MediaControlRequest media_control_request = 121;
+
+    // quick controls (device card toggles)
+    QuickControlRequest quick_control_request = 122;
+    QuickControlResponse quick_control_response = 123;
+
+    // discrete input fallback
+    ReliableInput reliable_input = 130;
+  }
+}
+
+// package linkforge.v1 (single file in practice; shown split for clarity)
+message ShellHello {
+  string token = 1;              // 256-bit hex, from app_process argv
+  string companion_fp = 2;       // X.509 fingerprint of the companion cert
+  string transport = 3;          // "abstract" | "tcp"
+  uint32 protocol_version = 4;   // 1
+}
+
+message ShellHelloAck {
+  bool ok = 1;
+  Status status = 2;
+  uint32 android_api = 3;
+  uint32 uid = 4;                // expected 2000
+  repeated Capability capabilities = 5;
+}
+
+message CreateDisplayRequest {
+  string session_id = 1;         // echoed from desktop DisplaySessionRequest
+  string app_package = 2;        // empty = full screen mirror
+  uint32 width = 3;
+  uint32 height = 4;
+  uint32 dpi = 5;
+  VideoCodec codec = 6;
+  uint32 bitrate_kbps = 7;
+  uint32 max_fps = 8;
+  bool launch_app = 9;
+}
+
+message CreateDisplayResponse {
+  string session_id = 1;
+  string display_id = 2;
+  uint32 encoder_width = 3;
+  uint32 encoder_height = 4;
+  VideoCodec codec = 5;
+  Status status = 6;
+}
+
+message SetBitrate {
+  string session_id = 1;
+  uint32 bitrate_kbps = 2;
+  uint32 max_fps = 3;
+  bool keyframe_now = 4;
+}
+
+message DestroyDisplay {
+  string session_id = 1;
+}
+
+message ClipboardEvent {
+  ClipboardKind kind = 1;
+  string text = 2;
+  string mime = 3;
+  bool sensitive = 4;
+  uint64 captured_at_unix_ms = 5;
+}
+
+message ShellPing {
+  uint64 sent_at_unix_ms = 1;
+}
+
+message ShellPong {
+  uint64 sent_at_unix_ms = 1;
+  uint64 echoed_unix_ms = 2;
+}
+
+message ShellError {
+  Status status = 1;
+  string context = 2;
+}
+
+message ShellMessage {
+  oneof body {
+    ShellHello hello = 1;
+    ShellHelloAck hello_ack = 2;
+    CreateDisplayRequest create_display = 3;
+    CreateDisplayResponse create_display_response = 4;
+    SetBitrate set_bitrate = 5;
+    DestroyDisplay destroy_display = 6;
+    ClipboardEvent clipboard = 7;
+    ShellPing ping = 8;
+    ShellPong pong = 9;
+    ShellError error = 10;
+    VideoStats video_stats = 11;
+  }
+}

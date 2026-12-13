@@ -1,0 +1,38 @@
+[package]
+name = "video-player"
+description = "Native mirroring window: winit event loop, wgpu NV12 renderer, H.264 decode and input mapping."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+# Linux VAAPI/Vulkan decode through ffmpeg-next. Off by default because the
+# build host needs the FFmpeg development libraries; the Windows Media
+# Foundation decoder is always built on Windows.
+default = []
+ffmpeg = ["dep:ffmpeg-next"]
+
+[dependencies]
+core-proto = { path = "../core-proto" }
+bytes.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+futures.workspace = true
+winit.workspace = true
+wgpu.workspace = true
+ffmpeg-next = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+] }
+
+[lints]
+workspace = true

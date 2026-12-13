@@ -1,0 +1,21 @@
+package com.linkforge.app.data
+
+import android.content.Context
+import com.linkforge.app.clipboard.ClipboardBridge
+import com.linkforge.app.input.RemoteControl
+import com.linkforge.app.mirror.MirrorController
+import com.linkforge.app.session.SessionController
+
+/** Dependency holder created once by [com.linkforge.app.LinkForgeApp]. */
+class AppGraph(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    val identityStore = IdentityStore(appContext)
+    val pinStore = PinStore(appContext)
+    val mirror = MirrorController(appContext)
+    val remote = RemoteControl(mirror)
+    val clipboard = ClipboardBridge(appContext)
+    val session = SessionController(appContext, identityStore, pinStore, mirror, remote, clipboard)
+    val discovery = DiscoveryController()
+}

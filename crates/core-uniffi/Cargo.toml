@@ -1,0 +1,38 @@
+[package]
+name = "core-uniffi"
+description = "UniFFI facade that exposes the LinkForge core to Kotlin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "linkforge_core"
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[features]
+default = []
+# Enables the `uniffi-bindgen` binary used by `cargo ndk ... --bin uniffi-bindgen`.
+cli = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[dependencies]
+core-proto = { path = "../core-proto" }
+core-crypto = { path = "../core-crypto" }
+core-net = { path = "../core-net" }
+uniffi = { workspace = true, features = ["tokio"] }
+quinn.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

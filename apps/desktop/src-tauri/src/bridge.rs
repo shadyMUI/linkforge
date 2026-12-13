@@ -10,6 +10,10 @@ use serde_json::{json, Value};
 /// phone may send 16 MiB in one control message.
 const MAX_LINE: usize = 64 * 1024 * 1024;
 
+/// Named pipe of the daemon.
+#[cfg(windows)]
+pub const PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
+
 /// Read the daemon state.
 #[tauri::command]
 pub async fn get_snapshot() -> Result<Value, String> {
@@ -176,10 +180,7 @@ pub async fn download_file(path: String, save_to: String) -> Result<String, Stri
 /// Rename one phone file or folder.
 #[tauri::command]
 pub async fn rename_file(path: String, new_name: String) -> Result<Value, String> {
-    snapshot(
-        request(json!({ "cmd": "rename_file", "path": path, "new_name": new_name }))
-            .await?,
-    )
+    snapshot(request(json!({ "cmd": "rename_file", "path": path, "new_name": new_name })).await?)
 }
 
 /// Delete one phone file or folder.
@@ -305,7 +306,6 @@ async fn open_pipe(
 async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    const PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
     let stream = open_pipe(PIPE)
         .await
         .map_err(|err| format!("daemon is not running: {err}"))?;

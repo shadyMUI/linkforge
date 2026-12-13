@@ -7,8 +7,16 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod bridge;
+mod daemon;
+
+/// Windows runs the program with this argument at sign-in: no window opens.
+const START_DAEMON_ONLY: &str = "--start-daemon";
 
 fn main() {
+    daemon::ensure_running();
+    if std::env::args().any(|argument| argument == START_DAEMON_ONLY) {
+        return;
+    }
     let result = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             bridge::get_snapshot,

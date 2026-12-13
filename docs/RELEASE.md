@@ -43,9 +43,11 @@ icon set (`32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`,
 `icon.ico`). Generate it with `cargo tauri icon path/to/icon.png` and commit the
 result before the first bundle.
 
-The daemon is not bundled by the Tauri shell yet: both processes must be
-installed side by side. Add a sidecar entry in `tauri.conf.json` when the
-startup handshake is ready.
+On Windows, `scripts/build-installer.ps1` builds an NSIS installer with the
+daemon inside. The LinkForge window starts the daemon when none runs, and the
+installer adds a per-user `Run` entry (`linkforge-desktop.exe --start-daemon`)
+so it also starts at sign-in. A plain `cargo tauri build` and the MSI still hold
+the window only.
 
 ## Android APK
 

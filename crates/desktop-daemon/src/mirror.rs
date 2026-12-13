@@ -16,7 +16,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::Arc;
 use std::time::Duration;
-use video_player::{InputEvent, InputSink, PlayerConfig, PlayerStats, VideoEvent, VideoFrame};
+use video_player::{
+    DropSink, InputEvent, InputSink, PlayerConfig, PlayerStats, VideoEvent, VideoFrame,
+    WindowNotice,
+};
 
 /// How long the window waits for the phone to open the video stream.
 const VIDEO_ACCEPT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -121,17 +124,15 @@ struct WireInput {
 impl InputSink for WireInput {
     fn send(&self, event: InputEvent) {
         match event {
-            InputEvent::Packet(packet) => {
-                match send_input(&self.session.connection, &packet) {
-                    Ok(()) => tracing::debug!(
-                        kind = ?packet.kind,
-                        action = packet.action,
-                        pointers = packet.pointers.len(),
-                        "input datagram sent"
-                    ),
-                    Err(error) => tracing::debug!(%error, "input datagram was not sent"),
-                }
-            }
+            InputEvent::Packet(packet) => match send_input(&self.session.connection, &packet) {
+                Ok(()) => tracing::debug!(
+                    kind = ?packet.kind,
+                    action = packet.action,
+                    pointers = packet.pointers.len(),
+                    "input datagram sent"
+                ),
+                Err(error) => tracing::debug!(%error, "input datagram was not sent"),
+            },
             InputEvent::Key(key) => {
                 let action = if key.pressed {
                     KeyAction::Down
@@ -157,6 +158,8 @@ pub async fn start(
     title: String,
     stop: Arc<AtomicBool>,
     shell_token: Option<String>,
+    drops: Arc<dyn DropSink>,
+    notice: Arc<WindowNotice>,
 ) -> Result<MirrorSession, String> {
     let pro = shell_token.is_some();
     let request = Envelope {
@@ -227,7 +230,8 @@ pub async fn start(
         session_tag: session.session_tag,
         events: incoming,
         input,
-        drops: None,
+        drops: Some(drops),
+        notice,
         stop: Arc::clone(&stop),
         stats: Some(Arc::clone(&player_stats)),
     };

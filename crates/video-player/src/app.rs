@@ -7,7 +7,7 @@
 //! any thread.
 
 use crate::decode::{create_decoder, DecodeError, Decoder, FrameRing, PtsGate, VideoEvent};
-use crate::dnd::{DropMapper, DropSink};
+use crate::dnd::{DropSink, WindowNotice};
 use crate::input::{
     android_keycode, is_text_key, shortcut_keycode, InputEvent, InputMapper, InputSink, KeyInput,
     Viewport, META_ALT_ON, META_CTRL_ON, META_META_ON, META_SHIFT_ON,
@@ -24,9 +24,9 @@ use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::ModifiersState;
+use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
-use winit::window::{Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 /// Receive times kept for frames not yet presented (two seconds at 60 fps).
 const MAX_TRACKED_ARRIVALS: usize = 120;
@@ -38,6 +38,40 @@ const PINCH_MIN_DISTANCE: f32 = 24.0;
 const PINCH_MAX_DISTANCE: f32 = 900.0;
 /// End a pinch when the wheel stops for this long.
 const PINCH_IDLE: Duration = Duration::from_millis(700);
+
+/// Android `KEYCODE_HOME`, `KEYCODE_BACK` and `KEYCODE_APP_SWITCH`.
+const KEYCODE_HOME: u32 = 3;
+const KEYCODE_BACK: u32 = 4;
+const KEYCODE_APP_SWITCH: u32 = 187;
+
+/// What a window shortcut does. These keys never reach the phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowCommand {
+    /// Press and release one Android navigation key.
+    Navigate(u32),
+    Fullscreen,
+    AlwaysOnTop,
+}
+
+/// F11 and Ctrl + Shift + H, B, R, T.
+fn window_command(key: &Key, modifiers: ModifiersState) -> Option<WindowCommand> {
+    if *key == Key::Named(NamedKey::F11) {
+        return Some(WindowCommand::Fullscreen);
+    }
+    if modifiers != ModifiersState::CONTROL | ModifiersState::SHIFT {
+        return None;
+    }
+    let Key::Character(text) = key else {
+        return None;
+    };
+    match text.to_lowercase().as_str() {
+        "h" => Some(WindowCommand::Navigate(KEYCODE_HOME)),
+        "b" => Some(WindowCommand::Navigate(KEYCODE_BACK)),
+        "r" => Some(WindowCommand::Navigate(KEYCODE_APP_SWITCH)),
+        "t" => Some(WindowCommand::AlwaysOnTop),
+        _ => None,
+    }
+}
 
 /// A two-finger pinch driven by Ctrl + wheel.
 struct PinchState {
@@ -134,6 +168,8 @@ pub struct PlayerConfig {
     /// Receives completed file drops, when the caller wires the transfer
     /// engine.
     pub drops: Option<Arc<dyn DropSink>>,
+    /// Extra text for the window title, for example a running file copy.
+    pub notice: Arc<WindowNotice>,
     /// Set by the daemon to close the window from another thread.
     pub stop: Arc<AtomicBool>,
     /// Desktop-side latency counters, read by the daemon.
@@ -245,8 +281,9 @@ struct PlayerApp {
     ring: FrameRing,
     gate: PtsGate,
     mapper: InputMapper,
-    drops: DropMapper,
     pending_drops: Vec<std::path::PathBuf>,
+    shown_notice: Option<String>,
+    always_on_top: bool,
     /// Receive time per pts, until the frame is presented.
     arrivals: VecDeque<(u64, Instant)>,
     presented_pts: Option<u64>,
@@ -298,7 +335,8 @@ impl PlayerApp {
             video_config: None,
             ring: FrameRing::new(3),
             gate: PtsGate::default(),
-            drops: DropMapper::default(),
+            shown_notice: None,
+            always_on_top: false,
             pending_drops: Vec::new(),
             arrivals: VecDeque::new(),
             presented_pts: None,
@@ -457,9 +495,53 @@ impl PlayerApp {
         }));
     }
 
+    /// Press and release one key on the phone.
+    fn press_key(&self, keycode: u32) {
+        self.send_key(keycode, true, false);
+        self.send_key(keycode, false, false);
+    }
+
+    fn run_command(&mut self, command: WindowCommand) {
+        match command {
+            WindowCommand::Navigate(keycode) => self.press_key(keycode),
+            WindowCommand::Fullscreen => {
+                if let Some(window) = &self.window {
+                    window.set_fullscreen(match window.fullscreen() {
+                        Some(_) => None,
+                        None => Some(Fullscreen::Borderless(None)),
+                    });
+                }
+            }
+            WindowCommand::AlwaysOnTop => {
+                self.always_on_top = !self.always_on_top;
+                if let Some(window) = &self.window {
+                    window.set_window_level(if self.always_on_top {
+                        WindowLevel::AlwaysOnTop
+                    } else {
+                        WindowLevel::Normal
+                    });
+                }
+            }
+        }
+    }
+
+    /// Put the current notice after the window title.
+    fn update_title(&mut self) {
+        let notice = self.config.notice.get();
+        if notice == self.shown_notice {
+            return;
+        }
+        if let Some(window) = &self.window {
+            match &notice {
+                Some(text) => window.set_title(&format!("{text} | {}", self.config.title)),
+                None => window.set_title(&self.config.title),
+            }
+        }
+        self.shown_notice = notice;
+    }
+
     fn on_cursor_moved(&mut self, x: f32, y: f32) {
         self.cursor = (x, y);
-        self.drops.set_cursor(x, y);
         let viewport = self.viewport();
         self.mapper.set_viewport(viewport);
         if let Some(packet) = self.mapper.pointer_move(x, y, self.now_ms()) {
@@ -483,13 +565,11 @@ impl PlayerApp {
             }
             MouseButton::Right if state == ElementState::Pressed => {
                 // Android BACK, as a press and a release pair.
-                self.send_key(4, true, false);
-                self.send_key(4, false, false);
+                self.press_key(KEYCODE_BACK);
             }
             MouseButton::Middle if state == ElementState::Pressed => {
                 // Android HOME, as a press and a release pair.
-                self.send_key(3, true, false);
-                self.send_key(3, false, false);
+                self.press_key(KEYCODE_HOME);
             }
             _ => {}
         }
@@ -521,13 +601,19 @@ impl PlayerApp {
             state.points = pinch_points(self.cursor, state.distance);
             state.last_wheel = Instant::now();
             let points = state.points;
-            if let Some(packet) = self.mapper.multi_touch(crate::input::ACTION_MOVE, &points, now) {
+            if let Some(packet) = self
+                .mapper
+                .multi_touch(crate::input::ACTION_MOVE, &points, now)
+            {
                 self.config.input.send(InputEvent::Packet(packet));
             }
             return;
         }
         let points = pinch_points(self.cursor, PINCH_START_DISTANCE);
-        if let Some(packet) = self.mapper.multi_touch(crate::input::ACTION_DOWN, &points, now) {
+        if let Some(packet) = self
+            .mapper
+            .multi_touch(crate::input::ACTION_DOWN, &points, now)
+        {
             self.config.input.send(InputEvent::Packet(packet));
             self.pinch = Some(PinchState {
                 points,
@@ -553,9 +639,14 @@ impl PlayerApp {
 
     fn on_key(&mut self, event: &KeyEvent) {
         let pressed = event.state == ElementState::Pressed;
-        let shortcut = self.modifiers.control_key()
-            || self.modifiers.alt_key()
-            || self.modifiers.super_key();
+        if let Some(command) = window_command(&event.logical_key, self.modifiers) {
+            if pressed && !event.repeat {
+                self.run_command(command);
+            }
+            return;
+        }
+        let shortcut =
+            self.modifiers.control_key() || self.modifiers.alt_key() || self.modifiers.super_key();
         if is_text_key(&event.logical_key) {
             if shortcut {
                 // Ctrl+C, Alt+Tab and similar must be key events, not text.
@@ -587,11 +678,7 @@ impl PlayerApp {
             return;
         };
         let paths = std::mem::take(&mut self.pending_drops);
-        let viewport = self.viewport();
-        let files = self.drops.map(paths, &viewport);
-        if !files.is_empty() {
-            drops.dropped(files);
-        }
+        drops.dropped(paths);
     }
 
     fn pump_events(&mut self) {
@@ -754,10 +841,7 @@ impl PlayerApp {
             if arrived_pts == pts {
                 let latency = arrived_at.elapsed();
                 if latency > Duration::from_millis(100) {
-                    tracing::debug!(
-                        latency_ms = latency.as_millis(),
-                        "frame presented late"
-                    );
+                    tracing::debug!(latency_ms = latency.as_millis(), "frame presented late");
                 }
                 if let Some(stats) = &self.config.stats {
                     stats.record(latency);
@@ -861,7 +945,6 @@ impl ApplicationHandler for PlayerApp {
             WindowEvent::CursorMoved { position, .. } => {
                 self.on_cursor_moved(position.x as f32, position.y as f32);
             }
-            WindowEvent::CursorLeft { .. } => self.drops.clear_cursor(),
             WindowEvent::MouseInput { state, button, .. } => {
                 self.on_mouse_input(state, button);
             }
@@ -904,6 +987,7 @@ impl ApplicationHandler for PlayerApp {
             return;
         }
         self.flush_drops();
+        self.update_title();
         if self
             .pinch
             .as_ref()
@@ -926,5 +1010,37 @@ impl ApplicationHandler for PlayerApp {
             }
             self.report_counters();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CTRL_SHIFT: ModifiersState = ModifiersState::CONTROL.union(ModifiersState::SHIFT);
+
+    #[test]
+    fn navigation_shortcuts_need_ctrl_and_shift() {
+        let key = Key::Character("H".into());
+        assert_eq!(
+            window_command(&key, CTRL_SHIFT),
+            Some(WindowCommand::Navigate(KEYCODE_HOME))
+        );
+        assert_eq!(window_command(&key, ModifiersState::SHIFT), None);
+        assert_eq!(window_command(&key, ModifiersState::CONTROL), None);
+    }
+
+    #[test]
+    fn ordinary_shortcuts_still_reach_the_phone() {
+        for text in ["c", "v", "x", "a"] {
+            assert_eq!(
+                window_command(&Key::Character(text.into()), CTRL_SHIFT),
+                None
+            );
+        }
+        assert_eq!(
+            window_command(&Key::Named(NamedKey::Enter), CTRL_SHIFT),
+            None
+        );
     }
 }

@@ -10,7 +10,7 @@
 //! use std::sync::atomic::AtomicBool;
 //! use std::sync::mpsc::channel;
 //! use std::sync::Arc;
-//! use video_player::{run, DropSink, DroppedFile, InputEvent, InputSink, PlayerConfig};
+//! use video_player::{run, DropSink, InputEvent, InputSink, PlayerConfig};
 //!
 //! struct Inputs;
 //! impl InputSink for Inputs {
@@ -18,7 +18,7 @@
 //! }
 //! struct Drops;
 //! impl DropSink for Drops {
-//!     fn dropped(&self, _files: Vec<DroppedFile>) {}
+//!     fn dropped(&self, _files: Vec<std::path::PathBuf>) {}
 //! }
 //!
 //! let (_sender, events) = channel();
@@ -30,6 +30,7 @@
 //!     events,
 //!     input: Arc::new(Inputs),
 //!     drops: Some(Arc::new(Drops)),
+//!     notice: Arc::new(video_player::WindowNotice::default()),
 //!     stop: Arc::new(AtomicBool::new(false)),
 //!     stats: None,
 //! };
@@ -49,7 +50,7 @@ pub use decode::{
     annex_b_csd, create_decoder, DecodeError, DecodedFrame, Decoder, FrameRing, Nv12Frame, PtsGate,
     VideoEvent, VideoFrame,
 };
-pub use dnd::{DropMapper, DropSink, DroppedFile};
+pub use dnd::{DropSink, WindowNotice};
 pub use input::{
     android_keycode, display_uv, encoder_uv, InputEvent, InputMapper, InputSink, KeyInput, Viewport,
 };

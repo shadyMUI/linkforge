@@ -19,3 +19,6 @@ local.properties
 *.keystore
 .env
 .env.*
+
+# Daemon copy made by scripts/build-installer.ps1
+apps/desktop/src-tauri/binaries/

@@ -213,14 +213,11 @@ async fn control(request: &ipc::Request) -> Result<()> {
             Ok(())
         }
         ipc::Response::Error { message } => Err(anyhow!(message)),
-                ipc::Response::Pong { .. }
+        ipc::Response::Pong { .. }
         | ipc::Response::Thumbnail { .. }
         | ipc::Response::FileSaved { .. } => Err(anyhow!("unexpected reply")),
     }
 }
-
-
-
 
 struct PairingState {
     secret: PairSecret,
@@ -247,7 +244,8 @@ pub(crate) struct Daemon {
     endpoint: quinn::Endpoint,
     verifier: Arc<PairingAwareClientVerifier>,
     port: u16,
-    lan_ip: Option<IpAddr>,
+    /// Current LAN address. At sign-in Wi-Fi may come up after the daemon.
+    lan_ip: std::sync::Mutex<Option<IpAddr>>,
     pins: tokio::sync::RwLock<Vec<PinRecord>>,
     pairing: Mutex<Option<PairingState>>,
     session: Mutex<Option<Arc<ActiveSession>>>,
@@ -325,7 +323,7 @@ impl Daemon {
         let lan_ip = detect_lan_ip();
 
         if lan_ip.is_none() {
-            warn!("no LAN address found; mDNS advertisement is off");
+            warn!("no LAN address yet; waiting for the network");
         }
 
         let daemon = Arc::new(Self {
@@ -334,7 +332,7 @@ impl Daemon {
             endpoint,
             verifier,
             port,
-            lan_ip,
+            lan_ip: std::sync::Mutex::new(lan_ip),
             pins: tokio::sync::RwLock::new(pins),
             pairing: Mutex::new(None),
             session: Mutex::new(None),
@@ -359,7 +357,7 @@ impl Daemon {
         // daemon is useful so IPC answers immediately.
         let advertise_daemon = Arc::clone(&daemon);
         tokio::spawn(async move {
-            advertise_daemon.start_advertisement().await;
+            advertise_daemon.advertise_loop().await;
         });
 
         let accept_daemon = Arc::clone(&daemon);
@@ -369,10 +367,30 @@ impl Daemon {
         Ok(daemon)
     }
 
-    async fn start_advertisement(&self) {
-        let Some(ip) = self.lan_ip else {
-            return;
-        };
+    fn lan_ip(&self) -> Option<IpAddr> {
+        self.lan_ip.lock().ok().and_then(|ip| *ip)
+    }
+
+    /// Advertise on the current address and follow it when the network changes.
+    async fn advertise_loop(&self) {
+        let mut advertised = None;
+        loop {
+            let current = detect_lan_ip();
+            if let Ok(mut slot) = self.lan_ip.lock() {
+                *slot = current;
+            }
+            if current != advertised {
+                self.advertiser.lock().await.take();
+                if let Some(ip) = current {
+                    self.start_advertisement(ip).await;
+                }
+                advertised = current;
+            }
+            tokio::time::sleep(LAN_CHECK_INTERVAL).await;
+        }
+    }
+
+    async fn start_advertisement(&self, ip: IpAddr) {
         match Advertiser::start(
             &self.profile.info.device_id,
             &self.profile.info.name,
@@ -495,8 +513,10 @@ impl Daemon {
         }
 
         let session = Arc::new(session);
-        let clipboard =
-            clipboard::ClipboardWatcher::start(Arc::clone(&session), tokio::runtime::Handle::current());
+        let clipboard = clipboard::ClipboardWatcher::start(
+            Arc::clone(&session),
+            tokio::runtime::Handle::current(),
+        );
         let active = Arc::new(ActiveSession {
             peer_name: session.peer.name.clone(),
             _clipboard: clipboard,
@@ -609,18 +629,19 @@ impl Daemon {
                             *self.messages.write().await = sms_views(thread);
                         }
                     }
-                    Some(envelope::Body::SendMessageResponse(result)) => {
-                        match result.error {
-                            Some(error) => {
-                                warn!(thread = result.thread_id, "SMS send failed: {}", error.message);
-                                *self.sms_error.write().await = Some(error.message);
-                            }
-                            None => {
-                                debug!(thread = result.thread_id, "SMS sent");
-                                *self.sms_error.write().await = None;
-                            }
+                    Some(envelope::Body::SendMessageResponse(result)) => match result.error {
+                        Some(error) => {
+                            warn!(
+                                thread = result.thread_id,
+                                "SMS send failed: {}", error.message
+                            );
+                            *self.sms_error.write().await = Some(error.message);
                         }
-                    }
+                        None => {
+                            debug!(thread = result.thread_id, "SMS sent");
+                            *self.sms_error.write().await = None;
+                        }
+                    },
                     _ => {}
                 },
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
@@ -718,7 +739,7 @@ impl Daemon {
                 fingerprint: self.profile.identity.fingerprint().to_hex(),
                 port: self.port,
                 version: APP_VERSION.to_owned(),
-                lan_address: self.lan_ip.map(|ip| ip.to_string()),
+                lan_address: self.lan_ip().map(|ip| ip.to_string()),
             },
             pins: self.pins.read().await.len(),
             pairing,
@@ -744,7 +765,7 @@ impl Daemon {
         if self.session.lock().await.is_some() {
             return Err("A phone is already connected.".to_owned());
         }
-        let lan = self.lan_ip.ok_or_else(|| {
+        let lan = self.lan_ip().ok_or_else(|| {
             "No local network address. Connect the desktop to Wi-Fi or Ethernet.".to_owned()
         })?;
         {
@@ -964,10 +985,9 @@ impl Daemon {
                 msg_id: 0,
                 reply_to: 0,
                 status: None,
-                body: Some(envelope::Body::ThumbnailRequest(core_proto::ThumbnailRequest {
-                    media_id,
-                    max_dim,
-                })),
+                body: Some(envelope::Body::ThumbnailRequest(
+                    core_proto::ThumbnailRequest { media_id, max_dim },
+                )),
             })
             .await
             .map_err(|err| err.to_string())?;
@@ -1060,10 +1080,12 @@ impl Daemon {
                 msg_id: 0,
                 reply_to: 0,
                 status: None,
-                body: Some(envelope::Body::FileListRequest(core_proto::FileListRequest {
-                    path,
-                    page_token: String::new(),
-                })),
+                body: Some(envelope::Body::FileListRequest(
+                    core_proto::FileListRequest {
+                        path,
+                        page_token: String::new(),
+                    },
+                )),
             })
             .await
             .map_err(|err| err.to_string())?;
@@ -1297,7 +1319,9 @@ impl Daemon {
             return Err("The message is empty.".to_owned());
         }
         if body.chars().count() > MAX_SMS_CHARS {
-            return Err(format!("A message can hold at most {MAX_SMS_CHARS} characters."));
+            return Err(format!(
+                "A message can hold at most {MAX_SMS_CHARS} characters."
+            ));
         }
         if recipients.is_empty() {
             return Err("This conversation has no phone number.".to_owned());
@@ -1376,11 +1400,19 @@ impl Daemon {
         }
         let stop = Arc::new(AtomicBool::new(false));
         let token = pro::load_token();
+        let notice = Arc::new(video_player::WindowNotice::default());
+        let drops = Arc::new(DropUploader {
+            daemon: Arc::downgrade(self),
+            runtime: tokio::runtime::Handle::current(),
+            notice: Arc::clone(&notice),
+        });
         let session = mirror::start(
             Arc::clone(&active.session),
             format!("{} — phone screen", active.peer_name),
             Arc::clone(&stop),
             token,
+            drops,
+            notice,
         )
         .await?;
         *slot = Some(session);
@@ -1585,11 +1617,7 @@ fn file_name(path: &str) -> Result<String, String> {
 
 /// File name for one photo; drops any folder.
 fn photo_name(name: &str) -> Result<String, String> {
-    let name = name
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or_default()
-        .trim();
+    let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
     if name.is_empty() || name == "." || name == ".." {
         return Err("This photo has no file name.".to_owned());
     }
@@ -1747,7 +1775,9 @@ fn notification_views(snapshot: core_proto::NotificationSnapshot) -> Vec<Notific
                     .actions
                     .iter()
                     .find(|action| action.is_reply)
-                    .map_or(-1, |action| i32::try_from(action.action_index).unwrap_or(-1)),
+                    .map_or(-1, |action| {
+                        i32::try_from(action.action_index).unwrap_or(-1)
+                    }),
             })
         })
         .take(MAX_NOTIFICATIONS)
@@ -1891,7 +1921,9 @@ fn unix_now() -> i64 {
 fn unix_now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX))
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 fn device_name() -> String {
@@ -1902,6 +1934,52 @@ fn device_name() -> String {
         .or_else(|| std::env::var("HOSTNAME").ok())
         .map(|name| name.trim().chars().take(64).collect())
         .unwrap_or_else(|| "LinkForge Desktop".to_owned())
+}
+
+/// How often the daemon looks for a new LAN address.
+const LAN_CHECK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Phone folder for files dropped on the mirror window.
+const DROP_FOLDER: &str = "/storage/emulated/0/Download";
+
+/// Copies files dropped on the mirror window to the phone, one at a time.
+struct DropUploader {
+    daemon: std::sync::Weak<Daemon>,
+    runtime: tokio::runtime::Handle,
+    notice: Arc<video_player::WindowNotice>,
+}
+
+impl video_player::DropSink for DropUploader {
+    fn dropped(&self, files: Vec<PathBuf>) {
+        let daemon = self.daemon.clone();
+        let notice = Arc::clone(&self.notice);
+        self.runtime.spawn(async move {
+            let total = files.len();
+            let mut copied = 0usize;
+            let mut failure = None;
+            for (index, path) in files.into_iter().enumerate() {
+                let Some(daemon) = daemon.upgrade() else {
+                    return;
+                };
+                notice.set(Some(format!("Copying file {} of {total}", index + 1)));
+                let local = path.to_string_lossy().into_owned();
+                match daemon.upload_file(local, DROP_FOLDER.to_owned()).await {
+                    Ok(_) => copied += 1,
+                    Err(err) => failure = Some(err),
+                }
+            }
+            notice.set(Some(drop_summary(copied, total, failure)));
+            tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+            notice.set(None);
+        });
+    }
+}
+
+fn drop_summary(copied: usize, total: usize, failure: Option<String>) -> String {
+    match failure {
+        Some(reason) => format!("{copied} of {total} copied. {reason}"),
+        None => format!("{copied} of {total} copied to Download on the phone"),
+    }
 }
 
 fn detect_lan_ip() -> Option<IpAddr> {

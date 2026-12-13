@@ -468,16 +468,16 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
             Ok(snapshot) => Response::Snapshot { snapshot },
             Err(message) => Response::Error { message },
         },
-        Request::DownloadFile { path, save_to } => match daemon.download_file(path, save_to).await {
-            Ok(path) => Response::FileSaved { path },
-            Err(message) => Response::Error { message },
-        },
-        Request::RenameFile { path, new_name } => {
-            match daemon.rename_file(path, new_name).await {
-                Ok(snapshot) => Response::Snapshot { snapshot },
+        Request::DownloadFile { path, save_to } => {
+            match daemon.download_file(path, save_to).await {
+                Ok(path) => Response::FileSaved { path },
                 Err(message) => Response::Error { message },
             }
         }
+        Request::RenameFile { path, new_name } => match daemon.rename_file(path, new_name).await {
+            Ok(snapshot) => Response::Snapshot { snapshot },
+            Err(message) => Response::Error { message },
+        },
         Request::DeleteFile { path } => match daemon.delete_file(path).await {
             Ok(snapshot) => Response::Snapshot { snapshot },
             Err(message) => Response::Error { message },

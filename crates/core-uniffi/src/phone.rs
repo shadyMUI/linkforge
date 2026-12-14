@@ -55,6 +55,8 @@ pub struct PhoneTelemetry {
     pub media_volume_max: u32,
     /// Free bytes in the shared storage.
     pub storage_free_bytes: u64,
+    /// Changes with each new wallpaper; empty when it cannot be read.
+    pub wallpaper_id: String,
 }
 
 /// The track that plays on the phone.
@@ -216,6 +218,7 @@ pub(crate) fn phone_event(envelope: Envelope) -> Result<SessionEvent, Envelope> 
             None => Ok(unsupported(msg_id, "MediaControlRequest")),
         },
         Some(Body::AppCatalogRequest(_)) => Ok(SessionEvent::AppListRequested { msg_id }),
+        Some(Body::WallpaperRequest(_)) => Ok(SessionEvent::WallpaperRequested { msg_id }),
         Some(Body::LaunchAppRequest(request)) => Ok(SessionEvent::AppLaunchRequested {
             msg_id,
             package: request.package,
@@ -316,6 +319,7 @@ fn telemetry_message(state: PhoneTelemetry) -> core_proto::TelemetrySnapshot {
         media_volume: state.media_volume,
         media_volume_max: state.media_volume_max,
         storage_free_bytes: state.storage_free_bytes,
+        wallpaper_hash: state.wallpaper_id,
         captured_at_unix_ms: now_ms(),
         ..Default::default()
     }
@@ -431,6 +435,22 @@ impl SessionHandle {
                 apps,
                 next_page_token: String::new(),
             }),
+        )
+        .await
+    }
+
+    /// Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
+    /// is empty when the lock screen shows the home picture.
+    pub async fn reply_wallpaper(
+        &self,
+        reply_to: u32,
+        home: Vec<u8>,
+        lock: Vec<u8>,
+    ) -> Result<(), LinkError> {
+        self.send_body(
+            reply_to,
+            None,
+            Body::WallpaperResponse(core_proto::WallpaperResponse { home, lock }),
         )
         .await
     }

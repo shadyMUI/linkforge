@@ -312,6 +312,12 @@ pub async fn list_apps() -> Result<Value, String> {
     list(request(json!({ "cmd": "list_apps" })).await?, "apps")
 }
 
+/// Home and lock screen pictures.
+#[tauri::command]
+pub async fn wallpapers() -> Result<Value, String> {
+    list(request(json!({ "cmd": "wallpapers" })).await?, "wallpapers")
+}
+
 /// Newest calls first.
 #[tauri::command]
 pub async fn call_log() -> Result<Value, String> {
@@ -327,7 +333,7 @@ pub async fn search_contacts(query: String) -> Result<Value, String> {
     )
 }
 
-/// Rows of a list reply; `kind` is both the reply type and the field name.
+/// Content of a reply; `kind` is both the reply type and the field name.
 fn list(response: Value, kind: &str) -> Result<Value, String> {
     match response.get("type").and_then(Value::as_str) {
         Some(found) if found == kind => response

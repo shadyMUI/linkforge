@@ -846,6 +846,8 @@ internal open class UniffiVTableCallbackInterfaceSessionListener(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -925,6 +927,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_fn_method_sessionhandle_reply_launch_app(`ptr`: Pointer,`replyTo`: Int,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_reply_quick_control(`ptr`: Pointer,`replyTo`: Int,`state`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_wallpaper(`ptr`: Pointer,`replyTo`: Int,`home`: RustBuffer.ByValue,`lock`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_rtt_ms(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -1138,6 +1142,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_quick_control(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_wallpaper(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_rtt_ms(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_call_event(
@@ -1275,6 +1281,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_quick_control() != 30825.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_wallpaper() != 46139.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_rtt_ms() != 25744.toShort()) {
@@ -2636,6 +2645,12 @@ public interface SessionHandleInterface {
     suspend fun `replyQuickControl`(`replyTo`: kotlin.UInt, `state`: PhoneTelemetry, `error`: kotlin.String)
     
     /**
+     * Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
+     * is empty when the lock screen shows the home picture.
+     */
+    suspend fun `replyWallpaper`(`replyTo`: kotlin.UInt, `home`: kotlin.ByteArray, `lock`: kotlin.ByteArray)
+    
+    /**
      * Round-trip estimate in milliseconds.
      */
     fun `rttMs`(): kotlin.ULong
@@ -3095,6 +3110,32 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_quick_control(
                 thisPtr,
                 FfiConverterUInt.lower(`replyTo`),FfiConverterTypePhoneTelemetry.lower(`state`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
+     * is empty when the lock screen shows the home picture.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyWallpaper`(`replyTo`: kotlin.UInt, `home`: kotlin.ByteArray, `lock`: kotlin.ByteArray) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_wallpaper(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterByteArray.lower(`home`),FfiConverterByteArray.lower(`lock`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -4699,7 +4740,11 @@ data class PhoneTelemetry (
     /**
      * Free bytes in the shared storage.
      */
-    var `storageFreeBytes`: kotlin.ULong
+    var `storageFreeBytes`: kotlin.ULong, 
+    /**
+     * Changes with each new wallpaper; empty when it cannot be read.
+     */
+    var `wallpaperId`: kotlin.String
 ) {
     
     companion object
@@ -4722,6 +4767,7 @@ public object FfiConverterTypePhoneTelemetry: FfiConverterRustBuffer<PhoneTeleme
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
@@ -4736,7 +4782,8 @@ public object FfiConverterTypePhoneTelemetry: FfiConverterRustBuffer<PhoneTeleme
             FfiConverterBoolean.allocationSize(value.`dndEnabled`) +
             FfiConverterUInt.allocationSize(value.`mediaVolume`) +
             FfiConverterUInt.allocationSize(value.`mediaVolumeMax`) +
-            FfiConverterULong.allocationSize(value.`storageFreeBytes`)
+            FfiConverterULong.allocationSize(value.`storageFreeBytes`) +
+            FfiConverterString.allocationSize(value.`wallpaperId`)
     )
 
     override fun write(value: PhoneTelemetry, buf: ByteBuffer) {
@@ -4751,6 +4798,7 @@ public object FfiConverterTypePhoneTelemetry: FfiConverterRustBuffer<PhoneTeleme
             FfiConverterUInt.write(value.`mediaVolume`, buf)
             FfiConverterUInt.write(value.`mediaVolumeMax`, buf)
             FfiConverterULong.write(value.`storageFreeBytes`, buf)
+            FfiConverterString.write(value.`wallpaperId`, buf)
     }
 }
 
@@ -6182,6 +6230,18 @@ sealed class SessionEvent {
     }
     
     /**
+     * The desktop wants the home and lock screen pictures. Answer with
+     * [`SessionHandle::reply_wallpaper`].
+     */
+    data class WallpaperRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt) : SessionEvent() {
+        companion object
+    }
+    
+    /**
      * The desktop wants to open one app. Answer with
      * [`SessionHandle::reply_launch_app`].
      */
@@ -6432,32 +6492,35 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             26 -> SessionEvent.AppListRequested(
                 FfiConverterUInt.read(buf),
                 )
-            27 -> SessionEvent.AppLaunchRequested(
+            27 -> SessionEvent.WallpaperRequested(
+                FfiConverterUInt.read(buf),
+                )
+            28 -> SessionEvent.AppLaunchRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            28 -> SessionEvent.CallLogRequested(
+            29 -> SessionEvent.CallLogRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            29 -> SessionEvent.DialRequested(
+            30 -> SessionEvent.DialRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            30 -> SessionEvent.CallActionRequested(
+            31 -> SessionEvent.CallActionRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterTypeCallCommand.read(buf),
                 )
-            31 -> SessionEvent.ContactSearchRequested(
+            32 -> SessionEvent.ContactSearchRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            32 -> SessionEvent.PeerClosed(
+            33 -> SessionEvent.PeerClosed(
                 FfiConverterString.read(buf),
                 )
-            33 -> SessionEvent.ControlMessage(
+            34 -> SessionEvent.ControlMessage(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -6690,6 +6753,13 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             )
         }
         is SessionEvent.AppListRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+            )
+        }
+        is SessionEvent.WallpaperRequested -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
@@ -6935,45 +7005,50 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterUInt.write(value.`msgId`, buf)
                 Unit
             }
-            is SessionEvent.AppLaunchRequested -> {
+            is SessionEvent.WallpaperRequested -> {
                 buf.putInt(27)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                Unit
+            }
+            is SessionEvent.AppLaunchRequested -> {
+                buf.putInt(28)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`package`, buf)
                 Unit
             }
             is SessionEvent.CallLogRequested -> {
-                buf.putInt(28)
+                buf.putInt(29)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterUInt.write(value.`limit`, buf)
                 Unit
             }
             is SessionEvent.DialRequested -> {
-                buf.putInt(29)
+                buf.putInt(30)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`number`, buf)
                 Unit
             }
             is SessionEvent.CallActionRequested -> {
-                buf.putInt(30)
+                buf.putInt(31)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`callId`, buf)
                 FfiConverterTypeCallCommand.write(value.`action`, buf)
                 Unit
             }
             is SessionEvent.ContactSearchRequested -> {
-                buf.putInt(31)
+                buf.putInt(32)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`query`, buf)
                 FfiConverterUInt.write(value.`limit`, buf)
                 Unit
             }
             is SessionEvent.PeerClosed -> {
-                buf.putInt(32)
+                buf.putInt(33)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
             is SessionEvent.ControlMessage -> {
-                buf.putInt(33)
+                buf.putInt(34)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`kind`, buf)
                 Unit

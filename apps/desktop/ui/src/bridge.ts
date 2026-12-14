@@ -194,6 +194,11 @@ export function searchContacts(query: string): Promise<ContactView[]> {
   return invoke<ContactView[]>("search_contacts", { query });
 }
 
+/** Base64 WebP; `lock` is empty when it is the same as `home`. */
+export function wallpapers(): Promise<{ home: string; lock: string }> {
+  return invoke<{ home: string; lock: string }>("wallpapers");
+}
+
 export function phoneKey(key: "back" | "home" | "recents"): Promise<Snapshot> {
   return invoke<Snapshot>("phone_key", { key });
 }

@@ -51,6 +51,8 @@ pub struct StatusView {
     pub volume_max: u32,
     /// Free bytes in the phone storage.
     pub storage_free_bytes: u64,
+    /// Changes with each new wallpaper; empty when the phone cannot read it.
+    pub wallpaper: String,
 }
 
 /// The track that plays on the phone.
@@ -100,6 +102,16 @@ pub struct AppView {
     pub label: String,
     /// WebP icon as base64; may be empty.
     pub icon: String,
+}
+
+/// Home and lock screen pictures as base64 WebP.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpapersView {
+    /// Home screen; empty when the phone cannot read it.
+    pub home: String,
+    /// Lock screen; empty when it shows the home picture.
+    pub lock: String,
 }
 
 /// One row of the call log.
@@ -193,6 +205,7 @@ fn status_view(state: &core_proto::TelemetrySnapshot) -> StatusView {
         volume: state.media_volume,
         volume_max: state.media_volume_max,
         storage_free_bytes: state.storage_free_bytes,
+        wallpaper: state.wallpaper_hash.clone(),
     }
 }
 
@@ -399,6 +412,20 @@ impl Daemon {
                     label: app.label,
                 })
                 .collect()),
+            _ => Err("phone sent an unexpected reply".to_owned()),
+        }
+    }
+
+    /// Home and lock screen pictures.
+    pub(crate) async fn wallpapers(&self) -> Result<WallpapersView, String> {
+        let reply = self
+            .ask(Body::WallpaperRequest(core_proto::WallpaperRequest {}))
+            .await?;
+        match reply.body {
+            Some(Body::WallpaperResponse(pictures)) => Ok(WallpapersView {
+                home: base64(&pictures.home),
+                lock: base64(&pictures.lock),
+            }),
             _ => Err("phone sent an unexpected reply".to_owned()),
         }
     }

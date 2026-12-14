@@ -21,6 +21,7 @@ below marks what compiles and passes its tests but has not run on the phone.
 | Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, Italian and English, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
 | Reconnection | The phone returns by itself when the link breaks. "Disconnect" stays disconnected |
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
+| Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |

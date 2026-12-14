@@ -450,6 +450,30 @@ input[type="range"]::-webkit-slider-thumb {
   background: var(--pane);
 }
 
+/* The phone's home screen behind the pane. The shade is measured on the
+   picture, so light text is readable over it in both themes. */
+.phone-pane.pictured {
+  color-scheme: dark;
+  --ink-soft: #d3dae6;
+  --accent: #b8d1ff;
+  --good: #8be3b0;
+  --surface: rgb(22 26 35 / 0.68);
+  --raised: rgb(52 60 76 / 0.8);
+  --line: rgb(255 255 255 / 0.2);
+  color: var(--ink);
+  background:
+    linear-gradient(rgb(8 11 18 / var(--shade)), rgb(8 11 18 / var(--shade))),
+    var(--home) center / cover;
+}
+
+.phone-pane.pictured .segments {
+  background: rgb(10 13 19 / 0.6);
+}
+
+.phone-pane.pictured .segments button[aria-checked="true"] {
+  background: rgb(64 74 94 / 0.85);
+}
+
 .phone-pane > * {
   flex: none;
 }
@@ -487,6 +511,14 @@ input[type="range"]::-webkit-slider-thumb {
   background:
     radial-gradient(120% 60% at 20% 105%, #4f86f0 0%, transparent 70%),
     linear-gradient(var(--glass-top), var(--glass-bottom));
+}
+
+/* Darker at the top only, where the time is. */
+.phone-glass.pictured {
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
+  background:
+    linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.2) 45%, transparent 65%),
+    var(--lock) center / cover;
 }
 
 .phone-figure.open .phone-glass {
@@ -1419,6 +1451,10 @@ details.card summary h2 {
   .segments button[aria-checked="true"],
   .row-button.current {
     outline: 2px solid Highlight;
+  }
+
+  .phone-pane.pictured {
+    background: Canvas;
   }
 
   .phone-figure,

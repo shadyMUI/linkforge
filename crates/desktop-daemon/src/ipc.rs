@@ -4,7 +4,7 @@
 //! Unix socket in `$XDG_RUNTIME_DIR` with mode `0600`. The protocol is one JSON
 //! request line followed by one JSON response line per connection.
 
-use crate::phone::{AppView, CallLogView, ContactView};
+use crate::phone::{AppView, CallLogView, ContactView, WallpapersView};
 use crate::projection::Snapshot;
 use crate::Daemon;
 use serde::{Deserialize, Serialize};
@@ -164,6 +164,8 @@ pub enum Request {
     },
     /// List the apps on the phone.
     ListApps,
+    /// Read the home and lock screen pictures.
+    Wallpapers,
     /// Open one app on the phone.
     LaunchApp {
         /// Package name.
@@ -234,6 +236,11 @@ pub enum Response {
     Apps {
         /// Sorted by name.
         apps: Vec<AppView>,
+    },
+    /// Home and lock screen pictures.
+    Wallpapers {
+        /// Base64 WebP.
+        wallpapers: WallpapersView,
     },
     /// Call log.
     Calls {
@@ -599,6 +606,10 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
         } => reply(daemon.media_control(&action, position_ms).await),
         Request::ListApps => match daemon.list_apps().await {
             Ok(apps) => Response::Apps { apps },
+            Err(message) => Response::Error { message },
+        },
+        Request::Wallpapers => match daemon.wallpapers().await {
+            Ok(wallpapers) => Response::Wallpapers { wallpapers },
             Err(message) => Response::Error { message },
         },
         Request::LaunchApp { package } => reply(daemon.launch_app(package).await),

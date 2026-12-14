@@ -92,3 +92,6 @@ because they do not change what peers send.
   `SessionEnd` envelope can get lost when the connection closes, and the phone
   took a wanted disconnect for a broken link. Desktops that still send
   "control channel closed" are treated as a broken link, as before.
+- New `WallpaperRequest` (tag 124) and `WallpaperResponse` (tag 125): home and
+  lock screen pictures as WebP. `TelemetrySnapshot.wallpaper_hash` (field 19,
+  already defined) is now filled and tells the desktop when to ask again.

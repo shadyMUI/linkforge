@@ -9,15 +9,16 @@ import uniffi.linkforge_core.SessionEvent
 import uniffi.linkforge_core.SessionHandle
 
 /**
- * Connects the phone features to the live session: status, music, apps, calls
- * and contacts.
+ * Connects the phone features to the live session: status, music, apps, calls,
+ * contacts and wallpapers.
  */
 class PhoneFeatures(
     context: Context,
     private val remote: RemoteControl,
 ) {
 
-    private val status = PhoneStatus(context)
+    private val wallpapers = WallpaperStore(context)
+    private val status = PhoneStatus(context, wallpapers)
     private val contacts = ContactStore(context)
     private val calls = CallStore(context, contacts)
     private val apps = AppStore(context)
@@ -53,6 +54,9 @@ class PhoneFeatures(
                 media.control(event.action, event.seekPositionMs.toLong())
             is SessionEvent.AppListRequested -> scope.send("apps") {
                 session.replyApps(event.msgId, apps.all())
+            }
+            is SessionEvent.WallpaperRequested -> scope.send("wallpaper") {
+                session.replyWallpaper(event.msgId, wallpapers.home(), wallpapers.lock())
             }
             is SessionEvent.AppLaunchRequested -> scope.send("app launch") {
                 val intent = apps.launchIntent(event.`package`)

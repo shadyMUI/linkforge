@@ -15,6 +15,7 @@ import {
 } from "./bridge";
 import { locale, t } from "./i18n";
 import { ago, clock, Icon } from "./parts";
+import { useWallpaper } from "./wallpaper";
 import type { Run } from "./App";
 import type { MediaView, NotificationView, Snapshot, StatusView } from "./types";
 
@@ -28,15 +29,28 @@ export function PhonePane({
   run: Run;
 }) {
   const { session, mirror, status, media } = snapshot;
+  const wallpaper = useWallpaper(session?.peerId ?? "", status?.wallpaper ?? "");
   if (!session) return null;
   const toggleScreen = () =>
     void run("screen", mirror ? stopMirror : startMirror);
 
   return (
-    <aside className="phone-pane" aria-label={session.peerName}>
+    <aside
+      className={wallpaper ? "phone-pane pictured" : "phone-pane"}
+      style={
+        wallpaper
+          ? ({
+              "--home": `url("${wallpaper.home}")`,
+              "--shade": wallpaper.shade,
+            } as React.CSSProperties)
+          : undefined
+      }
+      aria-label={session.peerName}
+    >
       <div className="phone-card">
         <PhoneFigure
           open={mirror !== null}
+          picture={wallpaper?.lock}
           busy={busy === "screen"}
           onToggle={toggleScreen}
         />
@@ -104,13 +118,16 @@ export function PhonePane({
   );
 }
 
-/** The phone itself, showing the time. It is the largest button of the pane. */
+/** The phone itself, showing its lock screen with the time. It is the largest button of the pane. */
 function PhoneFigure({
   open,
+  picture,
   busy,
   onToggle,
 }: {
   open: boolean;
+  /** Lock screen picture. */
+  picture?: string;
   busy: boolean;
   onToggle: () => void;
 }) {
@@ -122,7 +139,15 @@ function PhoneFigure({
       disabled={busy}
       aria-label={open ? t.closeScreen : t.openScreen}
     >
-      <span className="phone-glass" aria-hidden="true">
+      <span
+        className={picture ? "phone-glass pictured" : "phone-glass"}
+        style={
+          picture
+            ? ({ "--lock": `url("${picture}")` } as React.CSSProperties)
+            : undefined
+        }
+        aria-hidden="true"
+      >
         <span className="phone-time">
           {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
         </span>

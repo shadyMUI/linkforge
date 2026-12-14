@@ -51,7 +51,7 @@ const snapshot: Snapshot = {
   files: [],
   filesWritable: true,
   filesError: null,
-  status: { batteryPercent: 68, charging: false, batteryLow: false, wifi: "Wi-Fi", wifiBars: 4, operator: "", ringer: "vibrate", dnd: false, volume: 6, volumeMax: 15, storageFreeBytes: 41_000_000_000 },
+  status: { batteryPercent: 68, charging: false, batteryLow: false, wifi: "Wi-Fi", wifiBars: 4, operator: "", ringer: "vibrate", dnd: false, volume: 6, volumeMax: 15, storageFreeBytes: 41_000_000_000, wallpaper: query.get("wallpaper") ?? "" },
   media: { title: "Brano di prova", artist: "Artista", durationMs: 214_000, positionMs: 63_000, receivedAtUnixMs: now, playing: true },
   call: null,
   finding: false,
@@ -90,6 +90,24 @@ async function picture(id: number): Promise<number[]> {
   return Array.from(new Uint8Array(await blob!.arrayBuffer()));
 }
 
+/** A landscape with a sun, as base64 WebP. */
+async function scene(light: number): Promise<string> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 630;
+  canvas.height = 1400;
+  const context = canvas.getContext("2d")!;
+  const sky = context.createLinearGradient(0, 0, 0, 1400);
+  sky.addColorStop(0, `hsl(215 60% ${light}%)`);
+  sky.addColorStop(1, `hsl(25 80% ${light}%)`);
+  context.fillStyle = sky;
+  context.fillRect(0, 0, 630, 1400);
+  context.fillStyle = "#fff3c4";
+  context.beginPath();
+  context.arc(420, 820, 90, 0, 7);
+  context.fill();
+  return canvas.toDataURL("image/webp").split(",")[1];
+}
+
 export async function sampleInvoke(
   command: string,
   args: Record<string, unknown> = {},
@@ -110,6 +128,8 @@ export async function sampleInvoke(
         { name: "Giulia Rossi", number: "+390000000001", label: "Cellulare" },
         { name: "Marco", number: "+390000000003", label: "Casa" },
       ].filter((item) => item.name.toLowerCase().includes(String(args.query).toLowerCase()));
+    case "wallpapers":
+      return { home: await scene(query.get("wallpaper") === "bright" ? 92 : 45), lock: await scene(60) };
     case "fetch_thumbnail":
       return picture(Number(args.mediaId));
     case "fetch_photos":

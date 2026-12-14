@@ -117,6 +117,8 @@ export type StatusView = {
   volume: number;
   volumeMax: number;
   storageFreeBytes: number;
+  /** Changes with each new wallpaper; empty when the phone cannot read it. */
+  wallpaper: string;
 };
 
 export type MediaView = {

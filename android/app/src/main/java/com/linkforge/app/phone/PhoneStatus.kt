@@ -1,6 +1,7 @@
 package com.linkforge.app.phone
 
 import android.app.NotificationManager
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -30,7 +31,7 @@ import uniffi.linkforge_core.RingerState
  * Android sends a broadcast for each change, so nothing is polled. A slow
  * timer only refreshes the Wi-Fi signal and the free space.
  */
-class PhoneStatus(context: Context) {
+class PhoneStatus(context: Context, private val wallpapers: WallpaperStore) {
 
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
@@ -47,6 +48,10 @@ class PhoneStatus(context: Context) {
             schedule()
         }
     }
+
+    // The system calls this after each new wallpaper.
+    private val wallpaperListener =
+        WallpaperManager.OnColorsChangedListener { _, _ -> schedule() }
 
     private val publish = Runnable { publishNow() }
     private val refresh = object : Runnable {
@@ -73,6 +78,8 @@ class PhoneStatus(context: Context) {
                     filter,
                     ContextCompat.RECEIVER_EXPORTED,
                 )
+                WallpaperManager.getInstance(appContext)
+                    .addOnColorsChangedListener(wallpaperListener, handler)
             }
             sink = target
             last = null
@@ -85,6 +92,8 @@ class PhoneStatus(context: Context) {
         handler.post {
             if (sink != null) {
                 appContext.unregisterReceiver(receiver)
+                WallpaperManager.getInstance(appContext)
+                    .removeOnColorsChangedListener(wallpaperListener)
             }
             sink = null
             last = null
@@ -168,6 +177,7 @@ class PhoneStatus(context: Context) {
             mediaVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toUInt(),
             mediaVolumeMax = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toUInt(),
             storageFreeBytes = freeBytes().toULong(),
+            wallpaperId = wallpapers.id(),
         )
     }
 

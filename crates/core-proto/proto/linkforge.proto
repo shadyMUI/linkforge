@@ -989,6 +989,13 @@ message ReliableInput {
   uint32 seq = 4;
 }
 
+message WallpaperRequest {}
+
+message WallpaperResponse {
+  bytes home = 1;                // WebP, cut to the shape of the screen
+  bytes lock = 2;                // empty when it is the same as home
+}
+
 message Envelope {
   uint32 msg_id = 1;
   uint32 reply_to = 2;
@@ -1089,6 +1096,10 @@ message Envelope {
     // quick controls (device card toggles)
     QuickControlRequest quick_control_request = 122;
     QuickControlResponse quick_control_response = 123;
+
+    // wallpapers; TelemetrySnapshot.wallpaper_hash says when to ask again
+    WallpaperRequest wallpaper_request = 124;
+    WallpaperResponse wallpaper_response = 125;
 
     // discrete input fallback
     ReliableInput reliable_input = 130;

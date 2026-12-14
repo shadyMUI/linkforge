@@ -525,6 +525,12 @@ pub enum SessionEvent {
         /// `msg_id` of the request envelope.
         msg_id: u32,
     },
+    /// The desktop wants the home and lock screen pictures. Answer with
+    /// [`SessionHandle::reply_wallpaper`].
+    WallpaperRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+    },
     /// The desktop wants to open one app. Answer with
     /// [`SessionHandle::reply_launch_app`].
     AppLaunchRequested {
@@ -1970,6 +1976,8 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::MediaControlRequest(_) => "MediaControlRequest",
         Body::QuickControlRequest(_) => "QuickControlRequest",
         Body::QuickControlResponse(_) => "QuickControlResponse",
+        Body::WallpaperRequest(_) => "WallpaperRequest",
+        Body::WallpaperResponse(_) => "WallpaperResponse",
         Body::ReliableInput(_) => "ReliableInput",
     }
 }

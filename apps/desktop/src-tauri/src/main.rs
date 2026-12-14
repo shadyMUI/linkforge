@@ -56,6 +56,7 @@ fn main() {
             bridge::list_apps,
             bridge::call_log,
             bridge::search_contacts,
+            bridge::wallpapers,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

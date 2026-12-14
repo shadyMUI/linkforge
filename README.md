@@ -10,6 +10,25 @@ the state; the Android app pairs with a QR code and keeps the link alive.
 It runs on a Windows 11 PC with a Redmi Note 10S. "Not tried yet" in the table
 below marks what compiles and passes its tests but has not run on the phone.
 
+## Install
+
+Download the files from the
+[latest release](https://github.com/shadyMUI/linkforge/releases/latest):
+
+| File | For |
+|---|---|
+| `LinkForge_0.1.0_x64-setup.exe` | Windows |
+| `LinkForge_0.1.0_android.apk` | Android phone |
+| `LinkForge_0.1.0_amd64.deb` | Ubuntu 24.04 |
+| `LinkForge_0.1.0_amd64.AppImage` | Other Linux desktops |
+
+1. Install LinkForge on the PC and on the phone, both on the same Wi-Fi.
+2. On the PC choose "Show the QR code", then scan it with the phone app.
+3. In the phone app turn on the permissions you want. "Stay connected" lifts
+   Android's battery limits, so the link holds while the screen is off.
+
+Windows may show a SmartScreen warning because the installer is unsigned.
+
 ## What works today
 
 | Area | State |
@@ -20,7 +39,8 @@ below marks what compiles and passes its tests but has not run on the phone.
 | Desktop daemon | `run`, `pair`, `status`, `enable-pro`; JSON over a local IPC pipe |
 | Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
 | Languages | English, Italian, German, Spanish and French in the window, the phone app, the mirror window and the Windows installer. Everything follows the system; the PC has a choice in Settings, and Android 13 and later have one in the app's system settings |
-| Reconnection | The phone returns by itself when the link breaks. "Disconnect" stays disconnected |
+| Beside the clock | Closing the window keeps LinkForge running as an icon. On Windows its right button opens a card with the battery, the latest notifications, the music, quick controls and the button for the phone screen; Linux has a menu. "Quit" ends everything |
+| Reconnection | The phone keeps the link while its screen is off and returns by itself when it breaks, with no time limit. "Disconnect" stays disconnected. The start after a reboot of the phone is not tried yet |
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window |

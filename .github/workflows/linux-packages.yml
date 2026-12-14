@@ -1,12 +1,17 @@
 # Linux packages (.deb and AppImage), tried on a virtual screen before they are
-# kept. Start it by hand from the Actions page, then add the files to a release.
+# kept. Start it by hand from the Actions page: it adds the files to a release,
+# and `linux-check.tar.gz` with the screenshots, which can be deleted after a look.
 name: Linux packages
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Tag of the release (it may be a draft) that gets the files
+        required: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   linux:
@@ -45,11 +50,16 @@ jobs:
       - name: Try both packages
         run: bash scripts/smoke-linux.sh
 
-      - uses: actions/upload-artifact@v4
+      # Release files do not count towards the small storage of Actions.
+      - name: Add the packages to the release
         if: always()
-        with:
-          name: linkforge-linux
-          path: |
-            target/release/bundle/deb/*.deb
-            target/release/bundle/appimage/*.AppImage
-            target/smoke/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          shopt -s nullglob
+          tar -czf linux-check.tar.gz -C target smoke || true
+          gh release upload "$RELEASE" --clobber \
+            target/release/bundle/deb/*.deb \
+            target/release/bundle/appimage/*.AppImage \
+            linux-check.tar.gz

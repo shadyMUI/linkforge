@@ -74,6 +74,12 @@ export const it: Texts = {
   previous: "Brano precedente",
   position: "Posizione nel brano",
 
+  trayFirst: "LinkForge resta qui e tiene collegato il telefono. Per chiuderlo del tutto scegli “Esci”.",
+  trayWaiting: "Si collega da solo quando è vicino.",
+  openLinkForge: "Apri LinkForge",
+  quit: "Esci",
+  quitHint: "Il telefono resta scollegato finché non riapri LinkForge.",
+
   notifications: "Notifiche",
   clearAll: "Cancella tutte",
   noNotifications: "Niente di nuovo.",

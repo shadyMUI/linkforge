@@ -78,6 +78,13 @@ export const en = {
   previous: "Previous track",
   position: "Position in the track",
 
+  // Card beside the clock
+  trayFirst: "LinkForge stays here and keeps the phone connected. Choose “Quit” to close it completely.",
+  trayWaiting: "It connects by itself when it is near.",
+  openLinkForge: "Open LinkForge",
+  quit: "Quit",
+  quitHint: "The phone disconnects until you open LinkForge again.",
+
   // Notifications
   notifications: "Notifications",
   clearAll: "Clear all",

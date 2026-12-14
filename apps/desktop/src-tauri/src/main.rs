@@ -8,16 +8,46 @@
 
 mod bridge;
 mod daemon;
+mod tray;
 
-/// Windows runs the program with this argument at sign-in: no window opens.
-const START_DAEMON_ONLY: &str = "--start-daemon";
+use tauri::{Manager, RunEvent, WindowEvent};
+
+/// The computer runs the program with this argument at sign-in: only the icon
+/// beside the clock appears.
+const IN_BACKGROUND: &str = "--background";
+
+/// Set when the desktop has no place for the icon: closing then ends the program.
+struct WithoutIcon;
 
 fn main() {
     daemon::ensure_running();
-    if std::env::args().any(|argument| argument == START_DAEMON_ONLY) {
-        return;
-    }
-    let result = tauri::Builder::default()
+    let in_background = std::env::args().any(|argument| argument == IN_BACKGROUND);
+    let app = tauri::Builder::default()
+        // A second start shows the window of the first one.
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
+            if !arguments.iter().any(|argument| argument == IN_BACKGROUND) {
+                tray::show_main_soon(app);
+            }
+        }))
+        .manage(tray::CardState::default())
+        .setup(move |app| {
+            let app = app.handle();
+            if let Err(error) = tray::create(app) {
+                eprintln!("cannot show the icon beside the clock: {error}");
+                app.manage(WithoutIcon);
+            }
+            if !in_background {
+                tray::show_main(app);
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::Focused(false) => tray::card_lost_focus(window),
+            WindowEvent::CloseRequested { .. } if window.label() == "main" => {
+                tray::explain_once(window.app_handle());
+            }
+            _ => {}
+        })
         .invoke_handler(tauri::generate_handler![
             bridge::get_snapshot,
             bridge::start_pairing,
@@ -58,10 +88,28 @@ fn main() {
             bridge::call_log,
             bridge::search_contacts,
             bridge::wallpapers,
+            tray::fit_card,
+            tray::close_card,
+            tray::open_window,
+            tray::quit,
         ])
-        .run(tauri::generate_context!());
-    if let Err(error) = result {
-        eprintln!("LinkForge shell failed: {error}");
-        std::process::exit(1);
-    }
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(error) => {
+            eprintln!("LinkForge shell failed: {error}");
+            std::process::exit(1);
+        }
+    };
+    app.run(|app, event| {
+        // The last window closed: stay beside the clock. Only "Quit" has a code.
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = event
+        {
+            if app.try_state::<WithoutIcon>().is_none() {
+                api.prevent_exit();
+            }
+        }
+    });
 }

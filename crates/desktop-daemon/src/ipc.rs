@@ -12,6 +12,7 @@ use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 
 /// Named pipe used on Windows.
+#[cfg(windows)]
 pub const WINDOWS_PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
 
 /// Maximum accepted request line.
@@ -29,6 +30,8 @@ pub enum Request {
     CancelPairing,
     /// Close the live session.
     Disconnect,
+    /// End the daemon: the user quit LinkForge.
+    Quit,
     /// Measure one round trip to the phone.
     Ping,
     /// Open the mirror window for the connected phone.
@@ -486,6 +489,12 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
         }
         Request::Disconnect => {
             daemon.disconnect("desktop requested").await;
+            Response::Snapshot {
+                snapshot: daemon.snapshot().await,
+            }
+        }
+        Request::Quit => {
+            daemon.quit.notify_one();
             Response::Snapshot {
                 snapshot: daemon.snapshot().await,
             }

@@ -20,8 +20,13 @@
     <string name="photos_body">Shows your gallery on the PC. Photos stay on your network.</string>
     <string name="files_title">Files</string>
     <string name="files_body">Lets you browse folders and copy files between PC and phone.</string>
+    <string name="battery_title">Stay connected</string>
+    <string name="battery_body">Lets LinkForge work while the screen is off, without battery limits.</string>
     <string name="status_connected">Connected</string>
     <string name="status_connecting">Connecting…</string>
+    <string name="status_waiting">Waiting for %1$s</string>
+    <string name="waiting_body">The PC does not answer. The phone connects by itself when it comes back.</string>
+    <string name="try_now">Try now</string>
     <string name="status_failed">Connection failed</string>
     <string name="scan_hint">Point the camera at the LinkForge QR code</string>
     <string name="close">Close</string>
@@ -54,6 +59,5 @@
     <string name="failed_no_answer">The PC did not answer.</string>
     <string name="failed_closed">The connection was closed.</string>
     <string name="failed_code">This code is not valid or was already used. Show a new one on the PC.</string>
-    <string name="failed_no_address">The address of this PC is missing. Scan its QR code again.</string>
     <string name="camera_unavailable">The camera is not available.</string>
 </resources>

@@ -215,3 +215,22 @@ export function setClipboard(enabled: boolean): Promise<Snapshot> {
 export function forgetPhones(): Promise<Snapshot> {
   return invoke<Snapshot>("forget_phones");
 }
+
+/** Give the card beside the clock the height of its content. */
+export function fitCard(height: number): Promise<void> {
+  return invoke<void>("fit_card", { height });
+}
+
+export function closeCard(): Promise<void> {
+  return invoke<void>("close_card");
+}
+
+/** Open the LinkForge window, or bring it to the front. */
+export function openWindow(): Promise<void> {
+  return invoke<void>("open_window");
+}
+
+/** End LinkForge on this PC, also the part that keeps the phone connected. */
+export function quit(): Promise<void> {
+  return invoke<void>("quit");
+}

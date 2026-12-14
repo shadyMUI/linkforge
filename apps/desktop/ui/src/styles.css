@@ -1422,8 +1422,15 @@ details.card summary h2 {
 /* System preferences ------------------------------------------------------ */
 
 @media (max-width: 1080px) {
+  /* Six tabs must fit in every language at the smallest window size. */
+  .tabs {
+    gap: 2px;
+    padding: 12px;
+  }
+
   .tab {
-    padding: 0 10px;
+    gap: 6px;
+    padding: 0 7px;
   }
 
   .split {
@@ -1487,4 +1494,75 @@ details.card summary h2 {
     background: Highlight;
     forced-color-adjust: none;
   }
+}
+
+/* Card beside the clock ---------------------------------------------------- */
+
+.tray-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  padding: 18px;
+}
+
+.tray-card h1 {
+  font-size: 20px;
+}
+
+.tray-first {
+  border-radius: var(--radius-control);
+  background: var(--accent-wash);
+  padding: 10px 12px;
+}
+
+.tray-notifications {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: 12px 14px;
+  text-align: start;
+}
+
+.tray-notifications:hover {
+  background: var(--raised);
+}
+
+.tray-count,
+.tray-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tray-count {
+  font-weight: 620;
+}
+
+.tray-line {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.tray-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tray-line time {
+  flex: none;
+}
+
+.tray-card footer {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* On a low screen the card is taller than its window. */
+#root:has(.tray-card) {
+  overflow-y: auto;
+  scrollbar-width: none;
 }

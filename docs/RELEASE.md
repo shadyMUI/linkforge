@@ -1,22 +1,21 @@
 # Release guide
 
 This file lists the steps to build and ship a LinkForge release. Phase 6 adds
-the release scaffolding. The Windows installer and a debug APK are built and
-run; nothing is signed, because there is no code-signing certificate.
+the release scaffolding. Nothing is signed for distribution, because there is
+no code-signing certificate.
 
 ## Artifacts
 
 | Artifact | Source | Status |
 |---|---|---|
 | Windows installer (NSIS) | `scripts/build-installer.ps1` | Built, unsigned |
-| Linux bundle (deb/AppImage) | `apps/desktop/src-tauri` | Not built |
-| `linkforge-daemon` binary | `crates/desktop-daemon` | Built here (Windows, release) |
-| Android APK | `android/app` | Debug build, installed on a Redmi Note 10S |
-| `linkforge-shell.dex` | `android-shell-server` | Not built |
+| Linux packages (.deb, AppImage) | `.github/workflows/linux-packages.yml` | Built and tried on a virtual screen |
+| Android APK | `android/app` | Release build, signed with the debug key |
+| `linkforge-shell.dex` | `android-shell-server` | Not part of the release |
 
-Version numbers: the workspace and the daemon report `0.1.0`. The Android app
-declares `versionName = "0.2.0"` / `versionCode = 1`. Align them before a public
-release, or document each artifact's independent version.
+Every part has version `0.1.0`: the workspace `Cargo.toml`, `tauri.conf.json`,
+`apps/desktop/ui/package.json` and `android/app/build.gradle.kts`. Raise
+`versionCode` too for the next APK.
 
 ## Desktop bundle
 
@@ -33,6 +32,10 @@ Outputs:
 
 - Windows: `target/release/bundle/msi/` and `target/release/bundle/nsis/`.
 - Linux: `target/release/bundle/deb/` and `target/release/bundle/appimage/`.
+  Start the "Linux packages" workflow on GitHub and download its files. It runs
+  `scripts/build-linux.sh`, then `scripts/smoke-linux.sh` opens both packages
+  on a virtual screen. The .deb needs the FFmpeg 6 libraries of Ubuntu 24.04;
+  the AppImage brings its own.
 
 Linux packages need `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`,
 `librsvg2-dev` and `patchelf`. Windows needs WebView2 (installed on Windows 11)
@@ -45,8 +48,9 @@ result before the first bundle.
 
 On Windows, `scripts/build-installer.ps1` builds an NSIS installer with the
 daemon inside. The LinkForge window starts the daemon when none runs, and the
-installer adds a per-user `Run` entry (`linkforge-desktop.exe --start-daemon`)
-so it also starts at sign-in. A plain `cargo tauri build` and the MSI still hold
+installer adds a per-user `Run` entry (`linkforge-desktop.exe --background`)
+so it also starts at sign-in, as an icon beside the clock and without a window.
+Closing the window leaves that icon; "Quit" in its card ends both programs. A plain `cargo tauri build` and the MSI still hold
 the window only.
 
 ## Android APK
@@ -56,16 +60,20 @@ UniFFI Kotlin bindings.
 
 ```bash
 cd android
-./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
 ```
+
+On the build PC the `lintVital` tasks hang without an error. Leave them out with
+`-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease`.
 
 The Gradle task `cargoNdkBuild` cross-compiles `crates/core-uniffi` for
 `arm64-v8a`, `armeabi-v7a` and `x86_64`. Use `-Plinkforge.skipRust` to compile
 Kotlin only.
 
-A release APK needs a signing config that is not in this repository. Create a
-keystore outside the tree, wire it into `android/app/build.gradle.kts` from
-environment variables, and keep the secrets out of commits.
+The release build uses the debug key of the build PC, so it installs over older
+test builds. A store needs a real key: create a keystore outside the tree, wire
+it into `android/app/build.gradle.kts` from environment variables, and keep the
+secrets out of commits. Phones must then uninstall the old app first.
 
 ## Pro Mode dex
 
@@ -108,7 +116,7 @@ cargo test -p bt-hfp --features bt-hfp
 ```
 
 The CI workflow in `.github/workflows/ci.yml` runs the Rust and UI parts on
-Windows and Ubuntu. It has not run on GitHub yet.
+Windows and Ubuntu. 
 
 ## Measured budget (daemon)
 

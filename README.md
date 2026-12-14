@@ -18,7 +18,8 @@ below marks what compiles and passes its tests but has not run on the phone.
 | Session | QUIC over TLS 1.3 with mutual certificates, local network only |
 | Discovery | mDNS advertisement and browsing on the local link |
 | Desktop daemon | `run`, `pair`, `status`, `enable-pro`; JSON over a local IPC pipe |
-| Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, Italian and English, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
+| Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
+| Languages | English, Italian, German, Spanish and French in the window, the phone app, the mirror window and the Windows installer. Everything follows the system; the PC has a choice in Settings, and Android 13 and later have one in the app's system settings |
 | Reconnection | The phone returns by itself when the link breaks. "Disconnect" stays disconnected |
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
@@ -136,11 +137,12 @@ interactive window, mirroring latency and phone battery drain are not measured.
 
 ## Known limits
 
-- The Pro Mode dex and the HFP backend have not run on a device.
-- The Linux HFP module was never compiled: it needs PipeWire and BlueZ
-  development packages.
+- The HFP backend has not run on a device.
+- The Linux packages were only tried on a virtual screen, without a phone.
+  They need a keyring service such as GNOME Keyring or KWallet.
 - The Windows installers under `target/release/bundle/` are unsigned, so
-  SmartScreen warns on first run. The Android APK is debug-signed.
+  SmartScreen warns on first run. The Android APK is a release build
+  signed with a debug key.
 - Photos shows a 1600 px preview in the viewer. Save to PC and Copy to PC
   write the original file, up to 64 MB.
 - Files needs All files access on the phone. Without it the panel shows a
@@ -151,7 +153,6 @@ interactive window, mirroring latency and phone battery drain are not measured.
   permission is optional and has its own button in the phone app.
 - Messages needs SMS access on the phone. LinkForge is not the default SMS
   app, so texts it sends are not stored in the phone's message history.
-- The desktop reports version 0.1.0; the phone app is 0.2.0.
 
 See `docs/ARCHITECTURE.md` for the binding specification and
 `docs/RELEASE.md` for packaging steps.

@@ -74,6 +74,12 @@ export const es: Texts = {
   previous: "Pista anterior",
   position: "Posición en la pista",
 
+  trayFirst: "LinkForge se queda aquí y mantiene conectado el teléfono. Elige «Salir» para cerrarlo del todo.",
+  trayWaiting: "Se conecta solo cuando está cerca.",
+  openLinkForge: "Abrir LinkForge",
+  quit: "Salir",
+  quitHint: "El teléfono queda desconectado hasta que vuelvas a abrir LinkForge.",
+
   notifications: "Notificaciones",
   clearAll: "Borrar todas",
   noNotifications: "Nada nuevo.",

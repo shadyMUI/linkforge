@@ -1,5 +1,6 @@
 package com.linkforge.app.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -32,14 +34,21 @@ import kotlinx.coroutines.launch
  *
  * The service forwards the connection state to a low-importance notification.
  * While the screen is shared it also holds the `mediaProjection` foreground
- * type, which Android requires for capture. It stops itself when the session
- * ends.
+ * type, which Android requires for capture. It stops itself when the user
+ * disconnects, and stays while the phone waits for its desktop to return.
  */
 class LinkForgeService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var graph: AppGraph
     private var capturing = false
+
+    /** Keeps the processor on: a phone asleep loses the link within a minute. */
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "linkforge:session")
+            .apply { setReferenceCounted(false) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -59,6 +68,8 @@ class LinkForgeService : Service() {
             return
         }
         graph = (application as LinkForgeApp).graph
+        // After Android ended the process it starts only the service again.
+        graph.session.connectLast(startService = false)
         scope.launch {
             graph.session.state.combine(graph.mirror.active) { state, mirroring ->
                 state to mirroring
@@ -66,9 +77,12 @@ class LinkForgeService : Service() {
                 if (capturing && !mirroring) {
                     demote()
                 }
+                stayAwake(state is ConnectionState.Connected || state is ConnectionState.Connecting)
                 when (state) {
                     is ConnectionState.Idle, is ConnectionState.Failed -> stopSelf()
                     is ConnectionState.Connecting -> update(getString(R.string.status_connecting))
+                    is ConnectionState.Waiting ->
+                        update(getString(R.string.status_waiting, state.label))
                     is ConnectionState.Connected -> update(
                         if (mirroring) {
                             getString(R.string.mirror_active, state.info.peerName)
@@ -91,7 +105,7 @@ class LinkForgeService : Service() {
                 startCapture(resultCode, data)
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -101,7 +115,17 @@ class LinkForgeService : Service() {
             graph.mirror.stop("the session service stopped")
         }
         scope.cancel()
+        stayAwake(false)
         super.onDestroy()
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun stayAwake(awake: Boolean) {
+        if (awake && !wakeLock.isHeld) {
+            wakeLock.acquire()
+        } else if (!awake && wakeLock.isHeld) {
+            wakeLock.release()
+        }
     }
 
     private fun startCapture(resultCode: Int, data: Intent) {

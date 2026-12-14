@@ -267,6 +267,8 @@ pub(crate) struct Daemon {
     mirror: Mutex<Option<mirror::MirrorSession>>,
     connect_gate: Mutex<()>,
     advertiser: Mutex<Option<Advertiser>>,
+    /// Wakes [`run`] when the user quits LinkForge.
+    quit: tokio::sync::Notify,
 }
 
 impl std::fmt::Debug for Daemon {
@@ -362,6 +364,7 @@ impl Daemon {
             mirror: Mutex::new(None),
             connect_gate: Mutex::new(()),
             advertiser: Mutex::new(None),
+            quit: tokio::sync::Notify::new(),
         });
 
         // mDNS needs a few hundred milliseconds to start. Do it after the
@@ -1558,6 +1561,11 @@ async fn run(pair: bool) -> Result<()> {
     // the phone in a second, invisible process.
     let result = tokio::select! {
         signal = tokio::signal::ctrl_c() => signal.context("wait for Ctrl+C"),
+        () = daemon.quit.notified() => {
+            // Let the answer reach the window before the pipe closes.
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            Ok(())
+        }
         stopped = &mut ipc_server => match stopped {
             Ok(Ok(())) => Ok(()),
             Ok(Err(err)) => Err(err).context("local IPC stopped"),

@@ -397,7 +397,7 @@ fn error_message(response: &Value) -> String {
         .to_owned()
 }
 
-async fn request(payload: Value) -> Result<Value, String> {
+pub(crate) async fn request(payload: Value) -> Result<Value, String> {
     let mut bytes = serde_json::to_vec(&payload).map_err(|err| err.to_string())?;
     bytes.push(b'\n');
     roundtrip(bytes).await

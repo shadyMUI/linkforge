@@ -2,12 +2,15 @@ package com.linkforge.app.session
 
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log as AndroidLog
+import androidx.core.content.edit
 import com.linkforge.app.R
 import com.linkforge.app.BuildConfig
 import com.linkforge.app.clipboard.ClipboardBridge
+import com.linkforge.app.data.DiscoveryController
 import com.linkforge.app.data.IdentityStore
 import com.linkforge.app.data.Pin
 import com.linkforge.app.data.PinStore
@@ -49,6 +52,8 @@ import uniffi.linkforge_core.parsePairingUri
 sealed interface ConnectionState {
     data object Idle : ConnectionState
     data class Connecting(val label: String) : ConnectionState
+    /** The desktop does not answer; the phone returns to it by itself. */
+    data class Waiting(val label: String) : ConnectionState
     data class Connected(val info: SessionInfo, val rttMs: Long) : ConnectionState
     data class Failed(val message: String) : ConnectionState
 }
@@ -72,6 +77,7 @@ class SessionController(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val coreMutex = Mutex()
+    private val lostMutex = Mutex()
 
     @Volatile
     private var coreInstance: LinkForgeCore? = null
@@ -89,10 +95,17 @@ class SessionController(
     @Volatile
     private var currentPin: Pin? = null
 
-    /** True after a wanted disconnect, until the user connects again. */
-    @Volatile
-    var stayDisconnected = false
-        private set
+    private val prefs = appContext.getSharedPreferences("linkforge_session", Context.MODE_PRIVATE)
+    private val waker = LinkWaker(appContext)
+    private val power = appContext.getSystemService(PowerManager::class.java)
+
+    /**
+     * True after a wanted disconnect, until the user connects again. It is kept
+     * on disk: a restart of the phone must not undo the choice.
+     */
+    private var stayDisconnected: Boolean
+        get() = prefs.getBoolean(KEY_STAY_DISCONNECTED, false)
+        set(value) = prefs.edit { putBoolean(KEY_STAY_DISCONNECTED, value) }
 
     /** The desktop ended the session on purpose. */
     @Volatile
@@ -123,29 +136,52 @@ class SessionController(
         }
     }
 
-    /** Reconnect to a desktop that is already pinned. */
+    /** Connect to a desktop that is already pinned, and keep trying. */
     fun connectPinned(pin: Pin) {
-        if (pin.lastAddress.isBlank() || pin.lastPort == 0) {
-            _state.value = ConnectionState.Failed(
-                appContext.getString(R.string.failed_no_address),
-            )
+        stayDisconnected = false
+        begin(pin)
+        LinkForgeService.start(appContext)
+    }
+
+    /**
+     * Return to the last desktop, unless the user disconnected. The app, the
+     * service and [com.linkforge.app.service.StartReceiver] all call this.
+     */
+    fun connectLast(startService: Boolean = true) {
+        when (_state.value) {
+            is ConnectionState.Connected -> return
+            is ConnectionState.Connecting, is ConnectionState.Waiting -> {
+                waker.wake()
+                return
+            }
+            is ConnectionState.Idle, is ConnectionState.Failed -> Unit
+        }
+        val pin = pinStore.all().maxByOrNull { it.pairedAtEpochMs }
+        if (pin == null || stayDisconnected) {
             return
         }
-        reconnectJob?.cancel()
-        scope.launch {
-            _state.value = ConnectionState.Connecting(pin.name)
+        begin(pin)
+        if (startService) {
             try {
                 LinkForgeService.start(appContext)
-                val session = ensureCore().connect(
-                    pin.lastAddress,
-                    pin.lastPort.toUShort(),
-                    pin.fingerprint,
-                    null,
-                )
-                adopt(session, pin.lastAddress, pin.lastPort)
-            } catch (error: Exception) {
-                fail(failureText(error))
+            } catch (error: IllegalStateException) {
+                // Android can refuse a start from the background. The link
+                // still works until the system needs the memory.
+                AndroidLog.w(TAG, "service start refused", error)
             }
+        }
+    }
+
+    /** Try again now instead of at the next interval. */
+    fun retryNow() = waker.wake()
+
+    private fun begin(pin: Pin) {
+        // Set this first: the service stops itself while nothing happens.
+        _state.value = ConnectionState.Connecting(pin.name)
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch {
+            closeCurrent()
+            reconnect(pin)
         }
     }
 
@@ -564,7 +600,7 @@ class SessionController(
         probeJob?.cancel()
         probeJob = scope.launch {
             while (isActive) {
-                delay(PROBE_INTERVAL_MS)
+                delay(if (power.isInteractive) PROBE_INTERVAL_MS else PROBE_ASLEEP_MS)
                 try {
                     val started = SystemClock.elapsedRealtime()
                     session.ping(System.currentTimeMillis().toULong())
@@ -596,9 +632,10 @@ class SessionController(
     } ?: 0L
 
     /** The live link ended. Return to the same desktop unless it said goodbye. */
-    private suspend fun lost(session: SessionHandle, message: String) {
+    private suspend fun lost(session: SessionHandle, message: String) = lostMutex.withLock {
+        // A failed probe and the end of the session both report one lost link.
         if (handle !== session) {
-            return
+            return@withLock
         }
         val pin = currentPin
         if (pin == null || closedByPeer) {
@@ -608,7 +645,7 @@ class SessionController(
             closeCurrent()
             _state.value = ConnectionState.Idle
             LinkForgeService.stop(appContext)
-            return
+            return@withLock
         }
         AndroidLog.i(TAG, "link lost, reconnecting: $message")
         // Set this first: the service stops itself on any other state.
@@ -618,38 +655,68 @@ class SessionController(
         reconnectJob = scope.launch { reconnect(pin) }
     }
 
-    private suspend fun reconnect(pin: Pin) {
-        val giveUpAt = SystemClock.elapsedRealtime() + RECONNECT_FOR_MS
+    /**
+     * Connect to [pin] and do not give up: the desktop may be off all night and
+     * the phone may leave the house. The first minutes are busy; after that the
+     * phone sleeps between the tries and [LinkWaker] ends a wait early.
+     */
+    private suspend fun reconnect(pin: Pin) = waker.listening {
+        var target = pin
+        var failures = 0
         var wait = RECONNECT_FIRST_MS
-        while (SystemClock.elapsedRealtime() < giveUpAt) {
-            delay(wait)
-            wait = (wait * 2).coerceAtMost(RECONNECT_MAX_MS)
-            try {
-                // Without a limit one try waits 30 s for a desktop that is
-                // still starting, and misses the moment when it is ready.
-                val session = withTimeoutOrNull(RECONNECT_TRY_MS) {
-                    ensureCore().connect(
-                        pin.lastAddress,
-                        pin.lastPort.toUShort(),
-                        pin.fingerprint,
-                        null,
-                    )
-                }
-                if (session == null) {
-                    AndroidLog.i(TAG, "reconnect failed: no answer")
-                    continue
-                }
-                adopt(session, pin.lastAddress, pin.lastPort)
-                AndroidLog.i(TAG, "reconnected")
-                return
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                AndroidLog.i(TAG, "reconnect failed: ${error.message}")
+        var busyUntil = SystemClock.elapsedRealtime() + RECONNECT_BUSY_MS
+        while (true) {
+            val session = tryConnect(target)
+            if (session != null) {
+                adopt(session, target.lastAddress, target.lastPort)
+                AndroidLog.i(TAG, "connected")
+                break
+            }
+            failures += 1
+            if (failures % FAILURES_BEFORE_SEARCH == 0) {
+                target = DiscoveryController.find(appContext, target) ?: target
+            }
+            val busy = SystemClock.elapsedRealtime() < busyUntil
+            _state.value = if (busy) {
+                ConnectionState.Connecting(pin.name)
+            } else {
+                ConnectionState.Waiting(pin.name)
+            }
+            val pause = when {
+                busy -> wait
+                power.isInteractive -> RECONNECT_AWAKE_MS
+                else -> RECONNECT_WAITING_MS
+            }
+            if (waker.await(pause)) {
+                wait = RECONNECT_FIRST_MS
+                busyUntil = maxOf(busyUntil, SystemClock.elapsedRealtime() + RECONNECT_WOKEN_MS)
+            } else {
+                wait = (wait * 2).coerceAtMost(RECONNECT_MAX_MS)
             }
         }
-        currentPin = null
-        fail(appContext.getString(R.string.failed_no_answer))
+    }
+
+    private suspend fun tryConnect(pin: Pin): SessionHandle? {
+        if (pin.lastAddress.isBlank() || pin.lastPort == 0) {
+            return null
+        }
+        return try {
+            // Without a limit one try waits 30 s for a desktop that is still
+            // starting, and misses the moment when it is ready.
+            withTimeoutOrNull(RECONNECT_TRY_MS) {
+                ensureCore().connect(
+                    pin.lastAddress,
+                    pin.lastPort.toUShort(),
+                    pin.fingerprint,
+                    null,
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AndroidLog.i(TAG, "connect failed: ${error.message}")
+            null
+        }
     }
 
     /**
@@ -732,11 +799,29 @@ class SessionController(
 
     private companion object {
         const val TAG = "LinkForgeSession"
+        const val KEY_STAY_DISCONNECTED = "stay_disconnected"
         const val PROBE_INTERVAL_MS = 3_000L
+
+        /** Fewer probes while nobody looks at the phone. */
+        const val PROBE_ASLEEP_MS = 15_000L
         const val RECONNECT_FIRST_MS = 1_000L
         const val RECONNECT_MAX_MS = 5_000L
         const val RECONNECT_TRY_MS = 6_000L
-        const val RECONNECT_FOR_MS = 15 * 60_000L
+
+        /** Time of quick tries after the link broke. */
+        const val RECONNECT_BUSY_MS = 2 * 60_000L
+
+        /** Time of quick tries after a signal of [LinkWaker]. */
+        const val RECONNECT_WOKEN_MS = 20_000L
+
+        /** Pause between two tries while somebody uses the phone. */
+        const val RECONNECT_AWAKE_MS = 10_000L
+
+        /** Pause between two tries while the desktop stays away. */
+        const val RECONNECT_WAITING_MS = 60_000L
+
+        /** The desktop may have a new address after some failures. */
+        const val FAILURES_BEFORE_SEARCH = 3
 
         /** Sent by the desktop when its service stops, not its user. */
         const val REASON_RESTART = "daemon stopped"

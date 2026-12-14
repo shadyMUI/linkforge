@@ -5,12 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkforge.app.LinkForgeApp
 import com.linkforge.app.data.Pin
-import com.linkforge.app.session.ConnectionState
-import kotlinx.coroutines.delay
+import com.linkforge.app.data.addressOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /** Survives rotation; owns no Android views. */
 class OnboardingViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,36 +40,16 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun connect(pin: Pin) {
-        // The desktop picks a new UDP port on every start. Prefer the address
-        // it advertises now; the session still checks the full pinned
-        // fingerprint, so a spoofed advertisement cannot redirect it.
-        val live = graph.discovery.peers.value.firstOrNull { peer ->
-            peer.fingerprintPrefix.isNotEmpty() &&
-                pin.fingerprint.startsWith(peer.fingerprintPrefix) &&
-                peer.addresses.isNotEmpty()
-        }
-        val target = if (live != null) {
-            val address = live.addresses.firstOrNull { !it.contains(':') } ?: live.addresses.first()
-            pin.copy(lastAddress = address, lastPort = live.port.toInt())
-        } else {
-            pin
-        }
-        graph.session.connectPinned(target)
+        graph.session.connectPinned(graph.discovery.peers.value.addressOf(pin) ?: pin)
     }
 
     /** Return to the last desktop when the app opens. */
     fun connectLast() {
-        val pin = graph.pinStore.all().maxByOrNull { it.pairedAtEpochMs } ?: return
-        if (graph.session.stayDisconnected || !graph.session.state.value.isOffline()) {
-            return
-        }
-        viewModelScope.launch {
-            // Give mDNS a moment: the desktop may have a new address.
-            delay(DISCOVERY_WAIT_MS)
-            if (graph.session.state.value.isOffline()) {
-                connect(pin)
-            }
-        }
+        graph.session.connectLast()
+    }
+
+    fun retryNow() {
+        graph.session.retryNow()
     }
 
     fun disconnect() {
@@ -88,12 +66,5 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         graph.discovery.stop()
-    }
-
-    private companion object {
-        const val DISCOVERY_WAIT_MS = 1_500L
-
-        fun ConnectionState.isOffline(): Boolean =
-            this is ConnectionState.Idle || this is ConnectionState.Failed
     }
 }

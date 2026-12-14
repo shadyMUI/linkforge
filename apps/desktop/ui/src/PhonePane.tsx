@@ -159,7 +159,7 @@ function PhoneFigure({
   );
 }
 
-function Battery({ status }: { status: StatusView }) {
+export function Battery({ status }: { status: StatusView }) {
   const note = status.charging
     ? t.charging
     : status.batteryLow
@@ -178,7 +178,7 @@ function Battery({ status }: { status: StatusView }) {
   );
 }
 
-function QuickControls({
+export function QuickControls({
   status,
   finding,
   busy,
@@ -281,7 +281,7 @@ function Volume({ status, run }: { status: StatusView; run: Run }) {
   );
 }
 
-function MediaCard({ media, run }: { media: MediaView; run: Run }) {
+export function MediaCard({ media, run }: { media: MediaView; run: Run }) {
   const [draft, setDraft] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);

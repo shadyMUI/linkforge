@@ -19,8 +19,13 @@
     <string name="photos_body">Mostra la galleria sul PC. Le foto restano nella tua rete.</string>
     <string name="files_title">File</string>
     <string name="files_body">Ti fa sfogliare le cartelle e copiare file tra PC e telefono.</string>
+    <string name="battery_title">Resta collegato</string>
+    <string name="battery_body">Fa lavorare LinkForge anche a schermo spento, senza i limiti della batteria.</string>
     <string name="status_connected">Collegato</string>
     <string name="status_connecting">Collegamento…</string>
+    <string name="status_waiting">In attesa di %1$s</string>
+    <string name="waiting_body">Il PC non risponde. Il telefono si collega da solo quando torna.</string>
+    <string name="try_now">Prova ora</string>
     <string name="status_failed">Collegamento non riuscito</string>
     <string name="scan_hint">Inquadra il codice QR di LinkForge</string>
     <string name="close">Chiudi</string>
@@ -53,6 +58,5 @@
     <string name="failed_no_answer">Il PC non ha risposto.</string>
     <string name="failed_closed">Il collegamento è stato chiuso.</string>
     <string name="failed_code">Questo codice non è valido o è già stato usato. Mostrane uno nuovo sul PC.</string>
-    <string name="failed_no_address">Manca l’indirizzo di questo PC. Inquadra di nuovo il suo codice QR.</string>
     <string name="camera_unavailable">La fotocamera non è disponibile.</string>
 </resources>

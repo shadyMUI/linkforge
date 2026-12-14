@@ -1,14 +1,17 @@
 package com.linkforge.app.ui
 
-import android.content.Intent
-import android.provider.Settings
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -128,6 +131,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
     var smsGranted by remember { mutableStateOf(SmsStore.hasPermission(context)) }
     var photosGranted by remember { mutableStateOf(PhotoStore.hasPermission(context)) }
     var filesGranted by remember { mutableStateOf(FileStore.hasAccess(context)) }
+    var batteryFree by remember { mutableStateOf(context.isBatteryUnrestricted()) }
     var contactsGranted by remember { mutableStateOf(ContactStore.hasPermission(context)) }
     var callsGranted by remember { mutableStateOf(CallStore.hasPermission(context)) }
 
@@ -137,6 +141,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
         smsGranted = SmsStore.hasPermission(context)
         photosGranted = PhotoStore.hasPermission(context)
         filesGranted = FileStore.hasAccess(context)
+        batteryFree = context.isBatteryUnrestricted()
         contactsGranted = ContactStore.hasPermission(context)
         callsGranted = CallStore.hasPermission(context)
         if (smsGranted) {
@@ -162,6 +167,12 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
     fun ask(vararg names: String) = permissionLauncher.launch(arrayOf(*names))
 
     val permissions = listOf(
+        PermissionItem(
+            stringResource(R.string.battery_title),
+            stringResource(R.string.battery_body),
+            batteryFree,
+            context::askBatteryUnrestricted,
+        ),
         PermissionItem(
             stringResource(R.string.notification_access_title),
             stringResource(R.string.notification_access_body),
@@ -269,6 +280,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
                                 }
                             },
                             onConnectPin = viewModel::connect,
+                            onRetry = viewModel::retryNow,
                         )
                     }
                 }
@@ -288,6 +300,7 @@ private fun HomeScreen(
     permissions: List<PermissionItem>,
     onScan: () -> Unit,
     onConnectPin: (Pin) -> Unit,
+    onRetry: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -302,6 +315,10 @@ private fun HomeScreen(
         if (state is ConnectionState.Failed) {
             FailureCard(state.message)
             Spacer(modifier = Modifier.height(16.dp))
+        }
+        if (state is ConnectionState.Waiting) {
+            WaitingCard(state.label, onRetry)
+            Spacer(modifier = Modifier.height(28.dp))
         }
 
         if (pins.isNotEmpty()) {
@@ -412,6 +429,35 @@ private fun SectionTitle(text: String) {
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onBackground,
     )
+}
+
+@Composable
+private fun WaitingCard(name: String, onRetry: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.status_waiting, name),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.waiting_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            OutlinedButton(
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Text(stringResource(R.string.try_now))
+            }
+        }
+    }
 }
 
 @Composable
@@ -558,6 +604,27 @@ private fun Context.hasNotificationPermission(): Boolean =
 
 private fun Context.hasNotificationAccess(): Boolean =
     NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+
+private fun Context.isBatteryUnrestricted(): Boolean =
+    getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+/**
+ * Ask the system to leave this app alone while the phone sleeps. LinkForge
+ * keeps a link to a device, a use that Android allows for this question.
+ */
+@SuppressLint("BatteryLife")
+private fun Context.askBatteryUnrestricted() {
+    try {
+        startActivity(
+            Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName"),
+            ),
+        )
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+}
 
 /** Open the system page that grants all-files access to this app. */
 private fun Context.openAllFilesSettings() {

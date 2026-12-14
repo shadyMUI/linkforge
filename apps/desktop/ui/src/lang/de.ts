@@ -74,6 +74,12 @@ export const de: Texts = {
   previous: "Vorheriger Titel",
   position: "Position im Titel",
 
+  trayFirst: "LinkForge bleibt hier und hält das Telefon verbunden. Wähle „Beenden“, um es ganz zu schließen.",
+  trayWaiting: "Es verbindet sich von selbst, sobald es in der Nähe ist.",
+  openLinkForge: "LinkForge öffnen",
+  quit: "Beenden",
+  quitHint: "Das Telefon bleibt getrennt, bis du LinkForge wieder öffnest.",
+
   notifications: "Benachrichtigungen",
   clearAll: "Alle löschen",
   noNotifications: "Nichts Neues.",

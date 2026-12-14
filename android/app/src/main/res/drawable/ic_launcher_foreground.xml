@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/make-icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group>
+        <clip-path android:pathData="M0,0H108V108H0zM52.05,55.08V60.14H60V55.08z" />
+        <path
+            android:pathData="M34.78,33.04H62.38a4.77,4.77 0,0 1 4.77,4.77V52.84a4.77,4.77 0,0 1 -4.77,4.77H34.78a4.77,4.77 0,0 1 -4.77,-4.77V37.81a4.77,4.77 0,0 1 4.77,-4.77z"
+            android:strokeColor="#A8CBFF"
+            android:strokeWidth="4.77" />
+    </group>
+    <group>
+        <clip-path android:pathData="M0,0H108V108H0zM63.18,37.02V42.08H71.13V37.02z" />
+        <path
+            android:pathData="M61.8,39.55H72.21a5.78,5.78 0,0 1 5.78,5.78V69.18a5.78,5.78 0,0 1 -5.78,5.78H61.8a5.78,5.78 0,0 1 -5.78,-5.78V45.33a5.78,5.78 0,0 1 5.78,-5.78z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4.77" />
+    </group>
+</vector>

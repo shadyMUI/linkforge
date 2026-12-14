@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/make-icons.py -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1zM8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z" />
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <group>
+        <clip-path android:pathData="M0,0H240V240H0zM107.11,120.59V148.71H149.3V120.59z" />
+        <path
+            android:pathData="M42.07,35.04H153.98a19.34,19.34 0,0 1 19.34,19.34V115.31a19.34,19.34 0,0 1 -19.34,19.34H42.07a19.34,19.34 0,0 1 -19.34,-19.34V54.38a19.34,19.34 0,0 1 19.34,-19.34z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="26.95" />
+    </group>
+    <group>
+        <clip-path android:pathData="M0,0H240V240H0zM152.23,47.34V75.47H194.41V47.34z" />
+        <path
+            android:pathData="M151.64,61.41H193.83a23.44,23.44 0,0 1 23.44,23.44V181.52a23.44,23.44 0,0 1 -23.44,23.44H151.64a23.44,23.44 0,0 1 -23.44,-23.44V84.84a23.44,23.44 0,0 1 23.44,-23.44z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="26.95" />
+    </group>
 </vector>

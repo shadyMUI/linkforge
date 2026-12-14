@@ -7,7 +7,11 @@
 use crate::error::NetError;
 use core_crypto::{crypto_provider, DeviceIdentity};
 use core_proto::ALPN;
-use quinn::{ClientConfig, Endpoint, ServerConfig, TransportConfig};
+use quinn::crypto::{CryptoError, HmacKey};
+use quinn::{
+    ClientConfig, ConnectionId, ConnectionIdGenerator, Endpoint, EndpointConfig, ServerConfig,
+    TransportConfig,
+};
 use rustls::client::danger::ServerCertVerifier;
 use rustls::server::danger::ClientCertVerifier;
 use std::net::SocketAddr;
@@ -86,7 +90,71 @@ pub fn server_endpoint(
         .map_err(|err| NetError::Crypto(err.to_string()))?;
     let mut config = ServerConfig::with_crypto(Arc::new(quic));
     config.transport_config(transport_config()?);
-    Endpoint::server(config, bind).map_err(NetError::from)
+    let runtime = quinn::default_runtime()
+        .ok_or_else(|| NetError::from(std::io::Error::other("no async runtime found")))?;
+    let socket = std::net::UdpSocket::bind(bind)?;
+    Endpoint::new(restart_aware(identity), Some(config), socket, runtime).map_err(NetError::from)
+}
+
+/// Endpoint settings that stay the same after a restart.
+///
+/// A desktop that was killed cannot say goodbye. When it starts again on the
+/// same port, the phone still sends packets for the old connection. The new
+/// process answers them with a QUIC stateless reset, and the key that comes
+/// from the identity makes the phone accept it: it learns at once that the
+/// link is gone. With quinn's random keys it would wait for a timeout.
+fn restart_aware(identity: &DeviceIdentity) -> EndpointConfig {
+    let private_key = identity.pkcs8_der();
+    let reset_key = blake3::derive_key("linkforge quic stateless reset v1", &private_key);
+    let mut config = EndpointConfig::new(Arc::new(ResetKey(reset_key)));
+    config.cid_generator(|| Box::new(RandomConnectionIds));
+    config
+}
+
+/// Plain random connection IDs.
+///
+/// quinn's default signs them with a key that changes at every start, and then
+/// drops packets from before a restart without any answer.
+struct RandomConnectionIds;
+
+impl RandomConnectionIds {
+    const LEN: usize = 8;
+}
+
+impl ConnectionIdGenerator for RandomConnectionIds {
+    fn generate_cid(&mut self) -> ConnectionId {
+        ConnectionId::new(&rand::random::<[u8; Self::LEN]>())
+    }
+
+    fn cid_len(&self) -> usize {
+        Self::LEN
+    }
+
+    fn cid_lifetime(&self) -> Option<Duration> {
+        None
+    }
+}
+
+/// Keyed BLAKE3 as the MAC behind the stateless reset tokens.
+struct ResetKey([u8; 32]);
+
+impl HmacKey for ResetKey {
+    fn sign(&self, data: &[u8], signature_out: &mut [u8]) {
+        let mac = blake3::keyed_hash(&self.0, data);
+        signature_out.copy_from_slice(mac.as_bytes());
+    }
+
+    fn signature_len(&self) -> usize {
+        blake3::OUT_LEN
+    }
+
+    fn verify(&self, data: &[u8], signature: &[u8]) -> Result<(), CryptoError> {
+        // Comparing with a `Hash` takes constant time.
+        match <[u8; blake3::OUT_LEN]>::try_from(signature) {
+            Ok(expected) if blake3::keyed_hash(&self.0, data) == expected => Ok(()),
+            _ => Err(CryptoError),
+        }
+    }
 }
 
 /// Client endpoint (phone): dials the desktop.

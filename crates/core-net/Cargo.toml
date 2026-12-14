@@ -17,6 +17,7 @@ quinn.workspace = true
 rustls.workspace = true
 rustls-pki-types.workspace = true
 tokio = { workspace = true, features = ["net", "sync", "time", "rt", "macros", "io-util"] }
+blake3.workspace = true
 bytes.workspace = true
 hex.workspace = true
 mdns-sd.workspace = true

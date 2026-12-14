@@ -254,6 +254,12 @@ fn window_loop(jobs: &Receiver<WindowJob>) {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             event_loop.run_app_on_demand(&mut app)
         }));
+        // Dropping a winit window only posts a message, and nobody reads it
+        // until the next session runs the loop. Hide the window on every way
+        // out, or its last picture stays on the desktop as a frozen window.
+        if let Some(window) = &app.window {
+            window.set_visible(false);
+        }
         // Destroy the window before the next session starts.
         drop(app);
         let result = match result {
@@ -1083,12 +1089,6 @@ impl ApplicationHandler for PlayerApp {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if self.config.stop.load(Ordering::Relaxed) {
             tracing::info!("mirror window closing");
-            // The event loop keeps the window alive after `exit`, so hide it
-            // first. Without this the last frame stays on screen with no
-            // message pump behind it.
-            if let Some(window) = &self.window {
-                window.set_visible(false);
-            }
             event_loop.exit();
             return;
         }

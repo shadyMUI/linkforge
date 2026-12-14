@@ -17,7 +17,13 @@ pub const PIPE: &str = r"\\.\pipe\linkforge-daemon-v1";
 /// Read the daemon state.
 #[tauri::command]
 pub async fn get_snapshot() -> Result<Value, String> {
-    snapshot(request(json!({ "cmd": "snapshot" })).await?)
+    match request(json!({ "cmd": "snapshot" })).await {
+        Ok(reply) => snapshot(reply),
+        Err(error) => {
+            crate::daemon::revive();
+            Err(error)
+        }
+    }
 }
 
 /// Open a pairing window.

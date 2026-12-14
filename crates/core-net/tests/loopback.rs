@@ -595,3 +595,67 @@ fn capability_bits_match_contract() {
     assert_eq!(caps.mask, 1);
     assert_eq!(caps.tier, Tier::Base as i32);
 }
+
+/// Forward UDP between one client and whichever server `target` names now.
+async fn relay(
+    socket: Arc<tokio::net::UdpSocket>,
+    target: Arc<std::sync::Mutex<std::net::SocketAddr>>,
+    servers: [std::net::SocketAddr; 2],
+) {
+    let mut buffer = vec![0u8; 65_536];
+    let mut client = None;
+    loop {
+        let Ok((size, from)) = socket.recv_from(&mut buffer).await else {
+            continue;
+        };
+        let current = *target.lock().unwrap();
+        let to = if from == current {
+            client
+        } else if servers.contains(&from) {
+            // The killed desktop: nothing from it reaches the phone any more.
+            None
+        } else {
+            client = Some(from);
+            Some(current)
+        };
+        if let Some(to) = to {
+            let _ = socket.send_to(&buffer[..size], to).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_restarted_desktop_resets_the_old_link_at_once() {
+    let fixture = Fixture::new();
+    // The same desktop after a restart: a new process with the same identity.
+    let restarted = server_endpoint(
+        &fixture.desktop.identity,
+        Arc::new(CapturingClientVerifier::new(None)),
+        "127.0.0.1:0".parse().unwrap(),
+    )
+    .unwrap();
+    let servers = [fixture.desktop_addr, restarted.local_addr().unwrap()];
+    let target = Arc::new(std::sync::Mutex::new(servers[0]));
+    let socket = Arc::new(tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let address = socket.local_addr().unwrap();
+    tokio::spawn(relay(Arc::clone(&socket), Arc::clone(&target), servers));
+
+    let accepting = tokio::spawn({
+        let endpoint = fixture.desktop_endpoint.clone();
+        async move { endpoint.accept().await.unwrap().await.unwrap() }
+    });
+    let phone = fixture
+        .phone_endpoint
+        .connect(address, "linkforge")
+        .unwrap()
+        .await
+        .unwrap();
+    let _desktop = accepting.await.unwrap();
+
+    *target.lock().unwrap() = servers[1];
+    phone.send_datagram(vec![0u8; 200].into()).unwrap();
+    let cause = tokio::time::timeout(Duration::from_secs(2), phone.closed())
+        .await
+        .expect("the phone noticed the restart");
+    assert!(matches!(cause, quinn::ConnectionError::Reset), "{cause}");
+}

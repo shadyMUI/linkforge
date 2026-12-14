@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.linkforge_core.LinkException
 import uniffi.linkforge_core.LinkForgeCore
 import uniffi.linkforge_core.SessionEvent
@@ -628,12 +629,20 @@ class SessionController(
             delay(wait)
             wait = (wait * 2).coerceAtMost(RECONNECT_MAX_MS)
             try {
-                val session = ensureCore().connect(
-                    pin.lastAddress,
-                    pin.lastPort.toUShort(),
-                    pin.fingerprint,
-                    null,
-                )
+                // Without a limit one try waits 30 s for a desktop that is
+                // still starting, and misses the moment when it is ready.
+                val session = withTimeoutOrNull(RECONNECT_TRY_MS) {
+                    ensureCore().connect(
+                        pin.lastAddress,
+                        pin.lastPort.toUShort(),
+                        pin.fingerprint,
+                        null,
+                    )
+                }
+                if (session == null) {
+                    AndroidLog.i(TAG, "reconnect failed: no answer")
+                    continue
+                }
                 adopt(session, pin.lastAddress, pin.lastPort)
                 AndroidLog.i(TAG, "reconnected")
                 return
@@ -714,7 +723,8 @@ class SessionController(
         const val TAG = "LinkForgeSession"
         const val PROBE_INTERVAL_MS = 3_000L
         const val RECONNECT_FIRST_MS = 1_000L
-        const val RECONNECT_MAX_MS = 20_000L
+        const val RECONNECT_MAX_MS = 5_000L
+        const val RECONNECT_TRY_MS = 6_000L
         const val RECONNECT_FOR_MS = 15 * 60_000L
 
         /** Sent by the desktop when its service stops, not its user. */

@@ -1303,6 +1303,7 @@ dependencies = [
 name = "core-net"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "bytes",
  "core-crypto",
  "core-proto",

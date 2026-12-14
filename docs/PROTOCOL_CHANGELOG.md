@@ -98,3 +98,6 @@ because they do not change what peers send.
 - Scroll packets keep their layout, but `dx`/`dy` are now real encoder pixels,
   turned with the picture. Before, they were fixed wheel units and the phone
   multiplied them by two. Update both sides together.
+- A desktop that was killed and starts again now answers packets of the old
+  connection with a QUIC stateless reset. The phone reconnects at once and no
+  longer waits for a timeout. No message changed.

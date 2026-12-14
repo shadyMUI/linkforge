@@ -38,6 +38,29 @@ pub fn ensure_running() {
 #[cfg(not(windows))]
 pub fn ensure_running() {}
 
+/// Start the daemon again after it went away while this window is open, for
+/// example because the user ended it in Task Manager. The window asks for the
+/// state all the time, so wait between two starts: a new daemon needs a moment
+/// before it answers.
+pub fn revive() {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    const PAUSE: Duration = Duration::from_secs(5);
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+
+    {
+        let Ok(mut last) = LAST.lock() else {
+            return;
+        };
+        if last.is_some_and(|at| at.elapsed() < PAUSE) {
+            return;
+        }
+        *last = Some(Instant::now());
+    }
+    ensure_running();
+}
+
 /// A missing pipe means no daemon; any other answer, such as "busy", means one.
 #[cfg(windows)]
 fn is_running(pipe: &str) -> bool {

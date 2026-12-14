@@ -21,9 +21,9 @@ const en = {
   loading: "Loading…",
   skipToContent: "Skip to the content",
   failed: "That did not work",
-  serviceDown: "LinkForge is not running in the background",
+  serviceDown: "LinkForge is starting again",
   serviceDownBody:
-    "The window cannot reach the LinkForge service. Close this window and open LinkForge again.",
+    "The part of LinkForge that runs in the background was closed. It starts again by itself in a few seconds. If it does not, close this window and open LinkForge again.",
 
   // Connection
   welcomeTitle: "Your phone, on your PC",
@@ -240,9 +240,9 @@ const it: Texts = {
   loading: "Caricamento…",
   skipToContent: "Vai al contenuto",
   failed: "Non ha funzionato",
-  serviceDown: "LinkForge non è attivo in background",
+  serviceDown: "LinkForge si sta riavviando",
   serviceDownBody:
-    "La finestra non raggiunge il servizio di LinkForge. Chiudi questa finestra e riapri LinkForge.",
+    "La parte di LinkForge che lavora in background si è chiusa. Riparte da sola in pochi secondi. Se non succede, chiudi questa finestra e riapri LinkForge.",
 
   welcomeTitle: "Il tuo telefono, sul PC",
   welcomeBody:

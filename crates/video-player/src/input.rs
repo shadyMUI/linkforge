@@ -4,6 +4,8 @@
 //! on the reliable control plane (`ReliableInput`), because an IME commit or a
 //! key press must never be lost (ARCHITECTURE §7.4).
 
+use std::sync::atomic::{AtomicU16, Ordering};
+
 use core_proto::dataplane::{InputKind, InputPacket, Pointer};
 use winit::keyboard::{Key, NamedKey};
 
@@ -176,11 +178,17 @@ pub fn display_uv(u: f32, v: f32, rotation: u8) -> (f32, f32) {
     }
 }
 
+/// Last sequence number sent, shared by every mirror window.
+///
+/// The phone drops late packets with one filter for the whole session. The
+/// numbers must go on when the window is closed and opened again, or the phone
+/// takes the new packets for old ones and ignores them.
+static LAST_SEQ: AtomicU16 = AtomicU16::new(0);
+
 /// Turns pointer events into `InputPacket` values.
 #[derive(Debug)]
 pub struct InputMapper {
     session_tag: u16,
-    seq: u16,
     viewport: Viewport,
     down_time_ms: u32,
     pressed: bool,
@@ -192,7 +200,6 @@ impl InputMapper {
     pub fn new(session_tag: u16, viewport: Viewport) -> Self {
         Self {
             session_tag,
-            seq: 0,
             viewport,
             down_time_ms: 0,
             pressed: false,
@@ -210,9 +217,8 @@ impl InputMapper {
         self.viewport
     }
 
-    fn next_seq(&mut self) -> u16 {
-        self.seq = self.seq.wrapping_add(1);
-        self.seq
+    fn next_seq(&self) -> u16 {
+        LAST_SEQ.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
     }
 
     fn touch(&mut self, action: u8, x: f32, y: f32, now_ms: u32) -> Option<InputPacket> {
@@ -589,6 +595,21 @@ mod tests {
             assert!((moved_x - x - dx).abs() < 0.01, "rotation {rotation}");
             assert!((moved_y - y - dy).abs() < 0.01, "rotation {rotation}");
         }
+    }
+
+    #[test]
+    fn a_new_window_continues_the_sequence_of_the_last_one() {
+        // The phone keeps one late-packet filter for the whole session, so a
+        // window that starts at 1 again would have all its packets dropped.
+        let mut first = InputMapper::new(1, viewport(0));
+        let mut last = 0;
+        for now in 0..50 {
+            last = first.scroll(0.0, 1.0, 500.0, 250.0, now).unwrap().seq;
+        }
+        let mut second = InputMapper::new(1, viewport(0));
+        let next = second.pointer_down(500.0, 250.0, 60).unwrap().seq;
+        let ahead = next.wrapping_sub(last);
+        assert!(ahead != 0 && ahead < 0x8000, "{last} then {next}");
     }
 
     #[test]

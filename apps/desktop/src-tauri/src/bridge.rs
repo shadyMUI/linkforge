@@ -234,6 +234,111 @@ pub async fn ping() -> Result<u64, String> {
     round_trip(&request(json!({ "cmd": "ping" })).await?)
 }
 
+/// Send one SMS to a number without a conversation.
+#[tauri::command]
+pub async fn send_new_sms(number: String, body: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "send_new_sms", "number": number, "body": body })).await?)
+}
+
+/// Dismiss every notification the phone can remove.
+#[tauri::command]
+pub async fn clear_notifications() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "clear_notifications" })).await?)
+}
+
+/// Hide or show the notifications of one app.
+#[tauri::command]
+pub async fn mute_app(package: String, name: String, muted: bool) -> Result<Value, String> {
+    snapshot(
+        request(json!({ "cmd": "mute_app", "package": package, "name": name, "muted": muted }))
+            .await?,
+    )
+}
+
+/// Change one phone setting, or make the phone ring.
+#[tauri::command]
+pub async fn quick_control(action: String, volume: u32) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "quick_control", "action": action, "volume": volume })).await?)
+}
+
+/// Press one music button.
+#[tauri::command]
+pub async fn media_control(action: String, position_ms: u64) -> Result<Value, String> {
+    snapshot(
+        request(json!({ "cmd": "media_control", "action": action, "position_ms": position_ms }))
+            .await?,
+    )
+}
+
+/// Open one app on the phone.
+#[tauri::command]
+pub async fn launch_app(package: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "launch_app", "package": package })).await?)
+}
+
+/// Start a call on the phone.
+#[tauri::command]
+pub async fn dial(number: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "dial", "number": number })).await?)
+}
+
+/// Answer, refuse or end the current call.
+#[tauri::command]
+pub async fn call_action(action: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "call_action", "action": action })).await?)
+}
+
+/// Press Back, Home or Recents on the phone.
+#[tauri::command]
+pub async fn phone_key(key: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "phone_key", "key": key })).await?)
+}
+
+/// Turn clipboard sharing on or off.
+#[tauri::command]
+pub async fn set_clipboard(enabled: bool) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "set_clipboard", "enabled": enabled })).await?)
+}
+
+/// Forget every paired phone.
+#[tauri::command]
+pub async fn forget_phones() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "forget_phones" })).await?)
+}
+
+/// Apps on the phone.
+#[tauri::command]
+pub async fn list_apps() -> Result<Value, String> {
+    list(request(json!({ "cmd": "list_apps" })).await?, "apps")
+}
+
+/// Newest calls first.
+#[tauri::command]
+pub async fn call_log() -> Result<Value, String> {
+    list(request(json!({ "cmd": "call_log" })).await?, "calls")
+}
+
+/// Contacts that match a search.
+#[tauri::command]
+pub async fn search_contacts(query: String) -> Result<Value, String> {
+    list(
+        request(json!({ "cmd": "search_contacts", "query": query })).await?,
+        "contacts",
+    )
+}
+
+/// Rows of a list reply; `kind` is both the reply type and the field name.
+fn list(response: Value, kind: &str) -> Result<Value, String> {
+    match response.get("type").and_then(Value::as_str) {
+        Some(found) if found == kind => response
+            .get(kind)
+            .cloned()
+            .ok_or_else(|| "daemon returned an empty list".to_owned()),
+        Some("error") => Err(error_message(&response)),
+        _ => Err("daemon returned an unexpected reply".to_owned()),
+    }
+}
+
 fn round_trip(response: &Value) -> Result<u64, String> {
     match response.get("type").and_then(Value::as_str) {
         Some("pong") => response

@@ -1,7 +1,6 @@
 package com.linkforge.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,17 +32,15 @@ import androidx.compose.ui.unit.dp
 import com.linkforge.app.R
 import com.linkforge.app.session.ConnectionState
 
-/** Live session view: peer, mode, latency and disconnect. */
+/** Live session view: the desktop, the clipboard and what is still off. */
 @Composable
 fun StatusScreen(
     state: ConnectionState.Connected,
-    onPing: () -> Unit,
     onDisconnect: () -> Unit,
     onSendClipboard: () -> Unit,
     mirroring: Boolean,
     onStopMirror: () -> Unit,
-    remoteEnabled: Boolean,
-    onOpenAccessibility: () -> Unit,
+    permissions: List<PermissionItem>,
 ) {
     val info = state.info
     Column(
@@ -65,44 +61,10 @@ fun StatusScreen(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = if (info.proAvailable) {
-                stringResource(R.string.tier_pro)
-            } else {
-                stringResource(R.string.tier_base)
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
+            text = stringResource(R.string.connected_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = stringResource(R.string.latency, state.rttMs),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.session_label, info.sessionId.take(8)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(
-                        R.string.fingerprint_label,
-                        shortFingerprint(info.peerFingerprint),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
 
         if (mirroring) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -132,29 +94,15 @@ fun StatusScreen(
         ClipboardCard(onSendClipboard)
 
         Spacer(modifier = Modifier.height(16.dp))
-        RemoteControlCard(enabled = remoteEnabled, onOpenSettings = onOpenAccessibility)
+        PermissionChecklist(items = permissions)
 
-        Spacer(modifier = Modifier.height(28.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(
-                onClick = onPing,
-                modifier = Modifier.weight(1f).height(52.dp),
-            ) {
-                Text(stringResource(R.string.ping_button))
-            }
-            Button(
-                onClick = onDisconnect,
-                modifier = Modifier.weight(1f).height(52.dp),
-            ) {
-                Text(stringResource(R.string.disconnect_button))
-            }
+        Spacer(modifier = Modifier.height(24.dp))
+        OutlinedButton(
+            onClick = onDisconnect,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.disconnect_button))
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "Device ${info.peerDeviceId} · ${info.tier}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -186,41 +134,6 @@ private fun ClipboardCard(onSendClipboard: () -> Unit) {
 }
 
 @Composable
-private fun RemoteControlCard(enabled: Boolean, onOpenSettings: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            if (enabled) {
-                Text(
-                    text = stringResource(R.string.remote_on),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.remote_off_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.remote_off_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onOpenSettings) {
-                    Text(stringResource(R.string.remote_open_settings))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun StatusPill() {
     Surface(
         shape = RoundedCornerShape(50),
@@ -245,6 +158,3 @@ private fun StatusPill() {
         }
     }
 }
-
-internal fun shortFingerprint(fingerprint: String): String =
-    if (fingerprint.length <= 16) fingerprint else "${fingerprint.take(16)}…"

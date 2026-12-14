@@ -21,6 +21,7 @@ export type SessionView = {
 export type NotificationView = {
   key: string;
   app: string;
+  package: string;
   title: string;
   text: string;
   postedAtUnixMs: number;
@@ -97,4 +98,65 @@ export type Snapshot = {
   files: FileView[];
   filesWritable: boolean;
   filesError: string | null;
+  status: StatusView | null;
+  media: MediaView | null;
+  call: CallView | null;
+  finding: boolean;
+  settings: SettingsView;
+};
+
+export type StatusView = {
+  batteryPercent: number;
+  charging: boolean;
+  batteryLow: boolean;
+  wifi: string;
+  wifiBars: number;
+  operator: string;
+  ringer: "silent" | "vibrate" | "normal";
+  dnd: boolean;
+  volume: number;
+  volumeMax: number;
+  storageFreeBytes: number;
+};
+
+export type MediaView = {
+  title: string;
+  artist: string;
+  durationMs: number;
+  positionMs: number;
+  receivedAtUnixMs: number;
+  playing: boolean;
+};
+
+export type CallView = {
+  id: string;
+  state: "ringing" | "active" | "ended";
+  incoming: boolean;
+  number: string;
+  name: string;
+  changedAtUnixMs: number;
+};
+
+export type AppView = {
+  package: string;
+  label: string;
+  /** Base64 WebP; may be empty. */
+  icon: string;
+};
+
+export type CallLogView = {
+  id: string;
+  number: string;
+  name: string;
+  incoming: boolean;
+  missed: boolean;
+  startedAtUnixMs: number;
+  durationSecs: number;
+};
+
+export type ContactView = { name: string; number: string; label: string };
+
+export type SettingsView = {
+  clipboard: boolean;
+  mutedApps: { package: string; name: string }[];
 };

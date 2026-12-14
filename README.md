@@ -7,9 +7,8 @@ local network. There is no account, no relay and no telemetry. A daemon on the
 desktop owns the identity and the network session; a thin desktop window shows
 the state; the Android app pairs with a QR code and keeps the link alive.
 
-The source is complete through Phase 5 of the roadmap. Phase 6 adds the release
-files: licenses, CI and this document. Device verification is still pending:
-the code compiles and the tests pass, but no phone was attached to this machine.
+It runs on a Windows 11 PC with a Redmi Note 10S. "Not tried yet" in the table
+below marks what compiles and passes its tests but has not run on the phone.
 
 ## What works today
 
@@ -19,11 +18,17 @@ the code compiles and the tests pass, but no phone was attached to this machine.
 | Session | QUIC over TLS 1.3 with mutual certificates, local network only |
 | Discovery | mDNS advertisement and browsing on the local link |
 | Desktop daemon | `run`, `pair`, `status`, `enable-pro`; JSON over a local IPC pipe |
-| Desktop window | Tauri v2 shell that reads daemon snapshots and sends commands |
+| Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, Italian and English, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
+| Reconnection | The phone returns by itself when the link breaks. "Disconnect" stays disconnected |
+| Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
+| Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window |
+| Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Not tried yet |
+| Media | Play, pause and skip the phone's player. Not tried yet |
+| Clipboard | Shared text with a switch; skips content marked as secret |
 | Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, input and clipboard |
-| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop |
+| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top and Full screen (bar not tried with a live phone yet) |
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
-| Messages | SMS conversation list, thread view and send from the desktop window |
+| Messages | SMS conversation list, thread view and send from the desktop window. A new message to a contact is not tried yet |
 | Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |
 | Files | Browse phone folders and upload files. Each file has a menu to rename, delete, download to a folder you choose, or copy to `Downloads\LinkForge` |
 | Call audio | `bt-hfp` crate, feature-gated: WASAPI on Windows, BlueZ + PipeWire on Linux |
@@ -79,7 +84,7 @@ cd apps/desktop/ui && npm run dev        # then start the Tauri shell in dev mod
 
 The UIs read the daemon over `\\.\pipe\linkforge-daemon-v1` on Windows or
 `$XDG_RUNTIME_DIR/linkforge-daemon-<user>.sock` on Linux. Start the daemon
-first; the window shows "Daemon offline" otherwise.
+first when you run the two separately; the packaged window starts it for you.
 
 ## Build the Android side
 
@@ -101,7 +106,7 @@ cd android-shell-server
 ./gradlew buildDex verifyDexBudget
 ```
 
-This machine has no JDK, Android SDK or NDK, so both builds are unverified.
+The Pro Mode dex build is unverified here.
 
 ## Check the source
 
@@ -141,6 +146,8 @@ interactive window, mirroring latency and phone battery drain are not measured.
   hint. Copies run one file at a time and have no progress bar. Uploads go to
   the folder shown in the panel. Rename and delete change the phone directly;
   a deleted folder also loses its content.
+- Contacts and Calls each need their own permission on the phone. Every
+  permission is optional and has its own button in the phone app.
 - Messages needs SMS access on the phone. LinkForge is not the default SMS
   app, so texts it sends are not stored in the phone's message history.
 - The desktop reports version 0.1.0; the phone app is 0.2.0.

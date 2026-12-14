@@ -82,3 +82,13 @@ because they do not change what peers send.
   save and copy use the original bytes from this chunk pair.
 - The desktop daemon accepts `fetch_photo_preview` and `save_photo` over the
   local IPC pipe, and the Tauri shell exposes `save_photo`.
+
+## v1 — Phase 8 (2026-12-14)
+
+- New `ContactSearchRequest` (envelope tag 47) and `ContactSearchResponse`
+  (tag 48): the desktop searches the phone's address book by name or number.
+- `AppInfo.icon` (field 8): small WebP icon of the app. Older peers ignore it.
+- When a peer ends a session, the QUIC close frame now carries the reason. The
+  `SessionEnd` envelope can get lost when the connection closes, and the phone
+  took a wanted disconnect for a broken link. Desktops that still send
+  "control channel closed" are treated as a broken link, as before.

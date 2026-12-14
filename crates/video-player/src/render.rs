@@ -6,6 +6,7 @@
 //! planes are uploaded with `Queue::write_texture` and sampled on the GPU.
 
 use crate::decode::Nv12Frame;
+use crate::toolbar::{self, Bar, Button, BUTTONS};
 use thiserror::Error;
 
 /// Renderer failures.
@@ -41,10 +42,15 @@ struct VsOut {
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> VsOut {
-    var positions = array<vec2<f32>, 3>(
+    // Two triangles and not one large one: the picture is scaled to fit, and
+    // a larger triangle would draw outside it.
+    var positions = array<vec2<f32>, 6>(
         vec2<f32>(-1.0, -1.0),
-        vec2<f32>(3.0, -1.0),
-        vec2<f32>(-1.0, 3.0),
+        vec2<f32>(1.0, -1.0),
+        vec2<f32>(-1.0, 1.0),
+        vec2<f32>(-1.0, 1.0),
+        vec2<f32>(1.0, -1.0),
+        vec2<f32>(1.0, 1.0),
     );
     let position = positions[index];
     var out: VsOut;
@@ -82,8 +88,115 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// How the bar under the picture looks in one frame.
+#[derive(Debug, Clone, Copy)]
+pub struct BarState {
+    /// Where the bar is.
+    pub bar: Bar,
+    /// Button under the mouse.
+    pub hovered: Option<Button>,
+    /// Buttons that are switched on.
+    pub active: [bool; BUTTONS.len()],
+}
+
+/// Pipeline of the bar under the picture.
+struct BarRenderer {
+    pipeline: wgpu::RenderPipeline,
+    bind_group: wgpu::BindGroup,
+    uniform: wgpu::Buffer,
+}
+
+impl BarRenderer {
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("linkforge-bar-shader"),
+            source: wgpu::ShaderSource::Wgsl(toolbar::SHADER.into()),
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("linkforge-bar-bind-layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("linkforge-bar-pipeline-layout"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("linkforge-bar-pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(format.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("linkforge-bar-uniform"),
+            size: 32,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("linkforge-bar-bind-group"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniform.as_entire_binding(),
+            }],
+        });
+        Self {
+            pipeline,
+            bind_group,
+            uniform,
+        }
+    }
+
+    fn write(&self, queue: &wgpu::Queue, state: &BarState) {
+        let hovered = state
+            .hovered
+            .and_then(|button| BUTTONS.iter().position(|item| *item == button))
+            .and_then(|index| i32::try_from(index).ok())
+            .unwrap_or(-1);
+        let active = state
+            .active
+            .iter()
+            .enumerate()
+            .fold(0u32, |mask, (index, on)| mask | u32::from(*on) << index);
+        let factor = state.bar.factor.max(0.1);
+        let mut bytes = [0u8; 32];
+        bytes[0..4].copy_from_slice(&(state.bar.width / factor).to_le_bytes());
+        bytes[4..8].copy_from_slice(&(state.bar.height / factor).to_le_bytes());
+        bytes[8..12].copy_from_slice(&(state.bar.button_width() / factor).to_le_bytes());
+        bytes[12..16].copy_from_slice(&hovered.to_le_bytes());
+        bytes[16..20].copy_from_slice(&active.to_le_bytes());
+        queue.write_buffer(&self.uniform, 0, &bytes);
+    }
+}
+
 /// GPU state for one mirroring window.
 pub struct Renderer {
+    bar: BarRenderer,
     pipeline: wgpu::RenderPipeline,
     bind_group_layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
@@ -245,6 +358,7 @@ impl Renderer {
         });
 
         Ok(Self {
+            bar: BarRenderer::new(device, format),
             pipeline,
             bind_group_layout,
             bind_group,
@@ -341,7 +455,9 @@ impl Renderer {
     ///
     /// `scale` is the letterbox factor in clip space (1.0 fills the axis),
     /// `rotation` is the quarter-turn count from `VIDEO_CONFIG`, and
-    /// `screen_off` dims the image while the phone display is off.
+    /// `screen_off` dims the image while the phone display is off. The picture
+    /// fills the part of the window above the bar.
+    #[allow(clippy::too_many_arguments)]
     pub fn render(
         &self,
         device: &wgpu::Device,
@@ -350,7 +466,9 @@ impl Renderer {
         scale: [f32; 2],
         rotation: u8,
         screen_off: bool,
+        bar: &BarState,
     ) {
+        self.bar.write(queue, bar);
         let mut globals = [0u8; 16];
         globals[0..4].copy_from_slice(&scale[0].to_le_bytes());
         globals[4..8].copy_from_slice(&scale[1].to_le_bytes());
@@ -378,8 +496,18 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.bind_group, &[]);
+            let Bar {
+                width, top, height, ..
+            } = bar.bar;
+            if top >= 1.0 {
+                pass.set_viewport(0.0, 0.0, width, top, 0.0, 1.0);
+                pass.set_pipeline(&self.pipeline);
+                pass.set_bind_group(0, &self.bind_group, &[]);
+                pass.draw(0..6, 0..1);
+            }
+            pass.set_viewport(0.0, top, width, height, 0.0, 1.0);
+            pass.set_pipeline(&self.bar.pipeline);
+            pass.set_bind_group(0, &self.bar.bind_group, &[]);
             pass.draw(0..3, 0..1);
         }
         queue.submit(std::iter::once(encoder.finish()));

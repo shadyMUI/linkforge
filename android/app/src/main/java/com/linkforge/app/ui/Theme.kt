@@ -1,7 +1,9 @@
 package com.linkforge.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -10,24 +12,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Design tokens: warm ink background, forged-teal accent, amber for attention.
-private val Ink = Color(0xFF0E1113)
-private val Panel = Color(0xFF161B1E)
-private val PanelHigh = Color(0xFF1E2529)
-private val Forge = Color(0xFF4FD1C5)
-private val ForgeDeep = Color(0xFF06201D)
+// The same colours as the desktop window, so both sides look like one product.
+private val Ink = Color(0xFF15181E)
+private val Panel = Color(0xFF232832)
+private val PanelHigh = Color(0xFF2C323E)
+private val Blue = Color(0xFF8AB4FF)
+private val BlueDeep = Color(0xFF0B1D3F)
 private val Amber = Color(0xFFF0B429)
-private val Paper = Color(0xFFECF1F2)
-private val Muted = Color(0xFF93A1A6)
-private val Danger = Color(0xFFEF6F6C)
+private val Paper = Color(0xFFF1F4F9)
+private val Muted = Color(0xFFB4BDCC)
+private val Danger = Color(0xFFFF9C9C)
 
 private val DarkScheme = darkColorScheme(
-    primary = Forge,
-    onPrimary = ForgeDeep,
-    primaryContainer = Color(0xFF123B37),
-    onPrimaryContainer = Forge,
+    primary = Blue,
+    onPrimary = BlueDeep,
+    primaryContainer = Color(0xFF26395F),
+    onPrimaryContainer = Blue,
     secondary = Amber,
     onSecondary = Color(0xFF2B1D00),
     background = Ink,
@@ -38,25 +41,25 @@ private val DarkScheme = darkColorScheme(
     onSurfaceVariant = Muted,
     error = Danger,
     onError = Color(0xFF2B0000),
-    outline = Color(0xFF2C353A),
+    outline = Color(0xFF79849A),
 )
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF0F766E),
+    primary = Color(0xFF1B5BD0),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCBEDE8),
-    onPrimaryContainer = Color(0xFF04201D),
+    primaryContainer = Color(0xFFDDE8FC),
+    onPrimaryContainer = Color(0xFF1B5BD0),
     secondary = Color(0xFF9A6700),
     onSecondary = Color.White,
-    background = Color(0xFFF4F7F6),
-    onBackground = Color(0xFF101413),
+    background = Color(0xFFEEF1F6),
+    onBackground = Color(0xFF14181F),
     surface = Color.White,
-    onSurface = Color(0xFF101413),
-    surfaceVariant = Color(0xFFE4EBE9),
-    onSurfaceVariant = Color(0xFF4C5A57),
+    onSurface = Color(0xFF14181F),
+    surfaceVariant = Color(0xFFE4E9F1),
+    onSurfaceVariant = Color(0xFF4E5768),
     error = Color(0xFFB3261E),
     onError = Color.White,
-    outline = Color(0xFFC3CECB),
+    outline = Color(0xFF858E9F),
 )
 
 private val LinkForgeTypography = Typography(
@@ -87,8 +90,8 @@ private val LinkForgeTypography = Typography(
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -103,6 +106,7 @@ fun LinkForgeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme,
         typography = LinkForgeTypography,
+        shapes = Shapes(medium = RoundedCornerShape(20.dp)),
         content = content,
     )
 }

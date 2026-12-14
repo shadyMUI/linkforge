@@ -4,6 +4,7 @@
 //! Unix socket in `$XDG_RUNTIME_DIR` with mode `0600`. The protocol is one JSON
 //! request line followed by one JSON response line per connection.
 
+use crate::phone::{AppView, CallLogView, ContactView};
 use crate::projection::Snapshot;
 use crate::Daemon;
 use serde::{Deserialize, Serialize};
@@ -126,6 +127,77 @@ pub enum Request {
         /// Message text.
         body: String,
     },
+    /// Send one SMS to a number that may have no conversation yet.
+    SendNewSms {
+        /// Phone number.
+        number: String,
+        /// Message text.
+        body: String,
+    },
+    /// Dismiss every notification the phone can remove.
+    ClearNotifications,
+    /// Hide or show the notifications of one app on this desktop.
+    MuteApp {
+        /// Package name.
+        package: String,
+        /// App name, kept for the settings list.
+        name: String,
+        /// True to hide.
+        muted: bool,
+    },
+    /// Change one phone setting, or make the phone ring.
+    QuickControl {
+        /// `dnd_on`, `dnd_off`, `ringer_silent`, `ringer_vibrate`,
+        /// `ringer_normal`, `ring_start`, `ring_stop` or `volume`.
+        action: String,
+        /// New media volume, only for `volume`.
+        #[serde(default)]
+        volume: u32,
+    },
+    /// Press one music button.
+    MediaControl {
+        /// `play`, `pause`, `next`, `previous` or `seek`.
+        action: String,
+        /// New position, only for `seek`.
+        #[serde(default)]
+        position_ms: u64,
+    },
+    /// List the apps on the phone.
+    ListApps,
+    /// Open one app on the phone.
+    LaunchApp {
+        /// Package name.
+        package: String,
+    },
+    /// Read the call log.
+    CallLog,
+    /// Start a call on the phone.
+    Dial {
+        /// Phone number.
+        number: String,
+    },
+    /// Answer, refuse or end the current call.
+    CallAction {
+        /// `answer`, `reject` or `hang_up`.
+        action: String,
+    },
+    /// Search the address book.
+    SearchContacts {
+        /// Part of a name or number.
+        query: String,
+    },
+    /// Press `back`, `home` or `recents` while the screen is mirrored.
+    PhoneKey {
+        /// Key name.
+        key: String,
+    },
+    /// Turn clipboard sharing on or off.
+    SetClipboard {
+        /// True to share.
+        enabled: bool,
+    },
+    /// Forget every paired phone.
+    ForgetPhones,
 }
 
 /// One IPC reply.
@@ -157,6 +229,21 @@ pub enum Response {
     FileSaved {
         /// Saved path.
         path: String,
+    },
+    /// Apps on the phone.
+    Apps {
+        /// Sorted by name.
+        apps: Vec<AppView>,
+    },
+    /// Call log.
+    Calls {
+        /// Newest first.
+        calls: Vec<CallLogView>,
+    },
+    /// Contacts that match a search.
+    Contacts {
+        /// Sorted by name.
+        contacts: Vec<ContactView>,
     },
     /// Command failed.
     Error {
@@ -363,6 +450,13 @@ where
     let _ = write_half.flush().await;
 }
 
+fn reply(result: Result<Snapshot, String>) -> Response {
+    match result {
+        Ok(snapshot) => Response::Snapshot { snapshot },
+        Err(message) => Response::Error { message },
+    }
+}
+
 async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
     match request {
         Request::Snapshot => Response::Snapshot {
@@ -489,6 +583,38 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
             Ok(path) => Response::FileSaved { path },
             Err(message) => Response::Error { message },
         },
+        Request::SendNewSms { number, body } => reply(daemon.send_new_sms(&number, body).await),
+        Request::ClearNotifications => reply(daemon.clear_notifications().await),
+        Request::MuteApp {
+            package,
+            name,
+            muted,
+        } => reply(daemon.mute_app(package, name, muted).await),
+        Request::QuickControl { action, volume } => {
+            reply(daemon.quick_control(&action, volume).await)
+        }
+        Request::MediaControl {
+            action,
+            position_ms,
+        } => reply(daemon.media_control(&action, position_ms).await),
+        Request::ListApps => match daemon.list_apps().await {
+            Ok(apps) => Response::Apps { apps },
+            Err(message) => Response::Error { message },
+        },
+        Request::LaunchApp { package } => reply(daemon.launch_app(package).await),
+        Request::CallLog => match daemon.call_log().await {
+            Ok(calls) => Response::Calls { calls },
+            Err(message) => Response::Error { message },
+        },
+        Request::Dial { number } => reply(daemon.dial(&number).await),
+        Request::CallAction { action } => reply(daemon.call_action(&action).await),
+        Request::SearchContacts { query } => match daemon.search_contacts(query).await {
+            Ok(contacts) => Response::Contacts { contacts },
+            Err(message) => Response::Error { message },
+        },
+        Request::PhoneKey { key } => reply(daemon.phone_key(&key).await),
+        Request::SetClipboard { enabled } => reply(daemon.set_clipboard(enabled).await),
+        Request::ForgetPhones => reply(daemon.forget_phones().await),
     }
 }
 

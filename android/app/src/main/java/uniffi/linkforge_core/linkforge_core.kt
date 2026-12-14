@@ -828,6 +828,24 @@ internal open class UniffiVTableCallbackInterfaceSessionListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -894,13 +912,27 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_ping(`ptr`: Pointer,`sentAtUnixMs`: Long,
     ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_apps(`ptr`: Pointer,`replyTo`: Int,`apps`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_call_action(`ptr`: Pointer,`replyTo`: Int,`error`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_call_log(`ptr`: Pointer,`replyTo`: Int,`calls`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_contacts(`ptr`: Pointer,`replyTo`: Int,`contacts`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_reply_display(`ptr`: Pointer,`msgId`: Int,`reply`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_launch_app(`ptr`: Pointer,`replyTo`: Int,`error`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_quick_control(`ptr`: Pointer,`replyTo`: Int,`state`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_rtt_ms(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_call_event(`ptr`: Pointer,`call`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard(`ptr`: Pointer,`text`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_content(`ptr`: Pointer,`text`: RustBuffer.ByValue,
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_content(`ptr`: Pointer,`text`: RustBuffer.ByValue,`sensitive`: Byte,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_ack(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`seq`: Int,`written`: Long,`error`: RustBuffer.ByValue,
     ): Long
@@ -914,6 +946,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_page(`ptr`: Pointer,`replyTo`: Int,`photos`: RustBuffer.ByValue,`nextPageToken`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_state(`ptr`: Pointer,`media`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_notifications(`ptr`: Pointer,`notifications`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_sms_conversations(`ptr`: Pointer,`conversations`: RustBuffer.ByValue,
@@ -923,6 +957,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_sms_thread(`ptr`: Pointer,`threadId`: Long,`messages`: RustBuffer.ByValue,`hasMore`: Byte,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_sms_update(`ptr`: Pointer,`message`: RustBuffer.ByValue,`unreadCount`: Int,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_telemetry(`ptr`: Pointer,`state`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_thumbnail(`ptr`: Pointer,`replyTo`: Int,`mediaId`: Long,`mime`: RustBuffer.ByValue,`width`: Int,`height`: Int,`data`: RustBuffer.ByValue,
     ): Long
@@ -1088,9 +1124,23 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_ping(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_apps(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_call_action(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_call_log(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_contacts(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_display(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_launch_app(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_quick_control(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_rtt_ms(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_call_event(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard(
     ): Short
@@ -1108,6 +1158,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_media_page(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_media_state(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_notifications(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_conversations(
@@ -1117,6 +1169,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_thread(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_update(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_telemetry(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_thumbnail(
     ): Short
@@ -1202,16 +1256,37 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_ping() != 29926.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_apps() != 37518.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_call_action() != 22464.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_call_log() != 21567.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_contacts() != 34544.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_display() != 29461.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_launch_app() != 31559.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_quick_control() != 30825.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_rtt_ms() != 25744.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_call_event() != 40289.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard() != 42143.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard_content() != 25312.toShort()) {
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard_content() != 53312.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_ack() != 6650.toShort()) {
@@ -1232,6 +1307,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_page() != 51853.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_state() != 62252.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_notifications() != 37173.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1245,6 +1323,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_update() != 34946.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_telemetry() != 25537.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_thumbnail() != 32942.toShort()) {
@@ -2516,14 +2597,53 @@ public interface SessionHandleInterface {
     suspend fun `ping`(`sentAtUnixMs`: kotlin.ULong): kotlin.ULong
     
     /**
+     * Answer a [`SessionEvent::AppListRequested`].
+     */
+    suspend fun `replyApps`(`replyTo`: kotlin.UInt, `apps`: List<PhoneApp>)
+    
+    /**
+     * Answer a [`SessionEvent::DialRequested`] or
+     * [`SessionEvent::CallActionRequested`]; `error` is empty on success.
+     */
+    suspend fun `replyCallAction`(`replyTo`: kotlin.UInt, `error`: kotlin.String)
+    
+    /**
+     * Answer a [`SessionEvent::CallLogRequested`]; `error` is empty on success.
+     */
+    suspend fun `replyCallLog`(`replyTo`: kotlin.UInt, `calls`: List<PhoneCall>, `error`: kotlin.String)
+    
+    /**
+     * Answer a [`SessionEvent::ContactSearchRequested`]; `error` is empty on
+     * success.
+     */
+    suspend fun `replyContacts`(`replyTo`: kotlin.UInt, `contacts`: List<PhoneContact>, `error`: kotlin.String)
+    
+    /**
      * Answer a [`SessionEvent::DisplayRequested`].
      */
     suspend fun `replyDisplay`(`msgId`: kotlin.UInt, `reply`: DisplayReply)
     
     /**
+     * Answer a [`SessionEvent::AppLaunchRequested`]; `error` is empty on
+     * success.
+     */
+    suspend fun `replyLaunchApp`(`replyTo`: kotlin.UInt, `error`: kotlin.String)
+    
+    /**
+     * Answer a [`SessionEvent::QuickControlRequested`] with the new state;
+     * `error` is empty on success.
+     */
+    suspend fun `replyQuickControl`(`replyTo`: kotlin.UInt, `state`: PhoneTelemetry, `error`: kotlin.String)
+    
+    /**
      * Round-trip estimate in milliseconds.
      */
     fun `rttMs`(): kotlin.ULong
+    
+    /**
+     * Send the current call after a change.
+     */
+    suspend fun `sendCallEvent`(`call`: LiveCall)
     
     /**
      * Put UTF-8 text on the phone clipboard.
@@ -2533,7 +2653,7 @@ public interface SessionHandleInterface {
     /**
      * Send the phone clipboard text to the desktop (assisted pull).
      */
-    suspend fun `sendClipboardContent`(`text`: kotlin.String)
+    suspend fun `sendClipboardContent`(`text`: kotlin.String, `sensitive`: kotlin.Boolean)
     
     /**
      * Answer a [`SessionEvent::FileChunkReceived`] once the chunk is stored.
@@ -2567,6 +2687,11 @@ public interface SessionHandleInterface {
     suspend fun `sendMediaPage`(`replyTo`: kotlin.UInt, `photos`: List<RemotePhoto>, `nextPageToken`: kotlin.String)
     
     /**
+     * Send the current track after a change.
+     */
+    suspend fun `sendMediaState`(`media`: PhoneMedia)
+    
+    /**
      * Replace the desktop's list with this snapshot of active notifications.
      *
      * The desktop keeps the newest list per session and clears it when the
@@ -2595,6 +2720,11 @@ public interface SessionHandleInterface {
      * Send the newest message of one conversation after it changed.
      */
     suspend fun `sendSmsUpdate`(`message`: RemoteSms, `unreadCount`: kotlin.UInt)
+    
+    /**
+     * Send the battery, network and sound state after a change.
+     */
+    suspend fun `sendTelemetry`(`state`: PhoneTelemetry)
     
     /**
      * Answer a [`SessionEvent::ThumbnailRequested`].
@@ -2801,6 +2931,108 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
 
     
     /**
+     * Answer a [`SessionEvent::AppListRequested`].
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyApps`(`replyTo`: kotlin.UInt, `apps`: List<PhoneApp>) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_apps(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterSequenceTypePhoneApp.lower(`apps`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::DialRequested`] or
+     * [`SessionEvent::CallActionRequested`]; `error` is empty on success.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyCallAction`(`replyTo`: kotlin.UInt, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_call_action(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::CallLogRequested`]; `error` is empty on success.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyCallLog`(`replyTo`: kotlin.UInt, `calls`: List<PhoneCall>, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_call_log(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterSequenceTypePhoneCall.lower(`calls`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::ContactSearchRequested`]; `error` is empty on
+     * success.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyContacts`(`replyTo`: kotlin.UInt, `contacts`: List<PhoneContact>, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_contacts(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterSequenceTypePhoneContact.lower(`contacts`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Answer a [`SessionEvent::DisplayRequested`].
      */
     @Throws(LinkException::class)
@@ -2811,6 +3043,58 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_display(
                 thisPtr,
                 FfiConverterUInt.lower(`msgId`),FfiConverterTypeDisplayReply.lower(`reply`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::AppLaunchRequested`]; `error` is empty on
+     * success.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyLaunchApp`(`replyTo`: kotlin.UInt, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_launch_app(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::QuickControlRequested`] with the new state;
+     * `error` is empty on success.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyQuickControl`(`replyTo`: kotlin.UInt, `state`: PhoneTelemetry, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_quick_control(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterTypePhoneTelemetry.lower(`state`),FfiConverterString.lower(`error`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -2838,6 +3122,31 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     )
     }
     
+
+    
+    /**
+     * Send the current call after a change.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendCallEvent`(`call`: LiveCall) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_call_event(
+                thisPtr,
+                FfiConverterTypeLiveCall.lower(`call`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -2870,12 +3179,12 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
      */
     @Throws(LinkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `sendClipboardContent`(`text`: kotlin.String) {
+    override suspend fun `sendClipboardContent`(`text`: kotlin.String, `sensitive`: kotlin.Boolean) {
         return uniffiRustCallAsync(
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_content(
                 thisPtr,
-                FfiConverterString.lower(`text`),
+                FfiConverterString.lower(`text`),FfiConverterBoolean.lower(`sensitive`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -3042,6 +3351,31 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
 
     
     /**
+     * Send the current track after a change.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendMediaState`(`media`: PhoneMedia) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_media_state(
+                thisPtr,
+                FfiConverterTypePhoneMedia.lower(`media`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Replace the desktop's list with this snapshot of active notifications.
      *
      * The desktop keeps the newest list per session and clears it when the
@@ -3157,6 +3491,31 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_sms_update(
                 thisPtr,
                 FfiConverterTypeRemoteSms.lower(`message`),FfiConverterUInt.lower(`unreadCount`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Send the battery, network and sound state after a change.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendTelemetry`(`state`: PhoneTelemetry) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_telemetry(
+                thisPtr,
+                FfiConverterTypePhoneTelemetry.lower(`state`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -3887,6 +4246,75 @@ public object FfiConverterTypeEncoderStatsReport: FfiConverterRustBuffer<Encoder
 
 
 /**
+ * The current call.
+ */
+data class LiveCall (
+    /**
+     * Id chosen by the phone, stable for one call.
+     */
+    var `callId`: kotlin.String, 
+    /**
+     * What happens now.
+     */
+    var `state`: LiveCallState, 
+    /**
+     * True when somebody called this phone.
+     */
+    var `incoming`: kotlin.Boolean, 
+    /**
+     * Phone number; empty when hidden or not permitted.
+     */
+    var `number`: kotlin.String, 
+    /**
+     * Contact name; empty when unknown.
+     */
+    var `contactName`: kotlin.String, 
+    /**
+     * Start time, Unix milliseconds.
+     */
+    var `startedAtUnixMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLiveCall: FfiConverterRustBuffer<LiveCall> {
+    override fun read(buf: ByteBuffer): LiveCall {
+        return LiveCall(
+            FfiConverterString.read(buf),
+            FfiConverterTypeLiveCallState.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LiveCall) = (
+            FfiConverterString.allocationSize(value.`callId`) +
+            FfiConverterTypeLiveCallState.allocationSize(value.`state`) +
+            FfiConverterBoolean.allocationSize(value.`incoming`) +
+            FfiConverterString.allocationSize(value.`number`) +
+            FfiConverterString.allocationSize(value.`contactName`) +
+            FfiConverterULong.allocationSize(value.`startedAtUnixMs`)
+    )
+
+    override fun write(value: LiveCall, buf: ByteBuffer) {
+            FfiConverterString.write(value.`callId`, buf)
+            FfiConverterTypeLiveCallState.write(value.`state`, buf)
+            FfiConverterBoolean.write(value.`incoming`, buf)
+            FfiConverterString.write(value.`number`, buf)
+            FfiConverterString.write(value.`contactName`, buf)
+            FfiConverterULong.write(value.`startedAtUnixMs`, buf)
+    }
+}
+
+
+
+/**
  * The pairing QR content, in both encodings used by the apps.
  */
 data class PairingInfo (
@@ -3971,6 +4399,358 @@ public object FfiConverterTypePairingInfo: FfiConverterRustBuffer<PairingInfo> {
             FfiConverterUShort.write(value.`port`, buf)
             FfiConverterString.write(value.`secretB64url`, buf)
             FfiConverterULong.write(value.`ttlSeconds`, buf)
+    }
+}
+
+
+
+/**
+ * One app the user can open.
+ */
+data class PhoneApp (
+    /**
+     * Package name.
+     */
+    var `package`: kotlin.String, 
+    /**
+     * Name under the icon.
+     */
+    var `label`: kotlin.String, 
+    /**
+     * Small WebP icon; may be empty.
+     */
+    var `icon`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePhoneApp: FfiConverterRustBuffer<PhoneApp> {
+    override fun read(buf: ByteBuffer): PhoneApp {
+        return PhoneApp(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PhoneApp) = (
+            FfiConverterString.allocationSize(value.`package`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterByteArray.allocationSize(value.`icon`)
+    )
+
+    override fun write(value: PhoneApp, buf: ByteBuffer) {
+            FfiConverterString.write(value.`package`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterByteArray.write(value.`icon`, buf)
+    }
+}
+
+
+
+/**
+ * One row of the call log.
+ */
+data class PhoneCall (
+    /**
+     * Call log id.
+     */
+    var `callId`: kotlin.String, 
+    /**
+     * Phone number; empty when hidden.
+     */
+    var `number`: kotlin.String, 
+    /**
+     * Contact name; empty when unknown.
+     */
+    var `contactName`: kotlin.String, 
+    /**
+     * True when somebody called this phone.
+     */
+    var `incoming`: kotlin.Boolean, 
+    /**
+     * True when nobody answered an incoming call.
+     */
+    var `missed`: kotlin.Boolean, 
+    /**
+     * Start time, Unix milliseconds.
+     */
+    var `startedAtUnixMs`: kotlin.ULong, 
+    /**
+     * Talk time.
+     */
+    var `durationMs`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePhoneCall: FfiConverterRustBuffer<PhoneCall> {
+    override fun read(buf: ByteBuffer): PhoneCall {
+        return PhoneCall(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PhoneCall) = (
+            FfiConverterString.allocationSize(value.`callId`) +
+            FfiConverterString.allocationSize(value.`number`) +
+            FfiConverterString.allocationSize(value.`contactName`) +
+            FfiConverterBoolean.allocationSize(value.`incoming`) +
+            FfiConverterBoolean.allocationSize(value.`missed`) +
+            FfiConverterULong.allocationSize(value.`startedAtUnixMs`) +
+            FfiConverterULong.allocationSize(value.`durationMs`)
+    )
+
+    override fun write(value: PhoneCall, buf: ByteBuffer) {
+            FfiConverterString.write(value.`callId`, buf)
+            FfiConverterString.write(value.`number`, buf)
+            FfiConverterString.write(value.`contactName`, buf)
+            FfiConverterBoolean.write(value.`incoming`, buf)
+            FfiConverterBoolean.write(value.`missed`, buf)
+            FfiConverterULong.write(value.`startedAtUnixMs`, buf)
+            FfiConverterULong.write(value.`durationMs`, buf)
+    }
+}
+
+
+
+/**
+ * One phone number in the address book.
+ */
+data class PhoneContact (
+    /**
+     * Contact name.
+     */
+    var `name`: kotlin.String, 
+    /**
+     * Phone number.
+     */
+    var `number`: kotlin.String, 
+    /**
+     * "Mobile", "Work" and so on.
+     */
+    var `label`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePhoneContact: FfiConverterRustBuffer<PhoneContact> {
+    override fun read(buf: ByteBuffer): PhoneContact {
+        return PhoneContact(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PhoneContact) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`number`) +
+            FfiConverterString.allocationSize(value.`label`)
+    )
+
+    override fun write(value: PhoneContact, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`number`, buf)
+            FfiConverterString.write(value.`label`, buf)
+    }
+}
+
+
+
+/**
+ * The track that plays on the phone.
+ */
+data class PhoneMedia (
+    /**
+     * Package of the player; empty when nothing plays.
+     */
+    var `package`: kotlin.String, 
+    /**
+     * Track title.
+     */
+    var `title`: kotlin.String, 
+    /**
+     * Artist.
+     */
+    var `artist`: kotlin.String, 
+    /**
+     * Album.
+     */
+    var `album`: kotlin.String, 
+    /**
+     * Track length; 0 when unknown.
+     */
+    var `durationMs`: kotlin.ULong, 
+    /**
+     * Position when this state was captured.
+     */
+    var `positionMs`: kotlin.ULong, 
+    /**
+     * True while it plays.
+     */
+    var `playing`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePhoneMedia: FfiConverterRustBuffer<PhoneMedia> {
+    override fun read(buf: ByteBuffer): PhoneMedia {
+        return PhoneMedia(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PhoneMedia) = (
+            FfiConverterString.allocationSize(value.`package`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`artist`) +
+            FfiConverterString.allocationSize(value.`album`) +
+            FfiConverterULong.allocationSize(value.`durationMs`) +
+            FfiConverterULong.allocationSize(value.`positionMs`) +
+            FfiConverterBoolean.allocationSize(value.`playing`)
+    )
+
+    override fun write(value: PhoneMedia, buf: ByteBuffer) {
+            FfiConverterString.write(value.`package`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`artist`, buf)
+            FfiConverterString.write(value.`album`, buf)
+            FfiConverterULong.write(value.`durationMs`, buf)
+            FfiConverterULong.write(value.`positionMs`, buf)
+            FfiConverterBoolean.write(value.`playing`, buf)
+    }
+}
+
+
+
+/**
+ * Battery, network and sound state.
+ */
+data class PhoneTelemetry (
+    /**
+     * 0 to 100.
+     */
+    var `batteryPercent`: kotlin.UInt, 
+    /**
+     * True while the phone charges.
+     */
+    var `charging`: kotlin.Boolean, 
+    /**
+     * Android's own "battery low" state.
+     */
+    var `batteryLow`: kotlin.Boolean, 
+    /**
+     * Wi-Fi name, or a generic label when Android hides it. Empty when off.
+     */
+    var `wifiName`: kotlin.String, 
+    /**
+     * Wi-Fi signal in dBm; 0 when unknown.
+     */
+    var `wifiRssiDbm`: kotlin.Int, 
+    /**
+     * Mobile operator; empty without a SIM.
+     */
+    var `operatorName`: kotlin.String, 
+    /**
+     * Sound mode.
+     */
+    var `ringer`: RingerState, 
+    /**
+     * True while Do not disturb is on.
+     */
+    var `dndEnabled`: kotlin.Boolean, 
+    /**
+     * Current media volume step.
+     */
+    var `mediaVolume`: kotlin.UInt, 
+    /**
+     * Highest media volume step.
+     */
+    var `mediaVolumeMax`: kotlin.UInt, 
+    /**
+     * Free bytes in the shared storage.
+     */
+    var `storageFreeBytes`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePhoneTelemetry: FfiConverterRustBuffer<PhoneTelemetry> {
+    override fun read(buf: ByteBuffer): PhoneTelemetry {
+        return PhoneTelemetry(
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeRingerState.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PhoneTelemetry) = (
+            FfiConverterUInt.allocationSize(value.`batteryPercent`) +
+            FfiConverterBoolean.allocationSize(value.`charging`) +
+            FfiConverterBoolean.allocationSize(value.`batteryLow`) +
+            FfiConverterString.allocationSize(value.`wifiName`) +
+            FfiConverterInt.allocationSize(value.`wifiRssiDbm`) +
+            FfiConverterString.allocationSize(value.`operatorName`) +
+            FfiConverterTypeRingerState.allocationSize(value.`ringer`) +
+            FfiConverterBoolean.allocationSize(value.`dndEnabled`) +
+            FfiConverterUInt.allocationSize(value.`mediaVolume`) +
+            FfiConverterUInt.allocationSize(value.`mediaVolumeMax`) +
+            FfiConverterULong.allocationSize(value.`storageFreeBytes`)
+    )
+
+    override fun write(value: PhoneTelemetry, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`batteryPercent`, buf)
+            FfiConverterBoolean.write(value.`charging`, buf)
+            FfiConverterBoolean.write(value.`batteryLow`, buf)
+            FfiConverterString.write(value.`wifiName`, buf)
+            FfiConverterInt.write(value.`wifiRssiDbm`, buf)
+            FfiConverterString.write(value.`operatorName`, buf)
+            FfiConverterTypeRingerState.write(value.`ringer`, buf)
+            FfiConverterBoolean.write(value.`dndEnabled`, buf)
+            FfiConverterUInt.write(value.`mediaVolume`, buf)
+            FfiConverterUInt.write(value.`mediaVolumeMax`, buf)
+            FfiConverterULong.write(value.`storageFreeBytes`, buf)
     }
 }
 
@@ -4590,6 +5370,49 @@ public object FfiConverterTypeVideoStreamConfig: FfiConverterRustBuffer<VideoStr
 
 
 
+/**
+ * A call button.
+ */
+
+enum class CallCommand {
+    
+    /**
+     * Answer the incoming call.
+     */
+    ANSWER,
+    /**
+     * Refuse the incoming call.
+     */
+    REJECT,
+    /**
+     * End the current call.
+     */
+    HANG_UP;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCallCommand: FfiConverterRustBuffer<CallCommand> {
+    override fun read(buf: ByteBuffer) = try {
+        CallCommand.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CallCommand) = 4UL
+
+    override fun write(value: CallCommand, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -4665,6 +5488,210 @@ public object FfiConverterTypeLinkError : FfiConverterRustBuffer<LinkException> 
     }
 
 }
+
+
+
+/**
+ * State of the current call.
+ */
+
+enum class LiveCallState {
+    
+    /**
+     * Somebody is calling this phone.
+     */
+    RINGING,
+    /**
+     * The line is open.
+     */
+    ACTIVE,
+    /**
+     * The call is over.
+     */
+    ENDED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLiveCallState: FfiConverterRustBuffer<LiveCallState> {
+    override fun read(buf: ByteBuffer) = try {
+        LiveCallState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: LiveCallState) = 4UL
+
+    override fun write(value: LiveCallState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * A music button.
+ */
+
+enum class MediaAction {
+    
+    /**
+     * Play.
+     */
+    PLAY,
+    /**
+     * Pause.
+     */
+    PAUSE,
+    /**
+     * Next track.
+     */
+    NEXT,
+    /**
+     * Previous track.
+     */
+    PREVIOUS,
+    /**
+     * Stop.
+     */
+    STOP,
+    /**
+     * Jump to a position.
+     */
+    SEEK;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaAction: FfiConverterRustBuffer<MediaAction> {
+    override fun read(buf: ByteBuffer) = try {
+        MediaAction.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: MediaAction) = 4UL
+
+    override fun write(value: MediaAction, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * A phone setting the desktop can change.
+ */
+
+enum class QuickAction {
+    
+    /**
+     * Turn Do not disturb on.
+     */
+    DND_ON,
+    /**
+     * Turn Do not disturb off.
+     */
+    DND_OFF,
+    /**
+     * No sound.
+     */
+    RINGER_SILENT,
+    /**
+     * Vibration only.
+     */
+    RINGER_VIBRATE,
+    /**
+     * Sound.
+     */
+    RINGER_NORMAL,
+    /**
+     * Ring loudly so the user can find the phone.
+     */
+    RING_START,
+    /**
+     * Stop ringing.
+     */
+    RING_STOP,
+    /**
+     * Set the media volume.
+     */
+    SET_MEDIA_VOLUME;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeQuickAction: FfiConverterRustBuffer<QuickAction> {
+    override fun read(buf: ByteBuffer) = try {
+        QuickAction.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: QuickAction) = 4UL
+
+    override fun write(value: QuickAction, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Phone sound mode.
+ */
+
+enum class RingerState {
+    
+    /**
+     * No sound, no vibration.
+     */
+    SILENT,
+    /**
+     * Vibration only.
+     */
+    VIBRATE,
+    /**
+     * Sound.
+     */
+    NORMAL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRingerState: FfiConverterRustBuffer<RingerState> {
+    override fun read(buf: ByteBuffer) = try {
+        RingerState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: RingerState) = 4UL
+
+    override fun write(value: RingerState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -5104,6 +6131,156 @@ sealed class SessionEvent {
     }
     
     /**
+     * The desktop changed a phone setting or wants it to ring. Answer with
+     * [`SessionHandle::reply_quick_control`].
+     */
+    data class QuickControlRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * What to change.
+         */
+        val `action`: QuickAction, 
+        /**
+         * New media volume; only for `SetMediaVolume`.
+         */
+        val `volume`: kotlin.UInt, 
+        /**
+         * How long the phone rings; only for `RingStart`. 0 is the default.
+         */
+        val `ringDurationMs`: kotlin.UInt) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop pressed a music button.
+     */
+    data class MediaControlRequested(
+        /**
+         * What to do.
+         */
+        val `action`: MediaAction, 
+        /**
+         * New position; only for `Seek`.
+         */
+        val `seekPositionMs`: kotlin.ULong) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop wants the list of apps. Answer with
+     * [`SessionHandle::reply_apps`].
+     */
+    data class AppListRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop wants to open one app. Answer with
+     * [`SessionHandle::reply_launch_app`].
+     */
+    data class AppLaunchRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * Package name.
+         */
+        val `package`: kotlin.String) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop opened the Calls panel. Answer with
+     * [`SessionHandle::reply_call_log`].
+     */
+    data class CallLogRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * Maximum number of calls to return.
+         */
+        val `limit`: kotlin.UInt) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop wants to start a call. Answer with
+     * [`SessionHandle::reply_call_action`].
+     */
+    data class DialRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * Number to call.
+         */
+        val `number`: kotlin.String) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop answered, refused or ended a call. Answer with
+     * [`SessionHandle::reply_call_action`].
+     */
+    data class CallActionRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * Call id from the last call event.
+         */
+        val `callId`: kotlin.String, 
+        /**
+         * What to do.
+         */
+        val `action`: CallCommand) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop searches the address book. Answer with
+     * [`SessionHandle::reply_contacts`].
+     */
+    data class ContactSearchRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * Part of a name or number; empty for the first contacts.
+         */
+        val `query`: kotlin.String, 
+        /**
+         * Maximum number of contacts to return.
+         */
+        val `limit`: kotlin.UInt) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop closed the session on purpose; do not reconnect.
+     */
+    data class PeerClosed(
+        /**
+         * Human readable reason.
+         */
+        val `reason`: kotlin.String) : SessionEvent() {
+        companion object
+    }
+    
+    /**
      * A control message arrived; `kind` is the protobuf body variant name.
      */
     data class ControlMessage(
@@ -5242,7 +6419,45 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterSequenceString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            24 -> SessionEvent.ControlMessage(
+            24 -> SessionEvent.QuickControlRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterTypeQuickAction.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            25 -> SessionEvent.MediaControlRequested(
+                FfiConverterTypeMediaAction.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            26 -> SessionEvent.AppListRequested(
+                FfiConverterUInt.read(buf),
+                )
+            27 -> SessionEvent.AppLaunchRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                )
+            28 -> SessionEvent.CallLogRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            29 -> SessionEvent.DialRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                )
+            30 -> SessionEvent.CallActionRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterTypeCallCommand.read(buf),
+                )
+            31 -> SessionEvent.ContactSearchRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            32 -> SessionEvent.PeerClosed(
+                FfiConverterString.read(buf),
+                )
+            33 -> SessionEvent.ControlMessage(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -5456,6 +6671,80 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 + FfiConverterString.allocationSize(value.`body`)
             )
         }
+        is SessionEvent.QuickControlRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterTypeQuickAction.allocationSize(value.`action`)
+                + FfiConverterUInt.allocationSize(value.`volume`)
+                + FfiConverterUInt.allocationSize(value.`ringDurationMs`)
+            )
+        }
+        is SessionEvent.MediaControlRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeMediaAction.allocationSize(value.`action`)
+                + FfiConverterULong.allocationSize(value.`seekPositionMs`)
+            )
+        }
+        is SessionEvent.AppListRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+            )
+        }
+        is SessionEvent.AppLaunchRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterString.allocationSize(value.`package`)
+            )
+        }
+        is SessionEvent.CallLogRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterUInt.allocationSize(value.`limit`)
+            )
+        }
+        is SessionEvent.DialRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterString.allocationSize(value.`number`)
+            )
+        }
+        is SessionEvent.CallActionRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterString.allocationSize(value.`callId`)
+                + FfiConverterTypeCallCommand.allocationSize(value.`action`)
+            )
+        }
+        is SessionEvent.ContactSearchRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterString.allocationSize(value.`query`)
+                + FfiConverterUInt.allocationSize(value.`limit`)
+            )
+        }
+        is SessionEvent.PeerClosed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
         is SessionEvent.ControlMessage -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -5627,8 +6916,64 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterString.write(value.`body`, buf)
                 Unit
             }
-            is SessionEvent.ControlMessage -> {
+            is SessionEvent.QuickControlRequested -> {
                 buf.putInt(24)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterTypeQuickAction.write(value.`action`, buf)
+                FfiConverterUInt.write(value.`volume`, buf)
+                FfiConverterUInt.write(value.`ringDurationMs`, buf)
+                Unit
+            }
+            is SessionEvent.MediaControlRequested -> {
+                buf.putInt(25)
+                FfiConverterTypeMediaAction.write(value.`action`, buf)
+                FfiConverterULong.write(value.`seekPositionMs`, buf)
+                Unit
+            }
+            is SessionEvent.AppListRequested -> {
+                buf.putInt(26)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                Unit
+            }
+            is SessionEvent.AppLaunchRequested -> {
+                buf.putInt(27)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterString.write(value.`package`, buf)
+                Unit
+            }
+            is SessionEvent.CallLogRequested -> {
+                buf.putInt(28)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterUInt.write(value.`limit`, buf)
+                Unit
+            }
+            is SessionEvent.DialRequested -> {
+                buf.putInt(29)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterString.write(value.`number`, buf)
+                Unit
+            }
+            is SessionEvent.CallActionRequested -> {
+                buf.putInt(30)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterString.write(value.`callId`, buf)
+                FfiConverterTypeCallCommand.write(value.`action`, buf)
+                Unit
+            }
+            is SessionEvent.ContactSearchRequested -> {
+                buf.putInt(31)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterString.write(value.`query`, buf)
+                FfiConverterUInt.write(value.`limit`, buf)
+                Unit
+            }
+            is SessionEvent.PeerClosed -> {
+                buf.putInt(32)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is SessionEvent.ControlMessage -> {
+                buf.putInt(33)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`kind`, buf)
                 Unit
@@ -5813,6 +7158,90 @@ public object FfiConverterSequenceTypeDiscoveredPeerInfo: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeDiscoveredPeerInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePhoneApp: FfiConverterRustBuffer<List<PhoneApp>> {
+    override fun read(buf: ByteBuffer): List<PhoneApp> {
+        val len = buf.getInt()
+        return List<PhoneApp>(len) {
+            FfiConverterTypePhoneApp.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PhoneApp>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePhoneApp.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PhoneApp>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePhoneApp.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePhoneCall: FfiConverterRustBuffer<List<PhoneCall>> {
+    override fun read(buf: ByteBuffer): List<PhoneCall> {
+        val len = buf.getInt()
+        return List<PhoneCall>(len) {
+            FfiConverterTypePhoneCall.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PhoneCall>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePhoneCall.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PhoneCall>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePhoneCall.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePhoneContact: FfiConverterRustBuffer<List<PhoneContact>> {
+    override fun read(buf: ByteBuffer): List<PhoneContact> {
+        val len = buf.getInt()
+        return List<PhoneContact>(len) {
+            FfiConverterTypePhoneContact.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PhoneContact>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePhoneContact.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PhoneContact>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePhoneContact.write(it, buf)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.linkforge.app.input
 
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -87,6 +88,21 @@ class RemoteControl(private val mirror: MirrorController) {
             return
         }
         post { it.key(keycode, down, metaState) }
+    }
+
+    /**
+     * Open one app. Android lets a background app start another one while it
+     * has a bound accessibility service, so this needs remote control on.
+     */
+    fun launch(intent: Intent): Boolean {
+        val target = service ?: return false
+        return try {
+            target.startActivity(intent)
+            true
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "app not started", error)
+            false
+        }
     }
 
     fun onText(text: String) {

@@ -3,6 +3,7 @@ package com.linkforge.app.session
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log as AndroidLog
 import com.linkforge.app.BuildConfig
 import com.linkforge.app.clipboard.ClipboardBridge
@@ -15,9 +16,11 @@ import com.linkforge.app.input.TouchPoint
 import com.linkforge.app.mirror.MirrorController
 import com.linkforge.app.notifications.NotificationRelay
 import com.linkforge.app.files.FileStore
+import com.linkforge.app.phone.PhoneFeatures
 import com.linkforge.app.photo.PhotoStore
 import com.linkforge.app.service.LinkForgeService
 import com.linkforge.app.sms.SmsStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +64,7 @@ class SessionController(
     private val mirror: MirrorController,
     private val remote: RemoteControl,
     private val clipboard: ClipboardBridge,
+    private val phone: PhoneFeatures,
 ) {
 
     private val appContext = context.applicationContext
@@ -76,12 +80,29 @@ class SessionController(
     @Volatile
     private var probeJob: Job? = null
 
+    @Volatile
+    private var reconnectJob: Job? = null
+
+    /** Desktop of the live session; a lost link returns to it. */
+    @Volatile
+    private var currentPin: Pin? = null
+
+    /** True after a wanted disconnect, until the user connects again. */
+    @Volatile
+    var stayDisconnected = false
+        private set
+
+    /** The desktop ended the session on purpose. */
+    @Volatile
+    private var closedByPeer = false
+
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
     /** Connect with a scanned QR URI. The secret is used once. */
     fun connectWithPairing(uri: String) {
         AndroidLog.i(TAG, "pairing requested")
+        reconnectJob?.cancel()
         scope.launch {
             _state.value = ConnectionState.Connecting("Pairing…")
             try {
@@ -111,6 +132,7 @@ class SessionController(
             )
             return
         }
+        reconnectJob?.cancel()
         scope.launch {
             _state.value = ConnectionState.Connecting(pin.name)
             try {
@@ -140,7 +162,7 @@ class SessionController(
                 val rtt = SystemClock.elapsedRealtime() - started
                 updateRtt(rtt)
             } catch (error: Exception) {
-                fail(error.message ?: "connection lost")
+                lost(session, error.message ?: "connection lost")
             }
         }
     }
@@ -153,9 +175,10 @@ class SessionController(
     fun sendClipboard() {
         val session = handle ?: return
         val text = clipboard.readText() ?: return
+        val sensitive = clipboard.isSensitive()
         scope.launch {
             try {
-                session.sendClipboardContent(text)
+                session.sendClipboardContent(text, sensitive)
             } catch (error: Exception) {
                 AndroidLog.w(TAG, "clipboard send failed", error)
             }
@@ -163,6 +186,9 @@ class SessionController(
     }
 
     fun disconnect() {
+        reconnectJob?.cancel()
+        currentPin = null
+        stayDisconnected = true
         scope.launch {
             closeCurrent()
             _state.value = ConnectionState.Idle
@@ -175,6 +201,9 @@ class SessionController(
         val info = session.info()
         val pin = info.toPin(address, port, System.currentTimeMillis())
         pinStore.upsert(pin)
+        currentPin = pin
+        stayDisconnected = false
+        closedByPeer = false
         handle = session
         session.listen(object : SessionListener {
             override fun onEvent(event: SessionEvent) {
@@ -186,12 +215,13 @@ class SessionController(
         SmsStore.attach(appContext)
         SmsStore.setSink { items -> sendConversations(session, items) }
         PhotoStore.attach(appContext)
+        phone.start(session, scope)
         _state.value = ConnectionState.Connected(info, session.rttMs().toLong())
         startProbes(session)
     }
 
     private fun handleEvent(session: SessionHandle, event: SessionEvent) {
-        if (handle !== session) {
+        if (handle !== session || phone.handle(session, scope, event)) {
             return
         }
         when (event) {
@@ -199,22 +229,13 @@ class SessionController(
                 _state.value = ConnectionState.Connected(event.info, currentRtt())
             }
             is SessionEvent.Disconnected -> {
-                NotificationRelay.setSink(null)
-                SmsStore.setSink(null)
-                mirror.onSessionClosed()
-                FileStore.discardUploads()
-                probeJob?.cancel()
-                probeJob = null
-                handle = null
-                try {
-                    session.close()
-                } catch (_: Exception) {
-                    // The native handle is already unusable after disconnect.
-                }
-                _state.value = ConnectionState.Failed(
-                    event.reason.ifBlank { "session ended" },
-                )
-                LinkForgeService.stop(appContext)
+                scope.launch { lost(session, event.reason.ifBlank { "session ended" }) }
+            }
+            is SessionEvent.PeerClosed -> {
+                // A desktop that restarts comes back; a user who pressed
+                // "Disconnect" there does not want the phone to return.
+                closedByPeer = event.reason != REASON_RESTART
+                scope.launch { lost(session, "The desktop ended the session.") }
             }
             is SessionEvent.DisplayRequested -> {
                 mirror.onDisplayRequested(session, event.msgId, event.request)
@@ -237,7 +258,7 @@ class SessionController(
                 event.metaState.toInt(),
             )
             is SessionEvent.Text -> remote.onText(event.text)
-            is SessionEvent.Clipboard -> clipboard.setText(event.text)
+            is SessionEvent.Clipboard -> clipboard.setText(event.text, event.sensitive)
             is SessionEvent.NotificationDismiss -> {
                 for (key in event.keys) {
                     val dismissed = NotificationRelay.dismiss(key)
@@ -507,7 +528,7 @@ class SessionController(
                     }
                 }
             }
-            is SessionEvent.ControlMessage -> Unit
+            else -> Unit
         }
     }
 
@@ -520,7 +541,9 @@ class SessionController(
         }
         scope.launch {
             try {
-                session.sendSmsConversations(items)
+                session.sendSmsConversations(
+                    items.map { it.copy(displayName = phone.nameOf(it.address)) },
+                )
             } catch (error: Exception) {
                 AndroidLog.w(TAG, "conversation send failed", error)
             }
@@ -549,8 +572,11 @@ class SessionController(
                     val started = SystemClock.elapsedRealtime()
                     session.ping(System.currentTimeMillis().toULong())
                     updateRtt(SystemClock.elapsedRealtime() - started)
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (error: Exception) {
-                    fail(error.message ?: "connection lost")
+                    // A new job: this one is cancelled while the link closes.
+                    scope.launch { lost(session, error.message ?: "connection lost") }
                     return@launch
                 }
             }
@@ -572,6 +598,55 @@ class SessionController(
         }
     } ?: 0L
 
+    /** The live link ended. Return to the same desktop unless it said goodbye. */
+    private suspend fun lost(session: SessionHandle, message: String) {
+        if (handle !== session) {
+            return
+        }
+        val pin = currentPin
+        if (pin == null || closedByPeer) {
+            // Somebody pressed "Disconnect" on the desktop: not an error.
+            currentPin = null
+            stayDisconnected = true
+            closeCurrent()
+            _state.value = ConnectionState.Idle
+            LinkForgeService.stop(appContext)
+            return
+        }
+        AndroidLog.i(TAG, "link lost, reconnecting: $message")
+        // Set this first: the service stops itself on any other state.
+        _state.value = ConnectionState.Connecting(pin.name)
+        closeCurrent()
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch { reconnect(pin, message) }
+    }
+
+    private suspend fun reconnect(pin: Pin, message: String) {
+        val giveUpAt = SystemClock.elapsedRealtime() + RECONNECT_FOR_MS
+        var wait = RECONNECT_FIRST_MS
+        while (SystemClock.elapsedRealtime() < giveUpAt) {
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(RECONNECT_MAX_MS)
+            try {
+                val session = ensureCore().connect(
+                    pin.lastAddress,
+                    pin.lastPort.toUShort(),
+                    pin.fingerprint,
+                    null,
+                )
+                adopt(session, pin.lastAddress, pin.lastPort)
+                AndroidLog.i(TAG, "reconnected")
+                return
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AndroidLog.i(TAG, "reconnect failed: ${error.message}")
+            }
+        }
+        currentPin = null
+        fail(message)
+    }
+
     private suspend fun fail(message: String) {
         closeCurrent()
         _state.value = ConnectionState.Failed(message)
@@ -582,6 +657,7 @@ class SessionController(
     }
 
     private suspend fun closeCurrent() {
+        phone.stop()
         NotificationRelay.setSink(null)
         SmsStore.setSink(null)
         mirror.onSessionClosed()
@@ -602,7 +678,14 @@ class SessionController(
         coreInstance?.let { return it }
         return coreMutex.withLock {
             coreInstance ?: withContext(Dispatchers.IO) {
-                val deviceName = (Build.MODEL ?: "Android").take(64).ifBlank { "Android phone" }
+                // The name the user gave the phone, then the model code.
+                val deviceName = listOf(
+                    Settings.Global.getString(
+                        appContext.contentResolver,
+                        Settings.Global.DEVICE_NAME,
+                    ),
+                    Build.MODEL,
+                ).firstOrNull { !it.isNullOrBlank() }?.take(64) ?: "Android phone"
                 val stored = identityStore.load()
                 val created = if (stored != null) {
                     LinkForgeCore.fromStoredIdentity(
@@ -630,5 +713,11 @@ class SessionController(
     private companion object {
         const val TAG = "LinkForgeSession"
         const val PROBE_INTERVAL_MS = 3_000L
+        const val RECONNECT_FIRST_MS = 1_000L
+        const val RECONNECT_MAX_MS = 20_000L
+        const val RECONNECT_FOR_MS = 15 * 60_000L
+
+        /** Sent by the desktop when its service stops, not its user. */
+        const val REASON_RESTART = "daemon stopped"
     }
 }

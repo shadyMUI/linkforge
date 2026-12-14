@@ -1,0 +1,184 @@
+import { useState } from "react";
+import { disconnect, forgetPhones, muteApp, ping, setClipboard } from "./bridge";
+import { t } from "./i18n";
+import { bytes, clock, Dialog, SectionHead } from "./parts";
+import type { SectionProps } from "./App";
+
+export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
+  const { session, settings, device, status } = snapshot;
+  const [latency, setLatency] = useState<number | null>(null);
+  const [forgetting, setForgetting] = useState(false);
+
+  const details: [string, string][] = [
+    [t.pcName, device.name],
+    [t.address, device.lanAddress ? `${device.lanAddress}:${device.port}` : "—"],
+    [t.pcKey, device.fingerprint],
+  ];
+  if (session) {
+    details.push(
+      [t.phoneKey, session.peerFingerprint],
+      [t.mode, session.tier === "pro" ? "Pro" : "Base"],
+      [t.connectedFor, clock(session.connectedSecs)],
+    );
+  }
+  details.push([t.version, device.version]);
+
+  const shortcuts: [string, string][] = [
+    ["Ctrl + 1 … 6", t.shortcutSections],
+    ["Ctrl + P", t.shortcutScreen],
+    ["F11", t.shortcutFull],
+    ["Ctrl + Shift + B", t.shortcutBack],
+    ["Ctrl + Shift + H", t.shortcutHome],
+    ["Ctrl + Shift + R", t.shortcutRecents],
+  ];
+
+  return (
+    <section className="section narrow">
+      <SectionHead title={t.settings} />
+
+      {session && (
+        <div className="card setting">
+          <div>
+            <h2>{session.peerName}</h2>
+            <p>
+              {status && status.storageFreeBytes > 0
+                ? t.freeSpace(bytes(status.storageFreeBytes))
+                : t.thisPhone}
+              . {t.disconnectHint}
+            </p>
+          </div>
+          <button
+            className="button"
+            disabled={busy === "disconnect"}
+            onClick={() => void run("disconnect", disconnect)}
+          >
+            {t.disconnect}
+          </button>
+        </div>
+      )}
+
+      <div className="card setting">
+        <div>
+          <h2 id="clipboard-title">{t.clipboardTitle}</h2>
+          <p id="clipboard-body">{t.clipboardBody}</p>
+        </div>
+        <button
+          className="switch"
+          role="switch"
+          aria-checked={settings.clipboard}
+          aria-labelledby="clipboard-title"
+          aria-describedby="clipboard-body"
+          disabled={busy === "clipboard"}
+          onClick={() =>
+            void run("clipboard", () => setClipboard(!settings.clipboard))
+          }
+        >
+          <span className="switch-track" aria-hidden="true" />
+          {settings.clipboard ? t.on : t.off}
+        </button>
+      </div>
+
+      <div className="card">
+        <h2>{t.mutedTitle}</h2>
+        {settings.mutedApps.length === 0 ? (
+          <p className="note">{t.mutedNone}</p>
+        ) : (
+          <ul className="rows">
+            {settings.mutedApps.map((app) => (
+              <li key={app.package} className="row">
+                <span className="row-main">
+                  <strong>{app.name}</strong>
+                </span>
+                <button
+                  className="button"
+                  aria-label={t.unmuteApp(app.name)}
+                  onClick={() =>
+                    void run("mute", () => muteApp(app.package, app.name, false))
+                  }
+                >
+                  {t.unmute}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {snapshot.pins > 0 && (
+        <div className="card setting">
+          <div>
+            <h2>{t.forgetTitle}</h2>
+            <p>{t.forgetBody(snapshot.pins)}</p>
+          </div>
+          <button className="button danger" onClick={() => setForgetting(true)}>
+            {t.forget}
+          </button>
+        </div>
+      )}
+
+      <div className="card">
+        <h2>{t.shortcuts}</h2>
+        <dl className="pairs">
+          {shortcuts.map(([keys, text]) => (
+            <div key={keys}>
+              <dt>{text}</dt>
+              <dd>
+                <kbd>{keys}</kbd>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <details className="card">
+        <summary>
+          <h2>{t.technical}</h2>
+          <span>{t.technicalHint}</span>
+        </summary>
+        <dl className="pairs">
+          {details.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd className="selectable">{value}</dd>
+            </div>
+          ))}
+          {session && (
+            <div>
+              <dt>{t.response}</dt>
+              <dd>
+                {latency ?? session.rttMs} ms{" "}
+                <button
+                  className="button quiet"
+                  onClick={() => ping().then(setLatency, fail)}
+                >
+                  {t.test}
+                </button>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </details>
+      <p className="note">{t.privacy}</p>
+
+      {forgetting && (
+        <Dialog title={t.forgetConfirmTitle} onClose={() => setForgetting(false)}>
+          <p>{t.forgetConfirmBody}</p>
+          <footer className="dialog-actions">
+            <button className="button" autoFocus onClick={() => setForgetting(false)}>
+              {t.cancel}
+            </button>
+            <button
+              className="button danger"
+              onClick={() => {
+                setForgetting(false);
+                void run("forget", forgetPhones);
+              }}
+            >
+              {t.forget}
+            </button>
+          </footer>
+        </Dialog>
+      )}
+    </section>
+  );
+}

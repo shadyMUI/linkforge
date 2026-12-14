@@ -5,9 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkforge.app.LinkForgeApp
 import com.linkforge.app.data.Pin
+import com.linkforge.app.session.ConnectionState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /** Survives rotation; owns no Android views. */
 class OnboardingViewModel(application: Application) : AndroidViewModel(application) {
@@ -56,6 +59,21 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
         graph.session.connectPinned(target)
     }
 
+    /** Return to the last desktop when the app opens. */
+    fun connectLast() {
+        val pin = graph.pinStore.all().maxByOrNull { it.pairedAtEpochMs } ?: return
+        if (graph.session.stayDisconnected || !graph.session.state.value.isOffline()) {
+            return
+        }
+        viewModelScope.launch {
+            // Give mDNS a moment: the desktop may have a new address.
+            delay(DISCOVERY_WAIT_MS)
+            if (graph.session.state.value.isOffline()) {
+                connect(pin)
+            }
+        }
+    }
+
     fun disconnect() {
         graph.session.disconnect()
     }
@@ -64,15 +82,18 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
         graph.mirror.stop("stopped on the phone")
     }
 
-    fun pingNow() {
-        graph.session.pingNow()
-    }
-
     fun sendClipboard() {
         graph.session.sendClipboard()
     }
 
     override fun onCleared() {
         graph.discovery.stop()
+    }
+
+    private companion object {
+        const val DISCOVERY_WAIT_MS = 1_500L
+
+        fun ConnectionState.isOffline(): Boolean =
+            this is ConnectionState.Idle || this is ConnectionState.Failed
     }
 }

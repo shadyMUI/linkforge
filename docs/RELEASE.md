@@ -1,17 +1,17 @@
 # Release guide
 
 This file lists the steps to build and ship a LinkForge release. Phase 6 adds
-the release scaffolding. No installer, APK or signed artifact has been built
-yet: this machine has no Tauri CLI, no JDK, no Android SDK and no NDK, and no
-code-signing certificate.
+the release scaffolding. The Windows installer and a debug APK are built and
+run; nothing is signed, because there is no code-signing certificate.
 
 ## Artifacts
 
 | Artifact | Source | Status |
 |---|---|---|
-| Desktop bundle (MSI/NSIS, deb/AppImage) | `apps/desktop/src-tauri` | Not built |
+| Windows installer (NSIS) | `scripts/build-installer.ps1` | Built, unsigned |
+| Linux bundle (deb/AppImage) | `apps/desktop/src-tauri` | Not built |
 | `linkforge-daemon` binary | `crates/desktop-daemon` | Built here (Windows, release) |
-| Android APK | `android/app` | Not built |
+| Android APK | `android/app` | Debug build, installed on a Redmi Note 10S |
 | `linkforge-shell.dex` | `android-shell-server` | Not built |
 
 Version numbers: the workspace and the daemon report `0.1.0`. The Android app

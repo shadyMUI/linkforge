@@ -448,6 +448,22 @@ message MessageUpdate {
   uint32 unread_count = 2;
 }
 
+// Address book search, to start a message or a call from a name.
+message ContactSearchRequest {
+  string query = 1;
+  uint32 limit = 2;              // default 30, max 100
+}
+
+message Contact {
+  string name = 1;
+  string number = 2;
+  string label = 3;              // "Mobile", "Work"... in the phone language
+}
+
+message ContactSearchResponse {
+  repeated Contact contacts = 1;
+}
+
 enum MediaKind {
   MEDIA_KIND_UNSPECIFIED = 0;
   MEDIA_KIND_PHOTO = 1;
@@ -804,6 +820,7 @@ message AppInfo {
   string icon_hash = 5;
   bool is_system = 6;
   bool is_launchable = 7;
+  bytes icon = 8;                // small WebP icon; empty when unknown
 }
 
 message AppCatalogRequest {
@@ -1008,6 +1025,8 @@ message Envelope {
     SendMessageRequest send_message_request = 44;
     SendMessageResponse send_message_response = 45;
     MessageUpdate message_update = 46;
+    ContactSearchRequest contact_search_request = 47;
+    ContactSearchResponse contact_search_response = 48;
 
     // media
     MediaPageRequest media_page_request = 50;

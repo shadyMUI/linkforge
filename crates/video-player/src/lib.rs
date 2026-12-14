@@ -44,6 +44,7 @@ pub mod decode;
 pub mod dnd;
 pub mod input;
 pub mod render;
+pub mod toolbar;
 
 pub use app::{run, PlayerConfig, PlayerError, PlayerStats, PlayerStatsWindow};
 pub use decode::{

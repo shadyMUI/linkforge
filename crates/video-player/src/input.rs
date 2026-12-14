@@ -201,7 +201,13 @@ impl InputMapper {
     }
 
     fn touch(&mut self, action: u8, x: f32, y: f32, now_ms: u32) -> Option<InputPacket> {
-        let (encoder_x, encoder_y) = self.viewport.map(x, y)?;
+        // A press must start on the picture. After that the finger may slide
+        // off it: the phone still needs every move and the final release.
+        let (encoder_x, encoder_y) = if action == ACTION_DOWN {
+            self.viewport.map(x, y)?
+        } else {
+            self.viewport.map_clamped(x, y)?
+        };
         let seq = self.next_seq();
         Some(InputPacket {
             seq,
@@ -521,6 +527,17 @@ mod tests {
         assert!(mapper.pointer_move(500.0, 250.0, 1).is_none());
         assert!(mapper.pointer_up(500.0, 250.0, 2).is_none());
         assert!(mapper.cancel(3).is_none());
+    }
+
+    #[test]
+    fn a_finger_that_leaves_the_picture_is_still_released() {
+        let mut mapper = InputMapper::new(1, viewport(0));
+        assert!(mapper.pointer_down(-50.0, 250.0, 1).is_none());
+        assert!(mapper.pointer_down(500.0, 250.0, 2).is_some());
+        assert!(mapper.pointer_move(500.0, 9_000.0, 3).is_some());
+        let up = mapper.pointer_up(500.0, 9_000.0, 4).unwrap();
+        assert_eq!(up.action, ACTION_UP);
+        assert!(mapper.pointer_move(500.0, 250.0, 5).is_none());
     }
 
     #[test]

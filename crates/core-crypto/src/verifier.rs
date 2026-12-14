@@ -230,6 +230,13 @@ impl PairingAwareClientVerifier {
         }
     }
 
+    /// Forget a pin. The peer needs a new pairing window afterwards.
+    pub fn remove(&self, fingerprint: &Fingerprint) {
+        if let Ok(mut pins) = self.pinned.lock() {
+            pins.retain(|pin| pin != fingerprint);
+        }
+    }
+
     /// Fingerprint offered by the last TLS client, if any.
     #[must_use]
     pub fn seen(&self) -> Option<Fingerprint> {

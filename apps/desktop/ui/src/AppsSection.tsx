@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useState } from "react";
+import { launchApp, listApps, startMirror } from "./bridge";
+import { errorText, locale, t } from "./i18n";
+import { Avatar, Empty, Icon, SectionHead } from "./parts";
+import type { SectionProps } from "./App";
+import type { AppView } from "./types";
+
+// The list is large and changes rarely: keep it while the phone stays the same.
+let cache: { peer: string; apps: AppView[] } | null = null;
+
+export function AppsSection({ snapshot, busy, run }: SectionProps) {
+  const peer = snapshot.session?.peerId ?? "";
+  const [apps, setApps] = useState<AppView[] | null>(
+    cache?.peer === peer ? cache.apps : null,
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const load = useCallback(() => {
+    setProblem(null);
+    listApps().then(
+      (list) => {
+        cache = { peer, apps: list };
+        setApps(list);
+      },
+      (failure) => setProblem(errorText(failure)),
+    );
+  }, [peer]);
+
+  useEffect(() => {
+    if (cache?.peer !== peer) load();
+  }, [peer, load]);
+
+  async function open(app: AppView) {
+    const opened = await run(`app-${app.package}`, () => launchApp(app.package), {
+      text: t.appOpened(app.label),
+    });
+    if (opened && !snapshot.mirror) {
+      await run("screen", startMirror);
+    }
+  }
+
+  const wanted = query.trim().toLocaleLowerCase(locale);
+  const shown = (apps ?? []).filter((app) =>
+    app.label.toLocaleLowerCase(locale).includes(wanted),
+  );
+
+  return (
+    <section className="section">
+      <SectionHead title={t.apps}>
+        <div className="search">
+          <Icon name="search" />
+          <input
+            className="field"
+            type="search"
+            value={query}
+            aria-label={t.searchApps}
+            placeholder={t.searchApps}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+        <button className="button" onClick={load}>
+          <Icon name="refresh" size={18} />
+          {t.refresh}
+        </button>
+      </SectionHead>
+      <p className="note">{t.appsHint}</p>
+      {problem ? (
+        <Empty icon="apps" title={t.failed} hint={problem} />
+      ) : apps === null ? (
+        <p className="note" role="status">
+          {t.loading}
+        </p>
+      ) : shown.length === 0 ? (
+        <Empty icon="apps" title={t.noApps} />
+      ) : (
+        <ul className="app-grid">
+          {shown.map((app) => (
+            <li key={app.package}>
+              <button
+                className="app-tile"
+                aria-label={t.openApp(app.label)}
+                disabled={busy === `app-${app.package}`}
+                onClick={() => void open(app)}
+              >
+                {app.icon ? (
+                  <img src={`data:image/webp;base64,${app.icon}`} alt="" />
+                ) : (
+                  <Avatar name={app.label} />
+                )}
+                <span>{app.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

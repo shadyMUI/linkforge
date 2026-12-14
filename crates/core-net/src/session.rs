@@ -202,6 +202,9 @@ impl Session {
     }
 
     /// Send `SessionEnd` and close the connection.
+    ///
+    /// QUIC drops stream data that is still in flight when it closes, so the
+    /// envelope often gets lost. The close frame carries the reason too.
     pub async fn close(&self, reason: &str) {
         let envelope = Envelope {
             msg_id: 0,
@@ -214,7 +217,7 @@ impl Session {
         };
         let _ = self.control.send(envelope).await;
         self.connection
-            .close(quinn::VarInt::from_u32(0), b"session ended");
+            .close(quinn::VarInt::from_u32(0), reason.as_bytes());
     }
 
     /// Remote socket address.

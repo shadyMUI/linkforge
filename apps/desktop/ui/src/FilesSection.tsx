@@ -1,0 +1,285 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  deleteFile,
+  downloadFile,
+  listFiles,
+  pickFile,
+  renameFile,
+  saveFile,
+  uploadFile,
+} from "./bridge";
+import { errorText, t } from "./i18n";
+import { bytes, date, Dialog, Empty, Icon, SectionHead } from "./parts";
+import type { SectionProps } from "./App";
+import type { FileView } from "./types";
+
+/** Folders above the user's storage, for example `/storage/emulated/0`. */
+const ROOT_DEPTH = 3;
+
+type Step = { kind: "menu" | "rename" | "delete"; file: FileView };
+
+export function FilesSection({
+  snapshot,
+  busy,
+  run,
+  fail,
+  toast,
+}: SectionProps) {
+  const { files, filesPath, filesWritable, filesError } = snapshot;
+  const [step, setStep] = useState<Step | null>(null);
+  const [copying, setCopying] = useState(false);
+  const asked = useRef(false);
+
+  useEffect(() => {
+    if (!asked.current && !filesPath) {
+      asked.current = true;
+      void run("files", () => listFiles(""));
+    }
+  }, [filesPath, run]);
+
+  const parts = filesPath.split("/").filter(Boolean);
+  const crumbs = parts.slice(ROOT_DEPTH).map((name, index) => ({
+    name,
+    path: `/${parts.slice(0, ROOT_DEPTH + index + 1).join("/")}`,
+  }));
+  const root = `/${parts.slice(0, ROOT_DEPTH).join("/")}`;
+  const go = (path: string) => void run("files", () => listFiles(path));
+
+  /** One copy at a time; the result shows as a short message. */
+  async function copy(work: () => Promise<string | null>) {
+    setCopying(true);
+    try {
+      const text = await work();
+      if (text) toast({ text });
+      fail(null);
+    } catch (failure) {
+      fail(failure);
+    } finally {
+      setCopying(false);
+    }
+  }
+
+  const save = (file: FileView, choose: boolean) => {
+    setStep(null);
+    void copy(async () => {
+      const target = choose ? await saveFile(file.name) : "";
+      if (target === null) return null;
+      return t.savedTo(await downloadFile(file.path, target));
+    });
+  };
+
+  const send = () =>
+    void copy(async () => {
+      const picked = await pickFile();
+      if (!picked) return null;
+      const saved = await uploadFile(picked, filesPath);
+      await run("files", () => listFiles(filesPath));
+      return t.fileSent(saved);
+    });
+
+  return (
+    <section className="section">
+      <SectionHead title={t.files}>
+        <button
+          className="button"
+          disabled={busy === "files"}
+          onClick={() => go(filesPath)}
+        >
+          <Icon name="refresh" size={18} />
+          {t.refresh}
+        </button>
+        <button
+          className="button primary"
+          disabled={!filesWritable || !filesPath || copying}
+          onClick={send}
+        >
+          <Icon name="upload" size={18} />
+          {copying ? t.copying : t.sendFile}
+        </button>
+      </SectionHead>
+      <nav className="crumbs" aria-label={t.path}>
+        <button
+          className="button quiet"
+          aria-current={crumbs.length === 0 ? "location" : undefined}
+          onClick={() => go(filesPath ? root : "")}
+        >
+          {t.phoneStorage}
+        </button>
+        {crumbs.map((crumb, index) => (
+          <span key={crumb.path}>
+            <Icon name="chevron" size={16} />
+            <button
+              className="button quiet"
+              aria-current={index === crumbs.length - 1 ? "location" : undefined}
+              onClick={() => go(crumb.path)}
+            >
+              {crumb.name}
+            </button>
+          </span>
+        ))}
+      </nav>
+      {filesError && (
+        <p className="note warn" role="alert">
+          {errorText(filesError)}
+        </p>
+      )}
+      {files.length === 0 ? (
+        <Empty
+          icon="files"
+          title={busy === "files" ? t.loading : t.emptyFolder}
+          hint={busy === "files" ? undefined : t.emptyFolderHint}
+        />
+      ) : (
+        <ul className="rows card">
+          {files.map((file) => (
+            <li key={file.path} className="row">
+              <button
+                className="row-button"
+                onClick={() =>
+                  file.isDir ? go(file.path) : setStep({ kind: "menu", file })
+                }
+              >
+                <span className={file.isDir ? "file-icon folder" : "file-icon"}>
+                  <Icon name={file.isDir ? "files" : "file"} size={24} />
+                </span>
+                <span className="row-main">
+                  <strong>{file.name}</strong>
+                  <span>
+                    {file.isDir ? t.folder : bytes(file.sizeBytes)}
+                    {file.mtimeUnixMs > 0 && `, ${date(file.mtimeUnixMs)}`}
+                  </span>
+                </span>
+              </button>
+              {!file.isDir && (
+                <button
+                  className="icon-button"
+                  aria-label={`${t.saveDownload}: ${file.name}`}
+                  title={t.saveDownload}
+                  disabled={copying}
+                  onClick={() => save(file, false)}
+                >
+                  <Icon name="save" />
+                </button>
+              )}
+              <button
+                className="icon-button"
+                aria-label={t.moreActions(file.name)}
+                title={t.moreActions(file.name)}
+                onClick={() => setStep({ kind: "menu", file })}
+              >
+                <Icon name="more" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {step?.kind === "menu" && (
+        <Dialog title={step.file.name} onClose={() => setStep(null)}>
+          <div className="action-list">
+            {!step.file.isDir && (
+              <>
+                <button disabled={copying} onClick={() => save(step.file, false)}>
+                  <Icon name="save" /> {t.saveDownload}
+                </button>
+                <button disabled={copying} onClick={() => save(step.file, true)}>
+                  <Icon name="files" /> {t.saveAs}
+                </button>
+              </>
+            )}
+            <button onClick={() => setStep({ kind: "rename", file: step.file })}>
+              <Icon name="edit" /> {t.rename}
+            </button>
+            <button
+              className="warn"
+              onClick={() => setStep({ kind: "delete", file: step.file })}
+            >
+              <Icon name="trash" /> {t.delete}
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {step?.kind === "rename" && (
+        <Rename
+          file={step.file}
+          onClose={() => setStep(null)}
+          onRename={(name) => {
+            setStep(null);
+            void run("rename", () => renameFile(step.file.path, name), {
+              text: t.renamed(name),
+            });
+          }}
+        />
+      )}
+      {step?.kind === "delete" && (
+        <Dialog
+          title={t.deleteTitle(step.file.name)}
+          onClose={() => setStep(null)}
+        >
+          <p>{step.file.isDir ? t.deleteFolderBody : t.deleteFileBody}</p>
+          <footer className="dialog-actions">
+            <button className="button" autoFocus onClick={() => setStep(null)}>
+              {t.cancel}
+            </button>
+            <button
+              className="button danger"
+              onClick={() => {
+                setStep(null);
+                void run("delete", () => deleteFile(step.file.path), {
+                  text: t.deleted,
+                });
+              }}
+            >
+              {t.delete}
+            </button>
+          </footer>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function Rename({
+  file,
+  onClose,
+  onRename,
+}: {
+  file: FileView;
+  onClose: () => void;
+  onRename: (name: string) => void;
+}) {
+  const [name, setName] = useState(file.name);
+  const clean = name.trim();
+  return (
+    <Dialog title={t.rename} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (clean && clean !== file.name) onRename(clean);
+        }}
+      >
+        <label className="stacked">
+          {t.newName}
+          <input
+            autoFocus
+            className="field"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <footer className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            {t.cancel}
+          </button>
+          <button
+            type="submit"
+            className="button primary"
+            disabled={!clean || clean === file.name}
+          >
+            {t.rename}
+          </button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}

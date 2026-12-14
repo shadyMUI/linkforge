@@ -14,6 +14,7 @@
 uniffi::setup_scaffolding!();
 
 mod input;
+pub mod phone;
 pub mod video;
 
 use core_crypto::verifier::PinnedServerVerifier;
@@ -499,6 +500,80 @@ pub enum SessionEvent {
         /// Message text; never empty.
         body: String,
     },
+    /// The desktop changed a phone setting or wants it to ring. Answer with
+    /// [`SessionHandle::reply_quick_control`].
+    QuickControlRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// What to change.
+        action: phone::QuickAction,
+        /// New media volume; only for `SetMediaVolume`.
+        volume: u32,
+        /// How long the phone rings; only for `RingStart`. 0 is the default.
+        ring_duration_ms: u32,
+    },
+    /// The desktop pressed a music button.
+    MediaControlRequested {
+        /// What to do.
+        action: phone::MediaAction,
+        /// New position; only for `Seek`.
+        seek_position_ms: u64,
+    },
+    /// The desktop wants the list of apps. Answer with
+    /// [`SessionHandle::reply_apps`].
+    AppListRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+    },
+    /// The desktop wants to open one app. Answer with
+    /// [`SessionHandle::reply_launch_app`].
+    AppLaunchRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// Package name.
+        package: String,
+    },
+    /// The desktop opened the Calls panel. Answer with
+    /// [`SessionHandle::reply_call_log`].
+    CallLogRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// Maximum number of calls to return.
+        limit: u32,
+    },
+    /// The desktop wants to start a call. Answer with
+    /// [`SessionHandle::reply_call_action`].
+    DialRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// Number to call.
+        number: String,
+    },
+    /// The desktop answered, refused or ended a call. Answer with
+    /// [`SessionHandle::reply_call_action`].
+    CallActionRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// Call id from the last call event.
+        call_id: String,
+        /// What to do.
+        action: phone::CallCommand,
+    },
+    /// The desktop searches the address book. Answer with
+    /// [`SessionHandle::reply_contacts`].
+    ContactSearchRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// Part of a name or number; empty for the first contacts.
+        query: String,
+        /// Maximum number of contacts to return.
+        limit: u32,
+    },
+    /// The desktop closed the session on purpose; do not reconnect.
+    PeerClosed {
+        /// Human readable reason.
+        reason: String,
+    },
     /// A control message arrived; `kind` is the protobuf body variant name.
     ControlMessage {
         /// `msg_id` of the incoming envelope.
@@ -967,7 +1042,11 @@ impl SessionHandle {
     }
 
     /// Send the phone clipboard text to the desktop (assisted pull).
-    pub async fn send_clipboard_content(&self, text: String) -> Result<(), LinkError> {
+    pub async fn send_clipboard_content(
+        &self,
+        text: String,
+        sensitive: bool,
+    ) -> Result<(), LinkError> {
         if text.len() > core_proto::MAX_CONTROL_MESSAGE {
             return Err(LinkError::InvalidArgument(
                 "clipboard text is too large".to_owned(),
@@ -986,7 +1065,7 @@ impl SessionHandle {
                         kind: core_proto::ClipboardKind::Text as i32,
                         text,
                         mime: "text/plain".to_owned(),
-                        sensitive: false,
+                        sensitive,
                         captured_at_unix_ms,
                         ..Default::default()
                     },
@@ -1576,6 +1655,12 @@ impl SessionHandle {
             return;
         };
         handle.spawn(input::pump(Arc::clone(&session), Arc::clone(&listener)));
+        let closed_session = Arc::clone(&session);
+        let closed_listener = Arc::clone(&listener);
+        handle.spawn(async move {
+            let cause = closed_session.connection.closed().await;
+            closed_listener.on_event(closed_event(&cause));
+        });
         handle.spawn(async move {
             loop {
                 match events.recv().await {
@@ -1588,12 +1673,7 @@ impl SessionHandle {
                         listener.on_event(session_event(envelope));
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {
-                        listener.on_event(SessionEvent::Disconnected {
-                            reason: "control channel closed".to_owned(),
-                        });
-                        break;
-                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
                 if events.is_empty() && session.control.is_closed() {
                     break;
@@ -1651,8 +1731,28 @@ fn pong_reply(envelope: &core_proto::Envelope) -> Option<core_proto::Envelope> {
     })
 }
 
+/// Tell a peer that closed on purpose from a link that broke.
+fn closed_event(cause: &quinn::ConnectionError) -> SessionEvent {
+    match cause {
+        quinn::ConnectionError::ApplicationClosed(close)
+            if close.reason.as_ref() != b"control channel closed" =>
+        {
+            SessionEvent::PeerClosed {
+                reason: String::from_utf8_lossy(&close.reason).into_owned(),
+            }
+        }
+        other => SessionEvent::Disconnected {
+            reason: other.to_string(),
+        },
+    }
+}
+
 fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
     use core_proto::envelope::Body;
+    let envelope = match phone::phone_event(envelope) {
+        Ok(event) => return event,
+        Err(envelope) => envelope,
+    };
     match envelope.body {
         Some(Body::DisplaySessionRequest(request)) => SessionEvent::DisplayRequested {
             msg_id: envelope.msg_id,
@@ -1675,17 +1775,15 @@ fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
             session_id: end.session_id,
             reason: end.reason,
         },
-        Some(Body::ClipboardPush(push))
-            if push.kind == core_proto::ClipboardKind::Text as i32 =>
-        {
+        Some(Body::ClipboardPush(push)) if push.kind == core_proto::ClipboardKind::Text as i32 => {
             SessionEvent::Clipboard {
                 text: push.text,
                 sensitive: push.sensitive,
             }
         }
-        Some(Body::NotificationDismiss(request)) => SessionEvent::NotificationDismiss {
-            keys: request.keys,
-        },
+        Some(Body::NotificationDismiss(request)) => {
+            SessionEvent::NotificationDismiss { keys: request.keys }
+        }
         Some(Body::NotificationReply(request)) => SessionEvent::NotificationReply {
             key: request.key,
             action_index: request.action_index,
@@ -1760,6 +1858,7 @@ fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
             data: chunk.data,
             last: chunk.last,
         },
+        Some(Body::SessionEnd(end)) => SessionEvent::PeerClosed { reason: end.reason },
         Some(Body::VideoAdaptRequest(adapt)) => SessionEvent::VideoAdapt {
             bitrate_kbps: adapt.bitrate_kbps,
             max_fps: adapt.max_fps,
@@ -1822,6 +1921,8 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::SendMessageRequest(_) => "SendMessageRequest",
         Body::SendMessageResponse(_) => "SendMessageResponse",
         Body::MessageUpdate(_) => "MessageUpdate",
+        Body::ContactSearchRequest(_) => "ContactSearchRequest",
+        Body::ContactSearchResponse(_) => "ContactSearchResponse",
         Body::MediaPageRequest(_) => "MediaPageRequest",
         Body::MediaPageResponse(_) => "MediaPageResponse",
         Body::ThumbnailRequest(_) => "ThumbnailRequest",
@@ -2066,9 +2167,7 @@ mod tests {
             }),
             6,
         )) {
-            SessionEvent::MediaPageRequested {
-                msg_id, limit, ..
-            } => {
+            SessionEvent::MediaPageRequested { msg_id, limit, .. } => {
                 assert_eq!(msg_id, 6);
                 assert_eq!(limit, 60);
             }
@@ -2210,6 +2309,30 @@ mod tests {
         assert!(discovery.peers().is_empty());
         discovery.stop();
         assert!(discovery.peers().is_empty());
+    }
+
+    #[test]
+    fn a_wanted_close_is_not_a_broken_link() {
+        let close = |reason: &'static [u8]| {
+            closed_event(&quinn::ConnectionError::ApplicationClosed(
+                quinn::ApplicationClose {
+                    error_code: 0u32.into(),
+                    reason: reason.into(),
+                },
+            ))
+        };
+        assert!(matches!(
+            close(b"desktop requested"),
+            SessionEvent::PeerClosed { reason } if reason == "desktop requested"
+        ));
+        assert!(matches!(
+            close(b"control channel closed"),
+            SessionEvent::Disconnected { .. }
+        ));
+        assert!(matches!(
+            closed_event(&quinn::ConnectionError::TimedOut),
+            SessionEvent::Disconnected { .. }
+        ));
     }
 
     #[test]

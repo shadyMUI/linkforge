@@ -1,8 +1,5 @@
 package com.linkforge.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -19,129 +15,78 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.linkforge.app.R
 
-/** Lists the runtime permissions the app still needs. */
+/** One thing the user can allow, with the action that asks for it. */
+data class PermissionItem(
+    val title: String,
+    val body: String,
+    val granted: Boolean,
+    val onAllow: () -> Unit,
+)
+
+/**
+ * Lists what LinkForge still needs, one row and one button per feature.
+ * Granted rows disappear, so the list shrinks while the user works on it.
+ */
 @Composable
-fun PermissionChecklist(
-    cameraGranted: Boolean,
-    notificationsGranted: Boolean,
-    notificationAccessGranted: Boolean,
-    smsGranted: Boolean,
-    photosGranted: Boolean,
-    filesGranted: Boolean,
-    onRequest: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
-    onOpenFilesAccess: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val missing =
-        !cameraGranted || !notificationsGranted || !notificationAccessGranted ||
-            !smsGranted || !photosGranted || !filesGranted
-    if (!missing) {
+fun PermissionChecklist(items: List<PermissionItem>, modifier: Modifier = Modifier) {
+    val missing = items.filterNot { it.granted }
+    if (missing.isEmpty()) {
         return
     }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Permissions",
+                text = stringResource(R.string.permissions_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.size(12.dp))
-            PermissionRow(
-                title = stringResource(R.string.camera_title),
-                body = stringResource(R.string.camera_body),
-                granted = cameraGranted,
+            Text(
+                text = stringResource(R.string.permissions_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
             )
-            Spacer(modifier = Modifier.size(12.dp))
-            PermissionRow(
-                title = stringResource(R.string.notifications_title),
-                body = stringResource(R.string.notifications_body),
-                granted = notificationsGranted,
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            PermissionRow(
-                title = stringResource(R.string.notification_access_title),
-                body = stringResource(R.string.notification_access_body),
-                granted = notificationAccessGranted,
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            PermissionRow(
-                title = stringResource(R.string.sms_title),
-                body = stringResource(R.string.sms_body),
-                granted = smsGranted,
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            PermissionRow(
-                title = stringResource(R.string.photos_title),
-                body = stringResource(R.string.photos_body),
-                granted = photosGranted,
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            PermissionRow(
-                title = stringResource(R.string.files_title),
-                body = stringResource(R.string.files_body),
-                granted = filesGranted,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onRequest) {
-                    Text(stringResource(R.string.grant_button))
-                }
-                TextButton(onClick = onOpenFilesAccess) {
-                    Text(stringResource(R.string.files_button))
-                }
-                TextButton(onClick = onOpenNotificationAccess) {
-                    Text(stringResource(R.string.notification_access_button))
-                }
+            missing.forEach { item ->
+                Spacer(modifier = Modifier.size(16.dp))
+                PermissionRow(item)
             }
         }
     }
 }
 
 @Composable
-private fun PermissionRow(title: String, body: String, granted: Boolean) {
+private fun PermissionRow(item: PermissionItem) {
+    val state = stringResource(R.string.permission_off)
     Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.Start,
-        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().semantics { stateDescription = state },
     ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 5.dp)
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(
-                    if (granted) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.secondary
-                    },
-                ),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = item.title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = body,
+                text = item.body,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        TextButton(onClick = item.onAllow) {
+            Text(stringResource(R.string.allow_button))
         }
     }
 }

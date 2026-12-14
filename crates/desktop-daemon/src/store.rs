@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 const SERVICE: &str = "linkforge-daemon";
 const IDENTITY_SLOT: &str = "identity";
 const PINS_SLOT: &str = "pins";
+const SETTINGS_SLOT: &str = "settings";
 
 /// One paired phone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +32,34 @@ pub struct PinRecord {
     pub last_address: String,
     /// Last successful UDP port.
     pub last_port: u16,
+}
+
+/// One app whose notifications stay hidden on this desktop.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MutedApp {
+    /// Package name.
+    pub package: String,
+    /// App name, for the list in the settings.
+    pub name: String,
+}
+
+/// Choices the user made on this desktop.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    /// Send text copied here to the phone, and accept text from it.
+    pub clipboard: bool,
+    /// Apps whose notifications stay hidden.
+    pub muted_apps: Vec<MutedApp>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            clipboard: true,
+            muted_apps: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -145,6 +174,25 @@ impl Store {
         self.put(PINS_SLOT, "pins.json", &serde_json::to_string(pins)?)
     }
 
+    /// Load the desktop settings; a missing value means the defaults.
+    pub fn load_settings(&self) -> Result<Settings, StoreError> {
+        match self.get(SETTINGS_SLOT, "settings.json")? {
+            None => Ok(Settings::default()),
+            Some(raw) => {
+                serde_json::from_str(&raw).map_err(|err| StoreError::Corrupt(err.to_string()))
+            }
+        }
+    }
+
+    /// Replace the desktop settings.
+    pub fn save_settings(&self, settings: &Settings) -> Result<(), StoreError> {
+        self.put(
+            SETTINGS_SLOT,
+            "settings.json",
+            &serde_json::to_string(settings)?,
+        )
+    }
+
     fn get(&self, slot: &str, file: &str) -> Result<Option<String>, StoreError> {
         match &self.backend {
             Backend::Keyring => {
@@ -224,5 +272,21 @@ mod tests {
         };
         store.save_pins(std::slice::from_ref(&pin)).unwrap();
         assert_eq!(store.load_pins().unwrap(), vec![pin]);
+    }
+
+    #[test]
+    fn settings_start_with_defaults_and_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().to_path_buf()).unwrap();
+        assert_eq!(store.load_settings().unwrap(), Settings::default());
+        let settings = Settings {
+            clipboard: false,
+            muted_apps: vec![MutedApp {
+                package: "com.example".to_owned(),
+                name: "Example".to_owned(),
+            }],
+        };
+        store.save_settings(&settings).unwrap();
+        assert_eq!(store.load_settings().unwrap(), settings);
     }
 }

@@ -1,10 +1,10 @@
 # Confronto e piano di lavoro
 
-Data: 13 dicembre 2026. Unisce [lo studio su Phone Link](01-microsoft-phone-link.md) e [quello su Apple](02-apple-design.md) con lo stato reale del codice di LinkForge.
+Data: 13 dicembre 2026, tabella delle funzioni aggiornata il 14 dicembre. Unisce [lo studio su Phone Link](01-microsoft-phone-link.md) e [quello su Apple](02-apple-design.md) con lo stato reale del codice di LinkForge.
 
-## Perché oggi LinkForge è difficile da capire
+## Perché la vecchia interfaccia era difficile da capire
 
-Verificato nel codice di `apps/desktop/ui/src`:
+Verificato nel codice di `apps/desktop/ui/src` prima della nuova interfaccia:
 
 | Problema | Dove | Regola violata |
 |---|---|---|
@@ -19,27 +19,27 @@ Verificato nel codice di `apps/desktop/ui/src`:
 
 ## Funzioni a confronto
 
-Legenda: ✅ presente, 🟡 parziale, ❌ assente.
+Legenda: ✅ presente e provato, 🧪 scritto ma non ancora provato dal vivo, 🟡 parziale, ❌ assente.
 
 | Funzione | Phone Link | LinkForge | Protocollo già pronto |
 |---|---|---|---|
 | Schermo del telefono | ✅ modelli selezionati | ✅ | Sì |
 | Trascinare file nello specchio | ✅ modelli selezionati | ✅ dal 13 dicembre, arrivano in Download; prima venivano scartati | Sì |
-| Pulsanti Indietro, Home, Recenti | ✅ | 🟡 mouse e scorciatoie; mancano i pulsanti visibili | Sì |
+| Pulsanti Indietro, Home, Recenti | ✅ | 🧪 barra sotto lo schermo, più mouse e scorciatoie | Sì |
 | Notifiche con risposta | ✅ | ✅ | Sì |
-| Cancella tutte, silenzia app | ✅ | ❌ | In parte |
+| Cancella tutte, silenzia app | ✅ | 🧪 | Sì |
 | Leggere e rispondere agli SMS | ✅ | ✅ | Sì |
-| Nuovo messaggio da un contatto | ✅ | ❌ | Manca la ricerca contatti |
+| Nuovo messaggio da un contatto | ✅ | 🧪 serve il permesso Contatti | Sì, ricerca contatti aggiunta |
 | Foto: vedere e salvare | ✅ | ✅ | Sì |
 | File: sfogliare, inviare, rinominare, eliminare | ✅ | ✅ | Sì |
-| Batteria, Wi-Fi, suoneria | ✅ | ❌ | Sì |
-| Non disturbare e suoneria | ✅ | ❌ | Sì |
-| Fai squillare il telefono | Non trovato negli articoli letti | ❌ | Sì |
-| Controlli musicali | ✅ | ❌ | Sì |
-| Aprire una singola app | ✅ modelli selezionati | ❌ | Sì |
-| Cronologia chiamate, chiama, rispondi | ✅ | ❌ | Sì |
+| Batteria, Wi-Fi, suoneria | ✅ | ✅ | Sì |
+| Non disturbare e suoneria | ✅ | ✅ | Sì |
+| Fai squillare il telefono | Non trovato negli articoli letti | 🧪 | Sì |
+| Controlli musicali | ✅ | 🧪 | Sì |
+| Aprire una singola app | ✅ modelli selezionati | ✅ sullo schermo duplicato | Sì |
+| Cronologia chiamate, chiama, rispondi | ✅ | 🧪 serve il permesso Chiamate | Sì |
 | Audio delle chiamate sul PC | ✅ Bluetooth | ❌ esiste un modulo non collegato | In parte |
-| Appunti condivisi | ✅ con interruttore | 🟡 senza interruttore, copia anche le password | Sì |
+| Appunti condivisi | ✅ con interruttore | ✅ con interruttore; salta i contenuti segnati come segreti | Sì |
 | Avvio automatico | Non trovato negli articoli letti | 🟡 incluso nel nuovo installer | Non serve |
 | Fotocamera come webcam | ✅ | ❌ | No |
 | Hotspot immediato | ✅ marche selezionate | ❌ | No |

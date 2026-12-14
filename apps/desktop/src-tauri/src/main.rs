@@ -42,6 +42,20 @@ fn main() {
             bridge::upload_file,
             bridge::pick_file,
             bridge::ping,
+            bridge::send_new_sms,
+            bridge::clear_notifications,
+            bridge::mute_app,
+            bridge::quick_control,
+            bridge::media_control,
+            bridge::launch_app,
+            bridge::dial,
+            bridge::call_action,
+            bridge::phone_key,
+            bridge::set_clipboard,
+            bridge::forget_phones,
+            bridge::list_apps,
+            bridge::call_log,
+            bridge::search_contacts,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

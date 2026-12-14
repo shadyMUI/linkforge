@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import android.util.Log
 
 /**
@@ -22,14 +23,21 @@ class ClipboardBridge(context: Context) {
     private val handler = Handler(Looper.getMainLooper())
 
     /** Write text on the main thread; safe from any session callback. */
-    fun setText(text: String) {
+    fun setText(text: String, sensitive: Boolean) {
         if (text.isEmpty()) {
             return
         }
         handler.post {
             try {
                 val manager = appContext.getSystemService(ClipboardManager::class.java)
-                manager.setPrimaryClip(ClipData.newPlainText(LABEL, text))
+                val clip = ClipData.newPlainText(LABEL, text)
+                if (sensitive) {
+                    // Android then hides the text in its clipboard preview.
+                    clip.description.extras = PersistableBundle().apply {
+                        putBoolean(SENSITIVE, true)
+                    }
+                }
+                manager.setPrimaryClip(clip)
             } catch (error: RuntimeException) {
                 Log.w(TAG, "clipboard write failed", error)
             }
@@ -56,7 +64,19 @@ class ClipboardBridge(context: Context) {
         null
     }
 
+    /** True when the app that copied the text marked it as a secret. */
+    fun isSensitive(): Boolean = try {
+        appContext.getSystemService(ClipboardManager::class.java)
+            .primaryClipDescription
+            ?.extras
+            ?.getBoolean(SENSITIVE, false) ?: false
+    } catch (error: RuntimeException) {
+        false
+    }
+
     private companion object {
+        /** `ClipDescription.EXTRA_IS_SENSITIVE`, readable before Android 13 too. */
+        const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
         const val TAG = "LinkForgeClipboard"
         const val LABEL = "LinkForge"
     }

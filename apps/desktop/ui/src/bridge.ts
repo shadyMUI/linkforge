@@ -1,5 +1,17 @@
-import { invoke } from "@tauri-apps/api/core";
-import type { Snapshot } from "./types";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import type { AppView, CallLogView, ContactView, Snapshot } from "./types";
+
+/** Calls the desktop shell. `npm run dev` in a browser uses sample data. */
+async function invoke<T>(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<T> {
+  if (import.meta.env.DEV && !isDesktop()) {
+    const { sampleInvoke } = await import("./sample");
+    return sampleInvoke(command, args) as T;
+  }
+  return tauriInvoke<T>(command, args);
+}
 
 /** True inside the Tauri webview; false in a plain browser tab. */
 export function isDesktop(): boolean {
@@ -114,4 +126,82 @@ export function replyNotification(
   text: string,
 ): Promise<Snapshot> {
   return invoke<Snapshot>("reply_notification", { key, actionIndex, text });
+}
+
+export function sendNewSms(number: string, body: string): Promise<Snapshot> {
+  return invoke<Snapshot>("send_new_sms", { number, body });
+}
+
+export function clearNotifications(): Promise<Snapshot> {
+  return invoke<Snapshot>("clear_notifications");
+}
+
+export function muteApp(
+  packageName: string,
+  name: string,
+  muted: boolean,
+): Promise<Snapshot> {
+  return invoke<Snapshot>("mute_app", { package: packageName, name, muted });
+}
+
+export type QuickAction =
+  | "dnd_on"
+  | "dnd_off"
+  | "ringer_silent"
+  | "ringer_vibrate"
+  | "ringer_normal"
+  | "ring_start"
+  | "ring_stop"
+  | "volume";
+
+export function quickControl(
+  action: QuickAction,
+  volume = 0,
+): Promise<Snapshot> {
+  return invoke<Snapshot>("quick_control", { action, volume });
+}
+
+export function mediaControl(
+  action: "play" | "pause" | "next" | "previous" | "seek",
+  positionMs = 0,
+): Promise<Snapshot> {
+  return invoke<Snapshot>("media_control", { action, positionMs });
+}
+
+export function listApps(): Promise<AppView[]> {
+  return invoke<AppView[]>("list_apps");
+}
+
+export function launchApp(packageName: string): Promise<Snapshot> {
+  return invoke<Snapshot>("launch_app", { package: packageName });
+}
+
+export function callLog(): Promise<CallLogView[]> {
+  return invoke<CallLogView[]>("call_log");
+}
+
+export function dial(number: string): Promise<Snapshot> {
+  return invoke<Snapshot>("dial", { number });
+}
+
+export function callAction(
+  action: "answer" | "reject" | "hang_up",
+): Promise<Snapshot> {
+  return invoke<Snapshot>("call_action", { action });
+}
+
+export function searchContacts(query: string): Promise<ContactView[]> {
+  return invoke<ContactView[]>("search_contacts", { query });
+}
+
+export function phoneKey(key: "back" | "home" | "recents"): Promise<Snapshot> {
+  return invoke<Snapshot>("phone_key", { key });
+}
+
+export function setClipboard(enabled: boolean): Promise<Snapshot> {
+  return invoke<Snapshot>("set_clipboard", { enabled });
+}
+
+export function forgetPhones(): Promise<Snapshot> {
+  return invoke<Snapshot>("forget_phones");
 }

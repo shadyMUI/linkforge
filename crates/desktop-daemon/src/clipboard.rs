@@ -30,12 +30,18 @@ pub struct ClipboardWatcher {
 impl ClipboardWatcher {
     /// Start watching. Returns `None` when the clipboard cannot be opened;
     /// mirroring and input continue without clipboard sync.
-    pub fn start(session: Arc<Session>, runtime: tokio::runtime::Handle) -> Option<Self> {
+    ///
+    /// Nothing is read or sent while `enabled` is false.
+    pub fn start(
+        session: Arc<Session>,
+        runtime: tokio::runtime::Handle,
+        enabled: Arc<AtomicBool>,
+    ) -> Option<Self> {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_thread = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
             .name("linkforge-clipboard".to_owned())
-            .spawn(move || watch(session, runtime, stop_thread))
+            .spawn(move || watch(session, runtime, stop_thread, enabled))
             .map_err(|error| {
                 tracing::warn!(%error, "cannot start the clipboard watcher");
             })
@@ -56,7 +62,41 @@ impl Drop for ClipboardWatcher {
     }
 }
 
-fn watch(session: Arc<Session>, runtime: tokio::runtime::Handle, stop: Arc<AtomicBool>) {
+/// True when the app that filled the clipboard asked programs like this one to
+/// leave it alone. Password managers set these formats.
+#[cfg(windows)]
+fn is_secret() -> bool {
+    use windows::core::w;
+    use windows::Win32::System::DataExchange::{
+        IsClipboardFormatAvailable, RegisterClipboardFormatW,
+    };
+
+    [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
+        w!("Clipboard Viewer Ignore"),
+    ]
+    .into_iter()
+    .any(|name| {
+        // SAFETY: `name` is a static, null-terminated UTF-16 string. Both calls
+        // only read it; neither opens nor changes the clipboard.
+        unsafe {
+            let format = RegisterClipboardFormatW(name);
+            format != 0 && IsClipboardFormatAvailable(format).is_ok()
+        }
+    })
+}
+
+#[cfg(not(windows))]
+fn is_secret() -> bool {
+    false
+}
+
+fn watch(
+    session: Arc<Session>,
+    runtime: tokio::runtime::Handle,
+    stop: Arc<AtomicBool>,
+    enabled: Arc<AtomicBool>,
+) {
     let mut clipboard = match arboard::Clipboard::new() {
         Ok(clipboard) => clipboard,
         Err(error) => {
@@ -67,10 +107,18 @@ fn watch(session: Arc<Session>, runtime: tokio::runtime::Handle, stop: Arc<Atomi
     // Do not overwrite the phone clipboard with whatever was copied before
     // the session started; only new copies travel.
     let mut last: Option<String> = clipboard.get_text().ok().filter(|text| !text.is_empty());
+    let mut was_enabled = enabled.load(Ordering::Relaxed);
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(POLL_INTERVAL);
         if stop.load(Ordering::Relaxed) {
             break;
+        }
+        if !enabled.load(Ordering::Relaxed) {
+            was_enabled = false;
+            continue;
+        }
+        if is_secret() {
+            continue;
         }
         let text = match clipboard.get_text() {
             Ok(text) => text,
@@ -80,6 +128,12 @@ fn watch(session: Arc<Session>, runtime: tokio::runtime::Handle, stop: Arc<Atomi
             }
         };
         if text.is_empty() || text.len() > MAX_CLIPBOARD_BYTES {
+            continue;
+        }
+        if !was_enabled {
+            // Text copied while sharing was off stays on this desktop.
+            was_enabled = true;
+            last = Some(text);
             continue;
         }
         if last.as_deref() == Some(text.as_str()) {

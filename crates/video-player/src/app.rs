@@ -12,7 +12,8 @@ use crate::input::{
     android_keycode, is_text_key, shortcut_keycode, InputEvent, InputMapper, InputSink, KeyInput,
     Viewport, META_ALT_ON, META_CTRL_ON, META_META_ON, META_SHIFT_ON,
 };
-use crate::render::{RenderError, Renderer};
+use crate::render::{BarState, RenderError, Renderer};
+use crate::toolbar::{self, Bar, Button, BUTTONS};
 use core_proto::dataplane::{video_flags, VideoConfig};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -26,7 +27,7 @@ use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, W
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
-use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
+use winit::window::{CursorIcon, Fullscreen, Window, WindowId, WindowLevel};
 
 /// Receive times kept for frames not yet presented (two seconds at 60 fps).
 const MAX_TRACKED_ARRIVALS: usize = 120;
@@ -70,6 +71,18 @@ fn window_command(key: &Key, modifiers: ModifiersState) -> Option<WindowCommand>
         "r" => Some(WindowCommand::Navigate(KEYCODE_APP_SWITCH)),
         "t" => Some(WindowCommand::AlwaysOnTop),
         _ => None,
+    }
+}
+
+impl From<Button> for WindowCommand {
+    fn from(button: Button) -> Self {
+        match button {
+            Button::Back => WindowCommand::Navigate(KEYCODE_BACK),
+            Button::Home => WindowCommand::Navigate(KEYCODE_HOME),
+            Button::Recents => WindowCommand::Navigate(KEYCODE_APP_SWITCH),
+            Button::KeepOnTop => WindowCommand::AlwaysOnTop,
+            Button::Fullscreen => WindowCommand::Fullscreen,
+        }
     }
 }
 
@@ -284,6 +297,11 @@ struct PlayerApp {
     pending_drops: Vec<std::path::PathBuf>,
     shown_notice: Option<String>,
     always_on_top: bool,
+    /// Button of the bar under the mouse.
+    hovered: Option<Button>,
+    /// Button of the bar that the mouse went down on.
+    pressed_button: Option<Button>,
+    italian: bool,
     /// Receive time per pts, until the frame is presented.
     arrivals: VecDeque<(u64, Instant)>,
     presented_pts: Option<u64>,
@@ -337,6 +355,9 @@ impl PlayerApp {
             gate: PtsGate::default(),
             shown_notice: None,
             always_on_top: false,
+            hovered: None,
+            pressed_button: None,
+            italian: toolbar::italian(),
             pending_drops: Vec::new(),
             arrivals: VecDeque::new(),
             presented_pts: None,
@@ -359,15 +380,28 @@ impl PlayerApp {
         self.started.elapsed().as_millis() as u32
     }
 
-    fn viewport(&self) -> Viewport {
-        let (window_width, window_height) = self
+    /// Place of the bar in the window.
+    ///
+    /// It follows the surface and not the window: while the user resizes, the
+    /// two differ for a moment, and a GPU viewport must fit the surface.
+    fn bar(&self) -> Bar {
+        let factor = self
             .window
             .as_ref()
-            .map(|window| {
-                let size = window.inner_size();
-                (size.width as f32, size.height as f32)
-            })
-            .unwrap_or((self.config.width as f32, self.config.height as f32));
+            .map_or(1.0, |window| window.scale_factor() as f32);
+        let (width, height) = self
+            .surface_config
+            .as_ref()
+            .map_or((self.config.width, self.config.height), |config| {
+                (config.width, config.height)
+            });
+        Bar::new(width as f32, height as f32, factor)
+    }
+
+    /// The picture fills the window above the bar.
+    fn viewport(&self) -> Viewport {
+        let bar = self.bar();
+        let (window_width, window_height) = (bar.width, bar.top);
         let (video_width, video_height, rotation) =
             self.video_config
                 .as_ref()
@@ -452,6 +486,12 @@ impl PlayerApp {
         let mut config = surface
             .get_default_config(&adapter, width, height)
             .ok_or(RenderError::UnsupportedSurface)?;
+        // The shader writes display-ready values. A plain format keeps them; an
+        // sRGB format would encode them twice and wash the colours out.
+        let plain = config.format.remove_srgb_suffix();
+        if surface.get_capabilities(&adapter).formats.contains(&plain) {
+            config.format = plain;
+        }
         config.present_mode = wgpu::PresentMode::AutoNoVsync;
         config.desired_maximum_frame_latency = 1;
         surface.configure(&device, &config);
@@ -502,6 +542,7 @@ impl PlayerApp {
     }
 
     fn run_command(&mut self, command: WindowCommand) {
+        self.dirty = true;
         match command {
             WindowCommand::Navigate(keycode) => self.press_key(keycode),
             WindowCommand::Fullscreen => {
@@ -525,9 +566,12 @@ impl PlayerApp {
         }
     }
 
-    /// Put the current notice after the window title.
+    /// Put the button under the mouse, or the current notice, in the title.
     fn update_title(&mut self) {
-        let notice = self.config.notice.get();
+        let notice = match self.hovered {
+            Some(button) => Some(button.label(self.italian).to_owned()),
+            None => self.config.notice.get(),
+        };
         if notice == self.shown_notice {
             return;
         }
@@ -542,6 +586,10 @@ impl PlayerApp {
 
     fn on_cursor_moved(&mut self, x: f32, y: f32) {
         self.cursor = (x, y);
+        let hovered = self.bar().hit(x, y);
+        if hovered != self.hovered {
+            self.set_hovered(hovered);
+        }
         let viewport = self.viewport();
         self.mapper.set_viewport(viewport);
         if let Some(packet) = self.mapper.pointer_move(x, y, self.now_ms()) {
@@ -549,9 +597,36 @@ impl PlayerApp {
         }
     }
 
+    fn set_hovered(&mut self, hovered: Option<Button>) {
+        self.hovered = hovered;
+        self.dirty = true;
+        if let Some(window) = &self.window {
+            window.set_cursor(if hovered.is_some() {
+                CursorIcon::Pointer
+            } else {
+                CursorIcon::Default
+            });
+        }
+    }
+
     fn on_mouse_input(&mut self, state: ElementState, button: MouseButton) {
         let (x, y) = self.cursor;
         let now = self.now_ms();
+        if button == MouseButton::Left {
+            // A button works when the mouse goes down and up on it.
+            if state == ElementState::Pressed && self.bar().contains(y) {
+                self.pressed_button = self.hovered;
+                return;
+            }
+            if let Some(pressed) = self.pressed_button.take() {
+                if state == ElementState::Released {
+                    if self.hovered == Some(pressed) {
+                        self.run_command(pressed.into());
+                    }
+                    return;
+                }
+            }
+        }
         match button {
             MouseButton::Left => {
                 let packet = if state == ElementState::Pressed {
@@ -787,6 +862,19 @@ impl PlayerApp {
             .as_ref()
             .map_or(0, |config| config.rotation_quarter_turns);
         let screen_off = self.last_flags & video_flags::SCREEN_OFF != 0;
+        let fullscreen = self
+            .window
+            .as_ref()
+            .is_some_and(|window| window.fullscreen().is_some());
+        let bar = BarState {
+            bar: self.bar(),
+            hovered: self.hovered,
+            active: BUTTONS.map(|button| match button {
+                Button::KeepOnTop => self.always_on_top,
+                Button::Fullscreen => fullscreen,
+                Button::Back | Button::Home | Button::Recents => false,
+            }),
+        };
 
         let (Some(surface), Some(device), Some(queue), Some(surface_config)) = (
             &self.surface,
@@ -818,7 +906,7 @@ impl PlayerApp {
         let view = surface_frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        renderer.render(device, queue, &view, letterbox, rotation, screen_off);
+        renderer.render(device, queue, &view, letterbox, rotation, screen_off, &bar);
         queue.present(surface_frame);
         self.record_presented();
     }
@@ -864,7 +952,7 @@ impl PlayerApp {
     }
 }
 
-/// Initial window size and position: the video size, shrunk to fit 90 % of
+/// Initial window size and position: the video size and the bar, shrunk to fit 90 % of
 /// the primary monitor with the same aspect ratio, centred on it. A phone
 /// screen is taller than most desktop monitors, and Windows would otherwise
 /// clip only the height.
@@ -874,15 +962,18 @@ fn fit_to_monitor(
     height: f64,
 ) -> (LogicalSize<f64>, Option<LogicalPosition<f64>>) {
     let Some(monitor) = monitor else {
-        return (LogicalSize::new(width, height), None);
+        return (LogicalSize::new(width, height + toolbar::HEIGHT), None);
     };
     let factor = monitor.scale_factor();
     let available = monitor.size().to_logical::<f64>(factor);
     let origin = monitor.position().to_logical::<f64>(factor);
     let scale = (available.width * 0.9 / width)
-        .min(available.height * 0.9 / height)
+        .min((available.height * 0.9 - toolbar::HEIGHT) / height)
         .min(1.0);
-    let size = LogicalSize::new((width * scale).round(), (height * scale).round());
+    let size = LogicalSize::new(
+        (width * scale).round(),
+        (height * scale).round() + toolbar::HEIGHT,
+    );
     let position = LogicalPosition::new(
         origin.x + (available.width - size.width) / 2.0,
         origin.y + (available.height - size.height) / 2.0,
@@ -945,6 +1036,7 @@ impl ApplicationHandler for PlayerApp {
             WindowEvent::CursorMoved { position, .. } => {
                 self.on_cursor_moved(position.x as f32, position.y as f32);
             }
+            WindowEvent::CursorLeft { .. } if self.hovered.is_some() => self.set_hovered(None),
             WindowEvent::MouseInput { state, button, .. } => {
                 self.on_mouse_input(state, button);
             }
@@ -964,6 +1056,7 @@ impl ApplicationHandler for PlayerApp {
             WindowEvent::DroppedFile(path) => self.pending_drops.push(path),
             WindowEvent::HoveredFileCancelled => self.pending_drops.clear(),
             WindowEvent::Focused(false) => {
+                self.pressed_button = None;
                 self.end_pinch();
                 self.modifiers = ModifiersState::empty();
                 if let Some(packet) = self.mapper.cancel(self.now_ms()) {

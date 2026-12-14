@@ -8,13 +8,11 @@
     <string name="scan_button">Scan QR code</string>
 
     <string name="known_title">Known desktops</string>
-    <string name="known_empty">No pinned desktops yet. Pair once with a QR code.</string>
     <string name="discovered_title">Found on this network</string>
     <string name="discovered_note">Scan a desktop’s QR code once to pin it. Discovery alone never pairs.</string>
 
     <string name="connect_button">Connect</string>
     <string name="disconnect_button">Disconnect</string>
-    <string name="ping_button">Test latency</string>
 
     <string name="camera_title">Camera access</string>
     <string name="camera_body">The camera reads the pairing QR code. Frames stay on this phone and are never stored.</string>
@@ -22,7 +20,7 @@
     <string name="notifications_body">Shows the connection state while the app is in the background.</string>
     <string name="grant_button">Grant access</string>
     <string name="notification_access_title">Notification access</string>
-    <string name="notification_access_body">Sends the phone notifications to the desktop. Android gives this only after you turn on “LinkForge” under Settings → Notification access.</string>
+    <string name="notification_access_body">Shows your notifications and music on the PC, and lets it change the sound mode. Turn on “LinkForge” in the list that opens.</string>
     <string name="notification_access_button">Open notification access</string>
     <string name="permission_needed">Camera access is needed to scan the pairing code.</string>
     <string name="sms_title">SMS access</string>
@@ -38,16 +36,10 @@
     <string name="status_connecting">Connecting…</string>
     <string name="status_idle">Not connected</string>
     <string name="status_failed">Connection failed</string>
-    <string name="latency">%1$d ms round trip</string>
-    <string name="session_label">Session %1$s</string>
-    <string name="fingerprint_label">Desktop key %1$s</string>
-    <string name="tier_base">Base Mode</string>
-    <string name="tier_pro">Pro Mode</string>
 
     <string name="scan_hint">Point the camera at the LinkForge QR code</string>
     <string name="close">Close</string>
     <string name="retry">Try again</string>
-    <string name="error_prefix">Could not connect: %1$s</string>
     <string name="session_channel">LinkForge session</string>
     <string name="session_running">Session active</string>
     <string name="mirror_channel">Screen sharing requests</string>
@@ -61,8 +53,19 @@
     <string name="clipboard_send">Send clipboard to desktop</string>
     <string name="remote_service_label">LinkForge remote control</string>
     <string name="remote_service_description">Lets the paired desktop tap, swipe, scroll and type on this phone while you share the screen with it. It does nothing while the screen is not shared. On Android 13 and later the service reads no screen content.</string>
-    <string name="remote_off_title">Control from the desktop is off</string>
-    <string name="remote_off_body">Turn on “LinkForge remote control” in Accessibility settings to use the mouse and keyboard on the mirror window.</string>
+    <string name="remote_off_title">Control from the PC</string>
+    <string name="remote_off_body">Use the PC mouse and keyboard on the phone screen, and open apps. Turn on “LinkForge remote control” in the list that opens.</string>
     <string name="remote_on">Control from the desktop is on</string>
     <string name="remote_open_settings">Open settings</string>
+    <string name="permissions_title">Turn on more features</string>
+    <string name="permissions_body">Each one is optional. Allow only what you want to use from the PC.</string>
+    <string name="permission_off">Off</string>
+    <string name="allow_button">Allow</string>
+    <string name="contacts_title">Contacts</string>
+    <string name="contacts_body">Shows names instead of numbers, and lets you pick a contact on the PC.</string>
+    <string name="calls_title">Phone calls</string>
+    <string name="calls_body">Shows your recent calls on the PC and lets you call, answer and hang up. The sound stays on the phone.</string>
+    <string name="pair_another">Connect another PC</string>
+    <string name="connected_body">Use this phone from the PC: messages, photos, files and screen.</string>
+    <string name="failed_hint">Check that the PC is on, LinkForge is open there, and both use the same Wi-Fi.</string>
 </resources>

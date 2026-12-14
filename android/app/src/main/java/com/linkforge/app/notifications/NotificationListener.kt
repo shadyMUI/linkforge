@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.linkforge.app.LinkForgeApp
 import uniffi.linkforge_core.RemoteNotification
 
 /**
@@ -23,6 +24,7 @@ class NotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         Log.i(TAG, "notification access granted")
         NotificationRelay.attach(this)
+        (application as LinkForgeApp).graph.phone.media.onAccessGranted()
         refresh()
     }
 
@@ -96,15 +98,24 @@ class NotificationListener : NotificationListenerService() {
             Log.w(TAG, "cannot read notifications", error)
             return
         } ?: return
+        // A group summary ("10 messages from 4 chats") repeats what its own
+        // notifications say. Keep it only when it stands alone.
+        val grouped = active
+            .filterNot { it.isSummary() }
+            .mapTo(HashSet()) { it.groupKey }
         val items = active
             .asSequence()
             .filter { it.packageName != packageName }
+            .filterNot { it.isSummary() && it.groupKey in grouped }
             .sortedByDescending { it.postTime }
             .take(MAX_ITEMS)
             .mapNotNull { it.toRemote() }
             .toList()
         NotificationRelay.publish(items)
     }
+
+    private fun StatusBarNotification.isSummary(): Boolean =
+        notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
 
     private fun StatusBarNotification.toRemote(): RemoteNotification? {
         val extras = notification.extras ?: return null

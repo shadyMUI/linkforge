@@ -74,6 +74,9 @@ pub struct NotificationView {
     pub key: String,
     /// App name shown in the row.
     pub app: String,
+    /// Package name, to mute the app.
+    #[serde(default)]
+    pub package: String,
     /// First line of the notification.
     pub title: String,
     /// Body text, may be empty.
@@ -213,6 +216,21 @@ pub struct Snapshot {
     /// Last Files panel error, cleared by the next list.
     #[serde(default)]
     pub files_error: Option<String>,
+    /// Battery, network and sound state, after the phone sent it.
+    #[serde(default)]
+    pub status: Option<crate::phone::StatusView>,
+    /// Track that plays on the phone.
+    #[serde(default)]
+    pub media: Option<crate::phone::MediaView>,
+    /// Current call.
+    #[serde(default)]
+    pub call: Option<crate::phone::CallView>,
+    /// True while "find my phone" rings.
+    #[serde(default)]
+    pub finding: bool,
+    /// Choices the user made on this desktop.
+    #[serde(default)]
+    pub settings: crate::store::Settings,
 }
 
 /// The open mirror window.
@@ -280,6 +298,11 @@ mod tests {
             files: Vec::new(),
             files_writable: false,
             files_error: None,
+            status: None,
+            media: None,
+            call: None,
+            finding: false,
+            settings: crate::store::Settings::default(),
         };
         let json = serde_json::to_value(&snapshot).unwrap();
         assert_eq!(json["device"]["lanAddress"], "192.168.1.2");

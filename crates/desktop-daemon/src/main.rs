@@ -17,6 +17,7 @@
 mod clipboard;
 mod ipc;
 mod mirror;
+mod phone;
 mod pro;
 mod projection;
 mod store;
@@ -38,10 +39,10 @@ use rustls::server::danger::ClientCertVerifier;
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
-use store::{PinRecord, Store};
+use store::{PinRecord, Settings, Store};
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
 
@@ -197,9 +198,7 @@ async fn status() -> Result<()> {
             Ok(())
         }
         ipc::Response::Error { message } => Err(anyhow!(message)),
-        ipc::Response::Pong { .. }
-        | ipc::Response::Thumbnail { .. }
-        | ipc::Response::FileSaved { .. } => Err(anyhow!("unexpected reply")),
+        _ => Err(anyhow!("unexpected reply")),
     }
 }
 
@@ -213,9 +212,7 @@ async fn control(request: &ipc::Request) -> Result<()> {
             Ok(())
         }
         ipc::Response::Error { message } => Err(anyhow!(message)),
-        ipc::Response::Pong { .. }
-        | ipc::Response::Thumbnail { .. }
-        | ipc::Response::FileSaved { .. } => Err(anyhow!("unexpected reply")),
+        _ => Err(anyhow!("unexpected reply")),
     }
 }
 
@@ -261,6 +258,10 @@ pub(crate) struct Daemon {
     files_path: tokio::sync::RwLock<String>,
     files_writable: tokio::sync::RwLock<bool>,
     files_error: tokio::sync::RwLock<Option<String>>,
+    phone: tokio::sync::RwLock<phone::PhoneState>,
+    settings: tokio::sync::RwLock<Settings>,
+    /// Copy of the clipboard setting for the watcher thread.
+    clipboard_enabled: Arc<AtomicBool>,
     mirror: Mutex<Option<mirror::MirrorSession>>,
     connect_gate: Mutex<()>,
     advertiser: Mutex<Option<Advertiser>>,
@@ -288,6 +289,10 @@ impl Daemon {
             }
         };
         let pins = store.load_pins()?;
+        let settings = store.load_settings().unwrap_or_else(|err| {
+            warn!(%err, "cannot read the settings; using the defaults");
+            Settings::default()
+        });
         let fingerprints = pins
             .iter()
             .filter_map(|pin| Fingerprint::from_hex(&pin.peer_fingerprint).ok())
@@ -348,6 +353,9 @@ impl Daemon {
             files_path: tokio::sync::RwLock::new(String::new()),
             files_writable: tokio::sync::RwLock::new(false),
             files_error: tokio::sync::RwLock::new(None),
+            phone: tokio::sync::RwLock::new(phone::PhoneState::default()),
+            clipboard_enabled: Arc::new(AtomicBool::new(settings.clipboard)),
+            settings: tokio::sync::RwLock::new(settings),
             mirror: Mutex::new(None),
             connect_gate: Mutex::new(()),
             advertiser: Mutex::new(None),
@@ -516,6 +524,7 @@ impl Daemon {
         let clipboard = clipboard::ClipboardWatcher::start(
             Arc::clone(&session),
             tokio::runtime::Handle::current(),
+            Arc::clone(&self.clipboard_enabled),
         );
         let active = Arc::new(ActiveSession {
             peer_name: session.peer.name.clone(),
@@ -527,6 +536,10 @@ impl Daemon {
             connected_at: Instant::now(),
             session,
         });
+        *self.phone.write().await = phone::PhoneState::default();
+        // Listen before the session is visible: the phone pushes its state at
+        // once, and a later subscription would miss it.
+        let mut events = active.session.control.subscribe();
         *self.session.lock().await = Some(Arc::clone(&active));
         *self.notifications.write().await = Vec::new();
         self.history.write().await.clear();
@@ -556,7 +569,6 @@ impl Daemon {
             "session connected"
         );
 
-        let mut events = active.session.control.subscribe();
         let connection = active.session.connection.clone();
         loop {
             // The broadcast sender lives as long as the session object, so
@@ -592,7 +604,9 @@ impl Daemon {
                     Some(envelope::Body::ClipboardContent(content))
                         if content.kind == core_proto::ClipboardKind::Text as i32 =>
                     {
-                        if content.text.is_empty() {
+                        if content.text.is_empty()
+                            || !self.clipboard_enabled.load(Ordering::Relaxed)
+                        {
                             continue;
                         }
                         match clipboard::set_text(&content.text) {
@@ -642,7 +656,10 @@ impl Daemon {
                             *self.sms_error.write().await = None;
                         }
                     },
-                    _ => {}
+                    Some(body) => {
+                        self.phone.write().await.apply(&body);
+                    }
+                    None => {}
                 },
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                     warn!(skipped, "control events lagged");
@@ -669,6 +686,7 @@ impl Daemon {
                 .is_some_and(|current| Arc::ptr_eq(current, &active))
             {
                 *slot = None;
+                *self.phone.write().await = phone::PhoneState::default();
             }
         }
         active
@@ -720,8 +738,38 @@ impl Daemon {
                     latency: mirror.latency(),
                 })
         });
-        let notifications = self.notifications.read().await.clone();
-        let history = self.history.read().await.clone();
+        let settings = self.settings.read().await.clone();
+        let shown = |item: &&NotificationView| {
+            !settings
+                .muted_apps
+                .iter()
+                .any(|app| app.package == item.package)
+        };
+        let notifications = self
+            .notifications
+            .read()
+            .await
+            .iter()
+            .filter(shown)
+            .cloned()
+            .collect();
+        let history = self
+            .history
+            .read()
+            .await
+            .iter()
+            .filter(shown)
+            .cloned()
+            .collect();
+        let (status, media, call, finding) = {
+            let phone = self.phone.read().await;
+            (
+                phone.status.clone(),
+                phone.media.clone(),
+                phone.visible_call(),
+                phone.finding(),
+            )
+        };
         let conversations = self.conversations.read().await.clone();
         let messages = self.messages.read().await.clone();
         let thread_id = *self.thread_id.read().await;
@@ -757,6 +805,11 @@ impl Daemon {
             files_path,
             files_writable,
             files_error,
+            status,
+            media,
+            call,
+            finding,
+            settings,
         }
     }
 
@@ -833,6 +886,14 @@ impl Daemon {
 
     /// Ask the phone to dismiss one notification.
     pub(crate) async fn dismiss_notification(&self, key: String) -> Result<Snapshot, String> {
+        self.dismiss_notifications(vec![key]).await
+    }
+
+    /// Ask the phone to dismiss several notifications.
+    pub(crate) async fn dismiss_notifications(
+        &self,
+        keys: Vec<String>,
+    ) -> Result<Snapshot, String> {
         let active = self
             .session
             .lock()
@@ -844,7 +905,7 @@ impl Daemon {
             reply_to: 0,
             status: None,
             body: Some(envelope::Body::NotificationDismiss(
-                core_proto::NotificationDismissRequest { keys: vec![key] },
+                core_proto::NotificationDismissRequest { keys },
             )),
         };
         active
@@ -1408,7 +1469,7 @@ impl Daemon {
         });
         let session = mirror::start(
             Arc::clone(&active.session),
-            format!("{} — phone screen", active.peer_name),
+            active.peer_name.clone(),
             Arc::clone(&stop),
             token,
             drops,
@@ -1762,6 +1823,7 @@ fn notification_views(snapshot: core_proto::NotificationSnapshot) -> Vec<Notific
             let item = posted.notification?;
             Some(NotificationView {
                 key: item.key,
+                package: item.package_name.clone(),
                 app: if item.app_label.is_empty() {
                     item.package_name
                 } else {
@@ -1961,7 +2023,11 @@ impl video_player::DropSink for DropUploader {
                 let Some(daemon) = daemon.upgrade() else {
                     return;
                 };
-                notice.set(Some(format!("Copying file {} of {total}", index + 1)));
+                notice.set(Some(if video_player::toolbar::italian() {
+                    format!("Copio il file {} di {total}", index + 1)
+                } else {
+                    format!("Copying file {} of {total}", index + 1)
+                }));
                 let local = path.to_string_lossy().into_owned();
                 match daemon.upload_file(local, DROP_FOLDER.to_owned()).await {
                     Ok(_) => copied += 1,
@@ -1976,9 +2042,11 @@ impl video_player::DropSink for DropUploader {
 }
 
 fn drop_summary(copied: usize, total: usize, failure: Option<String>) -> String {
-    match failure {
-        Some(reason) => format!("{copied} of {total} copied. {reason}"),
-        None => format!("{copied} of {total} copied to Download on the phone"),
+    match (failure, video_player::toolbar::italian()) {
+        (Some(reason), true) => format!("Copiati {copied} di {total}. {reason}"),
+        (Some(reason), false) => format!("{copied} of {total} copied. {reason}"),
+        (None, true) => format!("Copiati {copied} di {total} in Download sul telefono"),
+        (None, false) => format!("{copied} of {total} copied to Download on the phone"),
     }
 }
 
@@ -2084,6 +2152,7 @@ mod tests {
         let view = |key: &str| NotificationView {
             key: key.to_owned(),
             app: "Example".to_owned(),
+            package: "com.example".to_owned(),
             title: key.to_owned(),
             text: String::new(),
             posted_at_unix_ms: 0,
@@ -2106,6 +2175,7 @@ mod tests {
         let view = |key: &str| NotificationView {
             key: key.to_owned(),
             app: "Example".to_owned(),
+            package: "com.example".to_owned(),
             title: key.to_owned(),
             text: String::new(),
             posted_at_unix_ms: 0,
@@ -2122,6 +2192,7 @@ mod tests {
         let view = |key: &str| NotificationView {
             key: key.to_owned(),
             app: "Example".to_owned(),
+            package: "com.example".to_owned(),
             title: key.to_owned(),
             text: String::new(),
             posted_at_unix_ms: 0,

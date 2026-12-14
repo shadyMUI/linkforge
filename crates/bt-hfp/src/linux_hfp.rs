@@ -11,7 +11,7 @@
 //! hands-free profile and to report a clear error when there is none.
 //!
 //! This file is written against the documented `zbus` 6 and `pipewire` 0.10
-//! APIs. It has not yet been compiled or run on a Linux host.
+//! APIs. CI compiles it on Linux; it has not yet been run with a real phone.
 
 use crate::audio::{SampleRing, StreamFormat};
 use crate::{CallAudio, HfpError, HfpRoute};
@@ -25,8 +25,12 @@ use pipewire as pw;
 use pw::properties::properties;
 use pw::spa;
 use spa::param::audio::{AudioFormat, AudioInfoRaw};
-use spa::pod::{Pod, PodSerializer};
-use zvariant::{OwnedObjectPath, OwnedValue};
+use spa::pod::serialize::PodSerializer;
+use spa::pod::Pod;
+use zbus::{OwnedObjectPath, OwnedVariant};
+
+/// Reply of `GetManagedObjects`: object path, interface name, property name.
+type ManagedObjects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedVariant>>>;
 
 /// How long `start` waits for both PipeWire streams to connect.
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -381,9 +385,10 @@ fn is_handsfree_uuid(uuid: &str) -> bool {
     HFP_UUIDS.contains(&lower.as_str())
 }
 
-/// Return the name and address of a connected phone that offers HFP.
-fn find_hfp_device() -> Result<(String, String), HfpError> {
-    let connection = zbus::blocking::Connection::system()
+/// Ask BlueZ for every Bluetooth object it knows about.
+async fn bluez_objects() -> Result<ManagedObjects, HfpError> {
+    let connection = zbus::Connection::system()
+        .await
         .map_err(|error| HfpError::NoEndpoint(format!("system bus is not reachable: {error}")))?;
     let reply = connection
         .call_method(
@@ -393,11 +398,18 @@ fn find_hfp_device() -> Result<(String, String), HfpError> {
             "GetManagedObjects",
             &(),
         )
+        .await
         .map_err(|error| HfpError::NoEndpoint(format!("BlueZ is not reachable: {error}")))?;
-    let objects: HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>> = reply
+    reply
         .body()
         .deserialize()
-        .map_err(|error| HfpError::NoEndpoint(format!("BlueZ reply is not readable: {error}")))?;
+        .map_err(|error| HfpError::NoEndpoint(format!("BlueZ reply is not readable: {error}")))
+}
+
+/// Return the name and address of a connected phone that offers HFP.
+fn find_hfp_device() -> Result<(String, String), HfpError> {
+    // zbus 6 is async only. `block_on` runs the one call on this thread.
+    let objects = zbus::block_on(bluez_objects())?;
 
     for interfaces in objects.values() {
         let Some(device) = interfaces.get("org.bluez.Device1") else {

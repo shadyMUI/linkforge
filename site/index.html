@@ -1,0 +1,1680 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Scarica LinkForge 0.1.0: collega il telefono Android al PC Windows sulla rete locale. Nessun account, nessun cloud, nessuna telemetria.">
+  <title>Scarica LinkForge 0.1.0 | Windows 11 e Android</title>
+  <link id="favicon" rel="icon" type="image/png" href="data:,">
+  <script>
+    try {
+      if (window.localStorage.getItem("lf-theme") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch (error) {}
+  </script>
+  <style>
+/* =========================================
+   FLUENT 2 DESIGN TOKENS (MICROSOFT STYLE)
+   ========================================= */
+:root {
+  /* Fonts */
+  --font-sans: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", "Courier New", monospace;
+
+  /* Light Mode Palette */
+  --bg-canvas: #f3f3f3;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f9f9f9;
+  --bg-subtle-hover: rgba(0, 0, 0, 0.04);
+  --bg-subtle-active: rgba(0, 0, 0, 0.06);
+
+  --text-primary: #1a1a1a;
+  --text-secondary: #5c5c5c;
+  --text-disabled: #9e9e9e;
+
+  --border-subtle: rgba(0, 0, 0, 0.08);
+  --border-control: rgba(0, 0, 0, 0.14);
+  --border-control-bottom: rgba(0, 0, 0, 0.45);
+
+  /* Brand Accent (Microsoft Blue) */
+  --accent-default: #0067c0;
+  --accent-hover: #005fb8;
+  --accent-pressed: #004e8c;
+  --text-on-accent: #ffffff;
+
+  /* Semantic */
+  --success-text: #0f7b0f;
+  --success-bg: #dff6dd;
+  --info-bg: #f0f6fc;
+  --info-border: #b4d6fa;
+
+  /* Geometry & Elevation */
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --shadow-rest: 0 0 2px rgba(0, 0, 0, 0.10), 0 2px 4px rgba(0, 0, 0, 0.08);
+  --shadow-hover: 0 0 2px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.14);
+  --ease-fluent: cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #202020;
+  --bg-surface: #2b2b2b;
+  --bg-surface-alt: #252525;
+  --bg-subtle-hover: rgba(255, 255, 255, 0.06);
+  --bg-subtle-active: rgba(255, 255, 255, 0.04);
+
+  --text-primary: #ffffff;
+  --text-secondary: #cccccc;
+  --text-disabled: #767676;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-control: rgba(255, 255, 255, 0.12);
+  --border-control-bottom: rgba(255, 255, 255, 0.54);
+
+  --accent-default: #60cdff;
+  --accent-hover: #53b8e8;
+  --accent-pressed: #47a3d1;
+  --text-on-accent: #000000;
+
+  --success-text: #6ccb5f;
+  --success-bg: rgba(108, 203, 95, 0.12);
+  --info-bg: rgba(96, 205, 255, 0.10);
+  --info-border: rgba(96, 205, 255, 0.28);
+
+  --shadow-rest: 0 0 2px rgba(0, 0, 0, 0.28), 0 2px 4px rgba(0, 0, 0, 0.24);
+  --shadow-hover: 0 0 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.36);
+}
+
+/* =========================================
+   RESET & BASE TYPOGRAPHY
+   ========================================= */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font-size: 40px; line-height: 52px; font-weight: 600; letter-spacing: -0.015em; }
+h2 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 16px; line-height: 22px; font-weight: 600; }
+
+a {
+  color: var(--accent-default);
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+
+/* =========================================
+   CORE FLUENT COMPONENTS
+   ========================================= */
+.ms-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Header 54px stile Microsoft.com */
+.ms-header {
+  height: 54px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.ms-nav-link {
+  color: var(--text-primary);
+  font-size: 13px;
+  padding: 16px 10px;
+  position: relative;
+  text-decoration: none;
+}
+.ms-nav-link:hover { text-decoration: none; }
+.ms-nav-link:hover::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: 2px;
+  background: var(--text-primary);
+}
+
+/* Card Fluent */
+.ms-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+  padding: 24px;
+  transition: box-shadow 150ms var(--ease-fluent), border-color 150ms var(--ease-fluent);
+}
+
+/* Bottoni Fluent 2 */
+.ms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 18px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 120ms var(--ease-fluent), transform 80ms var(--ease-fluent);
+}
+
+.ms-btn:active { transform: scale(0.985); }
+
+.ms-btn:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Primary CTA (Download) */
+.ms-btn-primary {
+  background-color: var(--accent-default);
+  color: var(--text-on-accent);
+  border-bottom-color: rgba(0, 0, 0, 0.25);
+}
+.ms-btn-primary:hover {
+  background-color: var(--accent-hover);
+  text-decoration: none;
+}
+.ms-btn-primary:active {
+  background-color: var(--accent-pressed);
+}
+
+/* Secondary Button (Tipico bordo inferiore rinforzato WinUI 3) */
+.ms-btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-control);
+  border-bottom-color: var(--border-control-bottom);
+}
+.ms-btn-secondary:hover {
+  background-color: var(--bg-subtle-hover);
+  text-decoration: none;
+}
+
+/* Badge / Pill compatto */
+.ms-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+.ms-badge-success {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: transparent;
+}
+
+/* Checksum / Code Box */
+.ms-mono-box {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+
+/* Accordion stile Microsoft Download Center */
+.ms-accordion details {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  margin-bottom: 8px;
+}
+.ms-accordion summary {
+  padding: 16px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ms-accordion summary:hover {
+  background: var(--bg-subtle-hover);
+}
+.ms-accordion .ms-accordion-body {
+  padding: 0 20px 18px 20px;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 16px;
+}
+
+/* =========================================
+   PAGE LAYOUT & COMPONENTS
+   ========================================= */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 70px;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+main:focus { outline: none; }
+
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 200;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-hover);
+}
+.skip-link:focus { top: 8px; }
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Header */
+.header-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 4px 4px 4px 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.brand:hover { text-decoration: none; }
+
+.brand-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: block;
+}
+.brand-bg { fill: var(--accent-default); }
+.brand-loop {
+  fill: none;
+  stroke: var(--bg-surface);
+  stroke-width: 2.4;
+}
+
+.header-divider {
+  width: 1px;
+  height: 20px;
+  flex: none;
+  margin: 0 4px;
+  background: var(--border-subtle);
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+}
+
+.header-spacer { flex: 1 1 auto; }
+
+.theme-toggle {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  gap: 6px;
+  flex: none;
+}
+.theme-toggle .icon {
+  width: 16px;
+  height: 16px;
+}
+
+[data-theme="dark"] .theme-for-light { display: none; }
+:root:not([data-theme="dark"]) .theme-for-dark { display: none; }
+
+/* Breadcrumb */
+.breadcrumb { padding: 20px 0 12px; }
+.breadcrumb ol {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+.breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.breadcrumb li + li::before {
+  content: "/";
+  color: var(--text-disabled);
+}
+.breadcrumb a {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.breadcrumb a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+.breadcrumb [aria-current="page"] { color: var(--text-primary); }
+
+/* Hero */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  gap: 32px;
+  padding: 32px;
+  align-items: start;
+}
+
+.hero-main { min-width: 0; }
+
+.app-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.app-icon {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  display: block;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+}
+
+.app-title { min-width: 0; }
+.app-title h1 { overflow-wrap: anywhere; }
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ms-badge .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.hero-desc {
+  margin-top: 16px;
+  max-width: 60ch;
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--text-secondary);
+}
+
+/* Format selector */
+.format-form { margin-top: 24px; }
+
+.format-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.format-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.format-tile {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.format-tile input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.format-tile-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-bottom-color: var(--border-control-bottom);
+  border-radius: var(--radius-control);
+  transition: background-color 150ms var(--ease-fluent), border-color 150ms var(--ease-fluent), box-shadow 150ms var(--ease-fluent);
+}
+
+.format-tile:hover .format-tile-body {
+  background: var(--bg-subtle-hover);
+}
+
+.format-tile input:focus-visible + .format-tile-body {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.format-tile input:checked + .format-tile-body {
+  background: var(--info-bg);
+  border-color: var(--accent-default);
+  box-shadow: inset 0 0 0 1px var(--accent-default);
+}
+
+.format-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-default);
+}
+
+.format-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.format-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.format-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.format-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--accent-default);
+  opacity: 0;
+  transition: opacity 150ms var(--ease-fluent);
+}
+.format-tile input:checked + .format-tile-body .format-check { opacity: 1; }
+
+/* Hero actions & notice */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.btn-download {
+  min-height: 40px;
+  padding: 10px 20px;
+}
+
+.info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-primary);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-control);
+}
+.info-banner .icon {
+  margin-top: 0;
+  color: var(--accent-default);
+}
+.info-banner a {
+  color: var(--accent-default);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* File details panel */
+.file-panel {
+  min-width: 0;
+  padding: 20px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.file-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.panel-title {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.meta-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.meta-table th,
+.meta-table td {
+  padding: 8px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.meta-table th {
+  width: 38%;
+  padding-top: 10px;
+  padding-right: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.meta-table td {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.meta-table td.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+.meta-table tr:last-child th,
+.meta-table tr:last-child td { border-bottom: 0; }
+
+.checksum-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.checksum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.checksum-head .field-label { margin-bottom: 0; }
+
+.btn-copy {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  gap: 6px;
+  flex: none;
+}
+.btn-copy .icon {
+  width: 16px;
+  height: 16px;
+}
+.btn-copy .copy-icon-done { display: none; }
+.btn-copy.is-copied {
+  color: var(--success-text);
+  background: var(--success-bg);
+  border-color: transparent;
+}
+.btn-copy.is-copied:hover { background: var(--success-bg); }
+.btn-copy.is-copied .copy-icon-default { display: none; }
+.btn-copy.is-copied .copy-icon-done { display: inline-block; }
+
+.sha-box {
+  margin: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  line-height: 18px;
+}
+
+/* Sections */
+.section { margin-top: 40px; }
+
+.section-title {
+  margin-bottom: 16px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* Features */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 16px;
+  color: var(--accent-default);
+  background: var(--info-bg);
+  border-radius: var(--radius-control);
+}
+
+.feature-card h3 {
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+
+.feature-card p {
+  color: var(--text-secondary);
+}
+
+/* Accordion specifics */
+.ms-accordion summary { border-radius: calc(var(--radius-card) - 1px); }
+.ms-accordion details[open] > summary {
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+.ms-accordion summary::-webkit-details-marker { display: none; }
+.ms-accordion summary:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-card);
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-secondary);
+  transition: transform 150ms var(--ease-fluent);
+}
+details[open] > summary .chevron { transform: rotate(180deg); }
+
+.accordion-lead { margin-bottom: 12px; }
+
+.table-wrap { overflow-x: auto; }
+
+.req-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.req-table th,
+.req-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.req-table thead th {
+  padding-top: 0;
+  padding-left: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.req-table tbody th {
+  padding-left: 0;
+  width: 30%;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.req-table tbody td {
+  padding-right: 0;
+  color: var(--text-secondary);
+}
+.req-table tbody tr:last-child th,
+.req-table tbody tr:last-child td {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+}
+.steps li { color: var(--text-secondary); }
+.steps li strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.steps li::marker {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.code-caption {
+  margin-top: 16px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.code-box {
+  display: block;
+  margin-top: 6px;
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.changelog-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.changelog-head h3 { color: var(--text-primary); }
+
+.change-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.change-list li { color: var(--text-secondary); }
+.change-list li::marker { color: var(--text-disabled); }
+
+.changelog-note {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+/* Footer */
+.site-footer {
+  margin-top: 48px;
+  background: var(--bg-surface-alt);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.footer-copy {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.footer-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.footer-link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+/* Dialog */
+.ms-dialog {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-hover);
+}
+.ms-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+
+.ms-dialog-inner { padding: 24px; }
+
+.ms-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ms-dialog-title {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.dialog-close {
+  width: 32px;
+  min-height: 32px;
+  padding: 6px;
+  flex: none;
+}
+
+.ms-dialog-body p { color: var(--text-secondary); }
+.ms-dialog-body p + p { margin-top: 8px; }
+.ms-dialog-body a {
+  color: var(--accent-default);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .features-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 820px) {
+  .main-nav,
+  .header-divider { display: none; }
+}
+
+@media (max-width: 600px) {
+  .ms-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .breadcrumb { padding: 16px 0 8px; }
+  .hero { padding: 20px; }
+  .format-options { grid-template-columns: minmax(0, 1fr); }
+  .file-panel { padding: 16px; }
+  .section { margin-top: 32px; }
+  .section-title { font-size: 24px; line-height: 32px; }
+  h1 { font-size: 32px; line-height: 40px; }
+  .site-footer { margin-top: 32px; }
+  .footer-inner {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .theme-toggle .theme-text { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Vai al contenuto</a>
+
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;overflow:hidden">
+    <symbol id="i-download" viewBox="0 0 18 18">
+      <path d="M9 2.75v8.5"/>
+      <path d="M5.5 8 9 11.5 12.5 8"/>
+      <path d="M3.25 15.25h11.5"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 18 18">
+      <rect x="6.25" y="6.25" width="8.5" height="8.5" rx="1.5"/>
+      <path d="M12 6.25V4.5A1.5 1.5 0 0 0 10.5 3h-6A1.5 1.5 0 0 0 3 4.5v6a1.5 1.5 0 0 0 1.5 1.5h1.25"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 18 18">
+      <path d="M3.25 9.5 7.25 13.5 14.75 4.75"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 18 18">
+      <circle cx="9" cy="9" r="3"/>
+      <path d="M9 1.5v1.75M9 14.75v1.75M1.5 9h1.75M14.75 9h1.75M3.7 3.7l1.25 1.25M13.05 13.05l1.25 1.25M14.3 3.7l-1.25 1.25M4.95 13.05 3.7 14.3"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 18 18">
+      <path d="M15 10.9A6.25 6.25 0 0 1 7.1 3 6.25 6.25 0 1 0 15 10.9Z"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 18 18">
+      <path d="M4.25 6.5 9 11.25l4.75-4.75"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 18 18">
+      <path d="M9 2.25 3.75 4.4v4.1c0 2.95 2.05 5.25 5.25 6.75 3.2-1.5 5.25-3.8 5.25-6.75V4.4L9 2.25Z"/>
+      <path d="M6.6 9.1 8.2 10.7l3.3-3.4"/>
+    </symbol>
+    <symbol id="i-monitor" viewBox="0 0 18 18">
+      <rect x="2.25" y="3.25" width="13.5" height="9" rx="1.5"/>
+      <path d="M6.25 15h5.5M9 12.25V15"/>
+    </symbol>
+    <symbol id="i-phone" viewBox="0 0 18 18">
+      <rect x="5" y="2" width="8" height="14" rx="1.75"/>
+      <path d="M8 13.5h2"/>
+    </symbol>
+    <symbol id="i-chat" viewBox="0 0 18 18">
+      <path d="M3 5A1.75 1.75 0 0 1 4.75 3.25h8.5A1.75 1.75 0 0 1 15 5v5.5a1.75 1.75 0 0 1-1.75 1.75H8L4.25 15v-2.75h.5A1.75 1.75 0 0 1 3 10.5V5Z"/>
+      <path d="M6 7h6M6 9.5h4"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 18 18">
+      <rect x="3.75" y="7.75" width="10.5" height="7.5" rx="1.5"/>
+      <path d="M6.25 7.75V5.75a2.75 2.75 0 0 1 5.5 0v2"/>
+      <path d="M9 11v1.5"/>
+    </symbol>
+    <symbol id="i-check-circle" viewBox="0 0 18 18">
+      <circle cx="9" cy="9" r="6.25"/>
+      <path d="M6.1 9.25 8.15 11.3l3.75-4.1"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 18 18">
+      <path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/>
+    </symbol>
+  </svg>
+
+  <header class="ms-header" id="top">
+    <div class="ms-container header-inner">
+      <a class="brand" href="#top" aria-label="LinkForge, inizio pagina">
+        <svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect class="brand-bg" x="1" y="1" width="22" height="22" rx="6"/>
+          <rect class="brand-loop" x="4.5" y="5.5" width="10.5" height="8.5" rx="3.2"/>
+          <rect class="brand-loop" x="9.5" y="9.5" width="9.5" height="9.5" rx="3.2"/>
+        </svg>
+        <span>LinkForge</span>
+      </a>
+      <span class="header-divider" aria-hidden="true"></span>
+      <nav class="main-nav" aria-label="Navigazione principale">
+        <a class="ms-nav-link" href="#panoramica">Panoramica</a>
+        <a class="ms-nav-link" href="#caratteristiche">Caratteristiche</a>
+        <a class="ms-nav-link" href="#requisiti">Requisiti</a>
+        <a class="ms-nav-link" href="#changelog">Note di rilascio</a>
+      </nav>
+      <span class="header-spacer"></span>
+      <button type="button" class="ms-btn ms-btn-secondary theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Cambia tema">
+        <svg class="icon theme-for-light" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg>
+        <span class="theme-for-light theme-text">Tema scuro</span>
+        <svg class="icon theme-for-dark" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+        <span class="theme-for-dark theme-text">Tema chiaro</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="ms-container">
+      <nav class="breadcrumb" aria-label="Percorso">
+        <ol>
+          <li><a href="#top">Home</a></li>
+          <li><a href="#panoramica">Download</a></li>
+          <li aria-current="page">LinkForge</li>
+        </ol>
+      </nav>
+
+      <section class="ms-card hero" id="panoramica" aria-labelledby="hero-title">
+        <div class="hero-main">
+          <div class="app-head">
+            <img class="app-icon" id="appIcon" src="data:image/png;base64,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" alt="Icona dell'app LinkForge" width="64" height="64">
+            <div class="app-title">
+              <h1 id="hero-title">LinkForge</h1>
+              <div class="badge-row">
+                <span class="ms-badge">v0.1.0</span>
+                <span class="ms-badge" id="platformBadge">Windows 11 x64</span>
+                <span class="ms-badge">Gratuito e open source</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="hero-desc">Collega il telefono Android al PC Windows sulla rete locale. Schermo, messaggi, notifiche, foto e file a portata di mouse, senza account e senza cloud.</p>
+
+          <form class="format-form" id="formatForm">
+            <fieldset class="format-fieldset">
+              <legend class="field-label">Formato</legend>
+              <div class="format-options">
+                <label class="format-tile">
+                  <input type="radio" name="format" value="exe" checked>
+                  <span class="format-tile-body">
+                    <span class="format-icon">
+                      <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg>
+                    </span>
+                    <span class="format-text">
+                      <span class="format-name">Installer (.exe)<svg class="format-check" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span>
+                      <span class="format-meta">Windows 11 · x64 · 5,0 MB</span>
+                    </span>
+                  </span>
+                </label>
+                <label class="format-tile">
+                  <input type="radio" name="format" value="apk">
+                  <span class="format-tile-body">
+                    <span class="format-icon">
+                      <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg>
+                    </span>
+                    <span class="format-text">
+                      <span class="format-name">App Android (.apk)<svg class="format-check" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span>
+                      <span class="format-meta">Android 11+ · 36,5 MB</span>
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          </form>
+
+          <div class="hero-actions">
+            <a class="ms-btn ms-btn-primary btn-download" id="downloadBtn" href="https://github.com/shadyMUI/linkforge/releases/download/v0.1.0/LinkForge_0.1.0_x64-setup.exe" download="LinkForge_0.1.0_x64-setup.exe">
+              <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>
+              <span id="downloadBtnText">Scarica ora (5,0 MB)</span>
+            </a>
+            <a class="ms-btn ms-btn-secondary" href="#changelog">Note di rilascio</a>
+          </div>
+
+          <div class="info-banner" id="downloadNotice" role="status" aria-live="polite" hidden>
+            <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>
+            <p>Download avviato. Se non parte automaticamente, <a id="noticeLink" href="https://github.com/shadyMUI/linkforge/releases/download/v0.1.0/LinkForge_0.1.0_x64-setup.exe" download="LinkForge_0.1.0_x64-setup.exe">clicca qui</a>.</p>
+          </div>
+        </div>
+
+        <aside class="file-panel" aria-labelledby="file-panel-title">
+          <div class="file-panel-head">
+            <h2 class="panel-title" id="file-panel-title">Dettagli file</h2>
+            <span class="ms-badge ms-badge-success">
+              <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>
+              Verificato
+            </span>
+          </div>
+
+          <table class="meta-table">
+            <tbody>
+              <tr>
+                <th scope="row">Nome file</th>
+                <td class="mono" id="metaFile">LinkForge_0.1.0_x64-setup.exe</td>
+              </tr>
+              <tr>
+                <th scope="row">Versione</th>
+                <td>0.1.0</td>
+              </tr>
+              <tr>
+                <th scope="row">Data</th>
+                <td id="metaDate">14 dicembre 2026</td>
+              </tr>
+              <tr>
+                <th scope="row">Architettura</th>
+                <td id="metaArch">x64 (64 bit)</td>
+              </tr>
+              <tr>
+                <th scope="row">Dimensione</th>
+                <td id="metaSize">5,0 MB (5.278.213 byte)</td>
+              </tr>
+              <tr>
+                <th scope="row">Sistema</th>
+                <td id="metaOs">Windows 11 · 64 bit</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="checksum-block">
+            <div class="checksum-head">
+              <span class="field-label" id="shaLabel">Checksum SHA-256</span>
+              <button type="button" class="ms-btn ms-btn-secondary btn-copy" id="copyBtn" aria-labelledby="shaLabel copyBtnText">
+                <svg class="icon copy-icon-default" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>
+                <svg class="icon copy-icon-done" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>
+                <span id="copyBtnText">Copia</span>
+              </button>
+            </div>
+            <code class="ms-mono-box sha-box" id="shaValue">06434fca1574e2ebdd4ca5019ca43fec64618891f96141f6dc47a932f45bd504</code>
+            <p class="sr-only" id="copyStatus" role="status" aria-live="polite"></p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="section" id="caratteristiche" aria-labelledby="features-title">
+        <h2 class="section-title" id="features-title">Caratteristiche principali</h2>
+        <div class="features-grid">
+          <article class="ms-card feature-card">
+            <span class="feature-icon">
+              <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg>
+            </span>
+            <h3>Schermo e controlli</h3>
+            <p>Specchia lo schermo in una finestra separata e controllalo con tastiera, mouse e trascinamento.</p>
+          </article>
+          <article class="ms-card feature-card">
+            <span class="feature-icon">
+              <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg>
+            </span>
+            <h3>Messaggi, foto e file</h3>
+            <p>SMS, notifiche, foto a pieno schermo e file: tutto dal PC, con salvataggio degli originali.</p>
+          </article>
+          <article class="ms-card feature-card">
+            <span class="feature-icon">
+              <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>
+            </span>
+            <h3>Solo rete locale</h3>
+            <p>Nessun account, nessun cloud, nessuna telemetria. Il collegamento resta sulla rete locale.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="requisiti" aria-labelledby="details-title">
+        <h2 class="section-title" id="details-title">Dettagli e requisiti</h2>
+        <div class="ms-accordion">
+          <details open>
+            <summary>
+              <span>Requisiti di sistema</span>
+              <span class="chevron" aria-hidden="true">
+                <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#i-chevron"/></svg>
+              </span>
+            </summary>
+            <div class="ms-accordion-body">
+              <div class="table-wrap">
+                <table class="req-table">
+                  <caption class="sr-only">Requisiti di sistema per PC e telefono</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Requisito</th>
+                      <th scope="col">Minimo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Sistema operativo (PC)</th>
+                      <td>Windows 11 a 64 bit con WebView2, oppure Linux amd64 con pacchetto .deb o AppImage</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Telefono</th>
+                      <td>Android 11 o successivo. Provato su Android 17</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Processore</th>
+                      <td>x64 sul PC; arm64-v8a, armeabi-v7a o x86_64 sul telefono</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Memoria</th>
+                      <td>4 GB di RAM</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Spazio su disco</th>
+                      <td>100 MB liberi</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Rete</th>
+                      <td>PC e telefono collegati alla stessa rete locale, Wi-Fi o Ethernet</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <details id="installazione">
+            <summary>
+              <span>Istruzioni di installazione</span>
+              <span class="chevron" aria-hidden="true">
+                <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#i-chevron"/></svg>
+              </span>
+            </summary>
+            <div class="ms-accordion-body">
+              <ol class="steps">
+                <li><strong>Installa LinkForge sul PC.</strong> Esegui il file .exe scaricato. L'installer non è firmato: se SmartScreen mostra un avviso, scegli «Ulteriori informazioni» e poi «Esegui comunque».</li>
+                <li><strong>Installa l'app sul telefono.</strong> Apri l'APK e concedi i permessi che vuoi usare: sono tutti opzionali e hanno un pulsante dedicato. Dopo un aggiornamento, riattiva il servizio di accessibilità dalle impostazioni del telefono.</li>
+                <li><strong>Collega i due dispositivi alla stessa rete Wi-Fi.</strong></li>
+                <li><strong>Accoppia con il codice QR.</strong> Sul PC scegli «Mostra codice QR» e inquadralo con l'app del telefono.</li>
+                <li><strong>Mantieni la connessione.</strong> Nell'app del telefono attiva «Resta connesso» per tenere il collegamento anche a schermo spento.</li>
+              </ol>
+              <p class="code-caption">Per controllare l'integrità del file con PowerShell:</p>
+              <code class="ms-mono-box code-box" id="verifyCmd">Get-FileHash .\LinkForge_0.1.0_x64-setup.exe -Algorithm SHA256</code>
+            </div>
+          </details>
+
+          <details id="changelog">
+            <summary>
+              <span>Note di rilascio (Changelog)</span>
+              <span class="chevron" aria-hidden="true">
+                <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#i-chevron"/></svg>
+              </span>
+            </summary>
+            <div class="ms-accordion-body">
+              <div class="changelog-head">
+                <h3>v0.1.0</h3>
+                <span class="ms-badge">14 dicembre 2026</span>
+                <span class="ms-badge ms-badge-success">Prima versione</span>
+              </div>
+              <ul class="change-list">
+                <li>Accoppiamento con codice QR, identità Ed25519 e sessione QUIC con TLS 1.3 solo sulla rete locale.</li>
+                <li>Finestra desktop in cinque lingue, tema chiaro e scuro, icona accanto all'orologio con batteria, notifiche e controlli rapidi.</li>
+                <li>Specchio dello schermo in modalità Base e Pro, con tastiera, mouse e trascinamento.</li>
+                <li>Messaggi SMS, notifiche con risposta, appunti condivisi, contatti e chiamate recenti.</li>
+                <li>Foto: griglia, anteprima a pieno schermo e salvataggio o copia dell'originale sul PC, fino a 64 MB.</li>
+                <li>File: esplorazione delle cartelle del telefono, caricamento, rinomina, eliminazione e download.</li>
+                <li>Pacchetti per Windows 11 x64 (installer .exe) e Android 11 o successivo (APK).</li>
+              </ul>
+              <p class="changelog-note">Versione 0.1.0: alcuni moduli sono ancora in verifica su dispositivo reale. I pacchetti non sono firmati; verifica sempre il checksum SHA-256 prima di installare.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="ms-container footer-inner">
+      <nav class="footer-links" aria-label="Link istituzionali">
+        <button type="button" class="footer-link" data-dialog="privacy">Privacy</button>
+        <button type="button" class="footer-link" data-dialog="termini">Termini</button>
+        <button type="button" class="footer-link" data-dialog="sicurezza">Sicurezza</button>
+        <button type="button" class="footer-link" data-dialog="contatti">Contatti</button>
+      </nav>
+      <p class="footer-copy">© 2026 LinkForge Contributors · Licenza MIT OR Apache-2.0</p>
+    </div>
+  </footer>
+
+  <dialog class="ms-dialog" id="infoDialog" aria-labelledby="dialogTitle">
+    <div class="ms-dialog-inner">
+      <div class="ms-dialog-head">
+        <h2 class="ms-dialog-title" id="dialogTitle">Privacy</h2>
+        <button type="button" class="ms-btn ms-btn-secondary dialog-close" id="dialogClose" aria-label="Chiudi">
+          <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <div class="ms-dialog-body" id="dialogBody"></div>
+    </div>
+  </dialog>
+
+  <script>
+(function () {
+  "use strict";
+
+  /* Release packages: change the two URLs when the release assets move. */
+  var PACKAGES = {
+    exe: {
+      file: "LinkForge_0.1.0_x64-setup.exe",
+      url: "https://github.com/shadyMUI/linkforge/releases/download/v0.1.0/LinkForge_0.1.0_x64-setup.exe",
+      bytes: 5278213,
+      arch: "x64 (64 bit)",
+      os: "Windows 11 · 64 bit",
+      osBadge: "Windows 11 x64",
+      date: "14 dicembre 2026",
+      sha256: "06434fca1574e2ebdd4ca5019ca43fec64618891f96141f6dc47a932f45bd504"
+    },
+    apk: {
+      file: "LinkForge_0.1.0_android.apk",
+      url: "https://github.com/shadyMUI/linkforge/releases/download/v0.1.0/LinkForge_0.1.0_android.apk",
+      bytes: 38274803,
+      arch: "arm64-v8a · armeabi-v7a · x86_64",
+      os: "Android 11 o successivo",
+      osBadge: "Android 11+",
+      date: "14 dicembre 2026",
+      sha256: "9dbc68b078d9e50cfeb9f03c4277e556f2c8424fa6048f063109881cabac5aff"
+    }
+  };
+
+  var DIALOGS = {
+    privacy: {
+      title: "Privacy",
+      html: "<p>Questa pagina non usa cookie, statistiche di visita o risorse esterne. LinkForge non ha account, non usa il cloud e non raccoglie dati di telemetria: il collegamento tra PC e telefono resta sulla rete locale.</p>"
+    },
+    termini: {
+      title: "Termini di licenza",
+      html: "<p>LinkForge è distribuito con doppia licenza MIT OR Apache-2.0. Il software è fornito così com'è, senza garanzie. Puoi usarlo, modificarlo e ridistribuirlo nel rispetto dei termini delle due licenze.</p>"
+    },
+    sicurezza: {
+      title: "Sicurezza",
+      html: "<p>I pacchetti della versione 0.1.0 non sono firmati: prima di installare, confronta il checksum SHA-256 con quello mostrato in questa pagina. Le sessioni usano QUIC con TLS 1.3 e chiavi accoppiate tramite codice QR.</p><p>Per segnalare un problema, usa le segnalazioni private del repository GitHub.</p>"
+    },
+    contatti: {
+      title: "Contatti",
+      html: "<p>Codice sorgente, segnalazioni e nuove versioni sono su GitHub: <a href=\"https://github.com/shadyMUI/linkforge\" target=\"_blank\" rel=\"noopener noreferrer\">github.com/shadyMUI/linkforge</a>.</p>"
+    }
+  };
+
+  var root = document.documentElement;
+  var THEME_KEY = "lf-theme";
+
+  var appIcon = document.getElementById("appIcon");
+  var favicon = document.getElementById("favicon");
+  var themeToggle = document.getElementById("themeToggle");
+  var formatForm = document.getElementById("formatForm");
+  var formatInputs = Array.prototype.slice.call(formatForm.querySelectorAll('input[name="format"]'));
+  var downloadBtn = document.getElementById("downloadBtn");
+  var downloadBtnText = document.getElementById("downloadBtnText");
+  var downloadNotice = document.getElementById("downloadNotice");
+  var noticeLink = document.getElementById("noticeLink");
+  var platformBadge = document.getElementById("platformBadge");
+  var metaFile = document.getElementById("metaFile");
+  var metaDate = document.getElementById("metaDate");
+  var metaArch = document.getElementById("metaArch");
+  var metaSize = document.getElementById("metaSize");
+  var metaOs = document.getElementById("metaOs");
+  var shaValue = document.getElementById("shaValue");
+  var copyBtn = document.getElementById("copyBtn");
+  var copyBtnText = document.getElementById("copyBtnText");
+  var copyStatus = document.getElementById("copyStatus");
+  var verifyCmd = document.getElementById("verifyCmd");
+  var infoDialog = document.getElementById("infoDialog");
+  var dialogTitle = document.getElementById("dialogTitle");
+  var dialogBody = document.getElementById("dialogBody");
+  var dialogClose = document.getElementById("dialogClose");
+
+  var activeKey = "exe";
+  var copyTimer = null;
+
+  function formatSize(bytes) {
+    var mib = bytes / (1024 * 1024);
+    return (Math.round(mib * 10) / 10).toFixed(1).replace(".", ",") + " MB";
+  }
+
+  function formatBytes(bytes) {
+    return String(bytes).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  /* Theme */
+  function applyTheme(theme) {
+    if (theme === "dark") {
+      root.setAttribute("data-theme", "dark");
+    } else {
+      root.removeAttribute("data-theme");
+    }
+    var isDark = theme === "dark";
+    themeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", isDark ? "#202020" : "#ffffff");
+    }
+  }
+
+  var savedTheme = "light";
+  try {
+    savedTheme = window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch (error) {
+    savedTheme = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
+  applyTheme(savedTheme);
+
+  themeToggle.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try {
+      window.localStorage.setItem(THEME_KEY, next);
+    } catch (error) {
+      /* Storage can be blocked; the theme still applies for this visit. */
+    }
+  });
+
+  /* Package details */
+  function resetCopy() {
+    if (copyTimer) {
+      window.clearTimeout(copyTimer);
+      copyTimer = null;
+    }
+    copyBtn.classList.remove("is-copied");
+    copyBtnText.textContent = "Copia";
+    copyStatus.textContent = "";
+  }
+
+  function render(key) {
+    var pkg = PACKAGES[key] || PACKAGES.exe;
+    activeKey = key in PACKAGES ? key : "exe";
+    var size = formatSize(pkg.bytes);
+
+    downloadBtn.href = pkg.url;
+    downloadBtn.setAttribute("download", pkg.file);
+    downloadBtnText.textContent = "Scarica ora (" + size + ")";
+
+    noticeLink.href = pkg.url;
+    noticeLink.setAttribute("download", pkg.file);
+    downloadNotice.hidden = true;
+
+    platformBadge.textContent = pkg.osBadge;
+    metaFile.textContent = pkg.file;
+    metaDate.textContent = pkg.date;
+    metaArch.textContent = pkg.arch;
+    metaSize.textContent = size + " (" + formatBytes(pkg.bytes) + " byte)";
+    metaOs.textContent = pkg.os;
+    shaValue.textContent = pkg.sha256;
+    verifyCmd.textContent = "Get-FileHash .\\" + pkg.file + " -Algorithm SHA256";
+
+    resetCopy();
+  }
+
+  formatInputs.forEach(function (input) {
+    input.addEventListener("change", function () {
+      if (input.checked) {
+        render(input.value);
+      }
+    });
+  });
+
+  downloadBtn.addEventListener("click", function () {
+    var pkg = PACKAGES[activeKey];
+    noticeLink.href = pkg.url;
+    noticeLink.setAttribute("download", pkg.file);
+    downloadNotice.hidden = false;
+  });
+
+  /* Clipboard */
+  function copyWithFallback(text) {
+    try {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "0";
+      area.style.left = "0";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(area);
+      return ok;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function copyText(text, done) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () {
+        done(true);
+      }, function () {
+        done(copyWithFallback(text));
+      });
+      return;
+    }
+    done(copyWithFallback(text));
+  }
+
+  function selectContents(el) {
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    var selection = window.getSelection();
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }
+
+  copyBtn.addEventListener("click", function () {
+    var pkg = PACKAGES[activeKey];
+    copyText(pkg.sha256, function (ok) {
+      if (copyTimer) {
+        window.clearTimeout(copyTimer);
+      }
+      if (ok) {
+        copyBtn.classList.add("is-copied");
+        copyBtnText.textContent = "Copiato";
+        copyStatus.textContent = "Checksum SHA-256 copiato negli appunti.";
+        copyTimer = window.setTimeout(resetCopy, 2000);
+      } else {
+        selectContents(shaValue);
+        copyStatus.textContent = "Copia non riuscita. Il codice è selezionato: premi Ctrl+C.";
+        copyTimer = window.setTimeout(resetCopy, 4000);
+      }
+    });
+  });
+
+  /* Open the right accordion panel when the URL points to it. */
+  function openDetailsFromHash() {
+    var id = window.location.hash.slice(1);
+    if (!id) {
+      return;
+    }
+    var target = document.getElementById(id);
+    if (target && target.tagName === "DETAILS") {
+      target.open = true;
+      target.scrollIntoView({ block: "start" });
+    }
+  }
+  window.addEventListener("hashchange", openDetailsFromHash);
+  openDetailsFromHash();
+
+  /* Footer dialogs */
+  function openDialog(key) {
+    var data = DIALOGS[key];
+    if (!data || typeof infoDialog.showModal !== "function") {
+      return;
+    }
+    dialogTitle.textContent = data.title;
+    dialogBody.innerHTML = data.html;
+    infoDialog.showModal();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".footer-link[data-dialog]"), function (button) {
+    button.addEventListener("click", function () {
+      openDialog(button.getAttribute("data-dialog"));
+    });
+  });
+
+  dialogClose.addEventListener("click", function () {
+    infoDialog.close();
+  });
+
+  infoDialog.addEventListener("click", function (event) {
+    if (event.target === infoDialog) {
+      infoDialog.close();
+    }
+  });
+
+  /* Init */
+  if (appIcon && favicon) {
+    favicon.href = appIcon.src;
+  }
+  render("exe");
+})();
+  </script>
+</body>
+</html>

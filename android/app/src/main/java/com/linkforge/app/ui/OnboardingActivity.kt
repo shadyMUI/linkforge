@@ -528,7 +528,7 @@ private fun ConnectingBar(label: String) {
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "${stringResource(R.string.status_connecting)} $label",
+                        text = "${stringResource(R.string.status_connecting)} $label".trim(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

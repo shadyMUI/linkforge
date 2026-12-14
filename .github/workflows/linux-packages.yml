@@ -1,0 +1,55 @@
+# Linux packages (.deb and AppImage), tried on a virtual screen before they are
+# kept. Start it by hand from the Actions page, then add the files to a release.
+name: Linux packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # The .deb needs the FFmpeg 6 libraries of this Ubuntu version.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps/desktop/ui/package-lock.json
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
+            libdbus-1-dev pkg-config clang file xdg-utils \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            xvfb gnome-keyring dbus-x11 imagemagick libfuse2t64 mesa-vulkan-drivers
+
+      - name: Video decoder test
+        run: cargo test --locked -p video-player --features ffmpeg
+
+      - name: Build
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          bash scripts/build-linux.sh
+
+      - name: Try both packages
+        run: bash scripts/smoke-linux.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linkforge-linux
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            target/smoke/*

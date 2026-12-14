@@ -6,6 +6,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "languages": ["English", "Italian", "German", "Spanish", "French"],
         "installerHooks": "installer.nsh"
       }
     }

@@ -198,6 +198,11 @@ pub enum Request {
         /// True to share.
         enabled: bool,
     },
+    /// Use another language in the mirror window.
+    SetLanguage {
+        /// Language code; empty follows the system.
+        language: String,
+    },
     /// Forget every paired phone.
     ForgetPhones,
 }
@@ -625,6 +630,7 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
         },
         Request::PhoneKey { key } => reply(daemon.phone_key(&key).await),
         Request::SetClipboard { enabled } => reply(daemon.set_clipboard(enabled).await),
+        Request::SetLanguage { language } => reply(daemon.set_language(language).await),
         Request::ForgetPhones => reply(daemon.forget_phones().await),
     }
 }

@@ -121,8 +121,7 @@ wgpu = "31.0.1"
 ffmpeg-next = { version = "9.1.0", default-features = false, features = [
     "codec",
     "format",
-    "device",
-    "filter",
+    "software-scaling",
 ] }
 
 # --- Desktop integration -----------------------------------------------------

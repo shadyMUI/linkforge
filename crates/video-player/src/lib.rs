@@ -43,6 +43,7 @@ pub mod app;
 pub mod decode;
 pub mod dnd;
 pub mod input;
+pub mod language;
 pub mod render;
 pub mod toolbar;
 

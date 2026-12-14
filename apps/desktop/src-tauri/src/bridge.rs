@@ -212,7 +212,6 @@ pub async fn upload_file(local_path: String, target_dir: String) -> Result<Strin
 pub async fn save_file(name: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         rfd::FileDialog::new()
-            .set_title("Save from the phone")
             .set_file_name(&name)
             .save_file()
             .map(|path| path.display().to_string())
@@ -226,7 +225,6 @@ pub async fn save_file(name: String) -> Result<Option<String>, String> {
 pub async fn pick_file() -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
-            .set_title("Upload to the phone")
             .pick_file()
             .map(|path| path.display().to_string())
     })
@@ -304,6 +302,12 @@ pub async fn phone_key(key: String) -> Result<Value, String> {
 #[tauri::command]
 pub async fn set_clipboard(enabled: bool) -> Result<Value, String> {
     snapshot(request(json!({ "cmd": "set_clipboard", "enabled": enabled })).await?)
+}
+
+/// Use another language in the mirror window; empty follows the system.
+#[tauri::command]
+pub async fn set_language(language: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "set_language", "language": language })).await?)
 }
 
 /// Forget every paired phone.
@@ -478,7 +482,7 @@ async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
 }
 
 #[cfg(unix)]
-fn socket_path() -> std::path::PathBuf {
+pub(crate) fn socket_path() -> std::path::PathBuf {
     let dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);

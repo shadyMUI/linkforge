@@ -21,7 +21,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.1.0"
     }
 
     buildFeatures {
@@ -37,6 +37,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // No release key exists yet. The debug key of this machine lets the
+            // APK install over the builds already on a phone; it must not be
+            // used for a store.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

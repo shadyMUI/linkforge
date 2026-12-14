@@ -5,6 +5,8 @@
 //! no image files. The name of the button under the mouse shows in the window
 //! title, next to its keyboard shortcut.
 
+use crate::language::Language;
+
 /// Height of the bar in logical pixels.
 pub const HEIGHT: f64 = 46.0;
 
@@ -36,19 +38,35 @@ pub const BUTTONS: [Button; 5] = [
 ];
 
 impl Button {
-    /// Name and shortcut, in the language of Windows.
-    pub fn label(self, italian: bool) -> &'static str {
-        match (self, italian) {
-            (Button::Back, true) => "Indietro (Ctrl+Maiusc+B)",
-            (Button::Back, false) => "Back (Ctrl+Shift+B)",
-            (Button::Home, true) => "Home (Ctrl+Maiusc+H)",
-            (Button::Home, false) => "Home (Ctrl+Shift+H)",
-            (Button::Recents, true) => "App recenti (Ctrl+Maiusc+R)",
-            (Button::Recents, false) => "Recent apps (Ctrl+Shift+R)",
-            (Button::KeepOnTop, true) => "Sempre in primo piano (Ctrl+Maiusc+T)",
-            (Button::KeepOnTop, false) => "Keep on top (Ctrl+Shift+T)",
-            (Button::Fullscreen, true) => "Schermo intero (F11)",
-            (Button::Fullscreen, false) => "Full screen (F11)",
+    /// Name and shortcut.
+    pub fn label(self, language: Language) -> &'static str {
+        use Language::{English, French, German, Italian, Spanish};
+        match (self, language) {
+            (Button::Back, English) => "Back (Ctrl+Shift+B)",
+            (Button::Back, Italian) => "Indietro (Ctrl+Maiusc+B)",
+            (Button::Back, German) => "Zurück (Strg+Umschalt+B)",
+            (Button::Back, Spanish) => "Atrás (Ctrl+Mayús+B)",
+            (Button::Back, French) => "Retour (Ctrl+Maj+B)",
+            (Button::Home, English) => "Home (Ctrl+Shift+H)",
+            (Button::Home, Italian) => "Home (Ctrl+Maiusc+H)",
+            (Button::Home, German) => "Startbildschirm (Strg+Umschalt+H)",
+            (Button::Home, Spanish) => "Inicio (Ctrl+Mayús+H)",
+            (Button::Home, French) => "Accueil (Ctrl+Maj+H)",
+            (Button::Recents, English) => "Recent apps (Ctrl+Shift+R)",
+            (Button::Recents, Italian) => "App recenti (Ctrl+Maiusc+R)",
+            (Button::Recents, German) => "Letzte Apps (Strg+Umschalt+R)",
+            (Button::Recents, Spanish) => "Apps recientes (Ctrl+Mayús+R)",
+            (Button::Recents, French) => "Applis récentes (Ctrl+Maj+R)",
+            (Button::KeepOnTop, English) => "Keep on top (Ctrl+Shift+T)",
+            (Button::KeepOnTop, Italian) => "Sempre in primo piano (Ctrl+Maiusc+T)",
+            (Button::KeepOnTop, German) => "Immer im Vordergrund (Strg+Umschalt+T)",
+            (Button::KeepOnTop, Spanish) => "Siempre visible (Ctrl+Mayús+T)",
+            (Button::KeepOnTop, French) => "Toujours visible (Ctrl+Maj+T)",
+            (Button::Fullscreen, English) => "Full screen (F11)",
+            (Button::Fullscreen, Italian) => "Schermo intero (F11)",
+            (Button::Fullscreen, German) => "Vollbild (F11)",
+            (Button::Fullscreen, Spanish) => "Pantalla completa (F11)",
+            (Button::Fullscreen, French) => "Plein écran (F11)",
         }
     }
 }
@@ -101,24 +119,6 @@ impl Bar {
         }
         BUTTONS.get(index as usize).copied()
     }
-}
-
-/// True when Windows shows its own interface in Italian.
-#[cfg(windows)]
-pub fn italian() -> bool {
-    use windows::Win32::Globalization::GetUserDefaultUILanguage;
-
-    /// Primary language id of Italian, the low ten bits of a `LANGID`.
-    const LANG_ITALIAN: u16 = 0x10;
-    // SAFETY: the function takes no arguments and only reads a user setting.
-    let language = unsafe { GetUserDefaultUILanguage() };
-    language & 0x3ff == LANG_ITALIAN
-}
-
-/// True when the system language is Italian.
-#[cfg(not(windows))]
-pub fn italian() -> bool {
-    std::env::var("LANG").is_ok_and(|lang| lang.starts_with("it"))
 }
 
 /// Shader of the bar. `info`: size in logical pixels, hovered button or -1,

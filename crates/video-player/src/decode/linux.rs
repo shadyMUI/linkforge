@@ -8,7 +8,8 @@
 
 use super::{annex_b_csd, DecodeError, DecodedFrame, Decoder, Nv12Frame, VideoFrame};
 use core_proto::dataplane::{video_flags, VideoCodec, VideoConfig};
-use ffmpeg::format::Pixel;
+use ffmpeg_next as ffmpeg;
+use ffmpeg::util::format::pixel::Pixel;
 use ffmpeg::software::scaling::{context::Context as Scaler, flag::Flags};
 use ffmpeg::util::frame::video::Video as FfmpegFrame;
 
@@ -39,7 +40,10 @@ impl FfmpegDecoder {
         ffmpeg::init().map_err(platform)?;
         let codec = ffmpeg::codec::decoder::find(ffmpeg::codec::Id::H264)
             .ok_or(DecodeError::Unsupported(VideoCodec::H264))?;
-        let decoder = ffmpeg::codec::context::Context::new_with_codec(codec)
+        let mut context = ffmpeg::codec::context::Context::new_with_codec(codec);
+        // Show every picture as soon as it is complete.
+        context.set_flags(ffmpeg::codec::flag::Flags::LOW_DELAY);
+        let decoder = context
             .decoder()
             .video()
             .map_err(platform)?;
@@ -54,26 +58,31 @@ impl FfmpegDecoder {
         })
     }
 
-    fn ensure_scaler(&mut self) -> Result<(), DecodeError> {
-        if self.scaler.is_some() {
-            return Ok(());
+    /// The converter for pictures like `decoded`; a rotated phone changes their
+    /// size in the middle of a session.
+    fn scaler_for(&mut self, decoded: &FfmpegFrame) -> Result<&mut Scaler, DecodeError> {
+        let (format, width, height) = (decoded.format(), decoded.width(), decoded.height());
+        let fits = self.scaler.as_ref().is_some_and(|scaler| {
+            let input = scaler.input();
+            (input.format, input.width, input.height) == (format, width, height)
+        });
+        if !fits {
+            self.scaler = Some(
+                Scaler::get(
+                    format,
+                    width,
+                    height,
+                    Pixel::NV12,
+                    width,
+                    height,
+                    Flags::BILINEAR,
+                )
+                .map_err(platform)?,
+            );
         }
-        let source = self.decoder.format();
-        if source == Pixel::NV12 {
-            return Ok(());
-        }
-        let scaler = Scaler::get(
-            source,
-            self.decoder.width(),
-            self.decoder.height(),
-            Pixel::NV12,
-            self.decoder.width(),
-            self.decoder.height(),
-            Flags::BILINEAR,
-        )
-        .map_err(platform)?;
-        self.scaler = Some(scaler);
-        Ok(())
+        self.scaler
+            .as_mut()
+            .ok_or_else(|| DecodeError::Platform("no NV12 scaler".to_owned()))
     }
 
     fn receive(&mut self) -> Result<Option<DecodedFrame>, DecodeError> {
@@ -124,13 +133,10 @@ impl FfmpegDecoder {
                 height / 2,
             );
         } else {
-            self.ensure_scaler()?;
-            let scaler = self
-                .scaler
-                .as_mut()
-                .ok_or_else(|| DecodeError::Platform("no NV12 scaler".to_owned()))?;
             let mut converted = FfmpegFrame::empty();
-            scaler.run(decoded, &mut converted).map_err(platform)?;
+            self.scaler_for(decoded)?
+                .run(decoded, &mut converted)
+                .map_err(platform)?;
             copy_plane(
                 &converted,
                 0,
@@ -204,11 +210,14 @@ impl Decoder for FfmpegDecoder {
             joined.extend_from_slice(&self.pending_csd);
             joined.extend_from_slice(&data);
             data = joined;
+            self.sent_csd = true;
         }
         if contains_csd {
             self.sent_csd = true;
         }
-        let packet = ffmpeg::packet::Packet::copy(&data);
+        let mut packet = ffmpeg::packet::Packet::copy(&data);
+        // The window drops pictures that are not newer than the last one.
+        packet.set_pts(i64::try_from(frame.pts_us).ok());
         let mut pending = self.receive()?;
         if let Err(error) = self.decoder.send_packet(&packet) {
             if !matches!(

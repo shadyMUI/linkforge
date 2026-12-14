@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "externalBin": ["binaries/linkforge-daemon"],
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "depends": ["libavcodec60", "libavformat60", "libavutil58", "libswscale7", "libdbus-1-3"]
+      }
+    }
+  }
+}

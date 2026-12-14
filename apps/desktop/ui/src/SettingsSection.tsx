@@ -1,6 +1,19 @@
 import { useState } from "react";
-import { disconnect, forgetPhones, muteApp, ping, setClipboard } from "./bridge";
-import { t } from "./i18n";
+import {
+  disconnect,
+  forgetPhones,
+  muteApp,
+  ping,
+  setClipboard,
+  setLanguage,
+} from "./bridge";
+import {
+  chosenLanguage,
+  LANGUAGES,
+  rememberLanguage,
+  t,
+  type Language,
+} from "./i18n";
 import { bytes, clock, Dialog, SectionHead } from "./parts";
 import type { SectionProps } from "./App";
 
@@ -31,6 +44,15 @@ export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
     ["Ctrl + Shift + H", t.shortcutHome],
     ["Ctrl + Shift + R", t.shortcutRecents],
   ];
+
+  // The service needs the language too, for the phone screen window.
+  const pickLanguage = (picked: Language | "") => {
+    setLanguage(picked).then(() => {
+      rememberLanguage(picked || null);
+      window.location.hash = "settings";
+      window.location.reload();
+    }, fail);
+  };
 
   return (
     <section className="section narrow">
@@ -76,6 +98,27 @@ export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
           <span className="switch-track" aria-hidden="true" />
           {settings.clipboard ? t.on : t.off}
         </button>
+      </div>
+
+      <div className="card setting">
+        <div>
+          <h2 id="language-title">{t.language}</h2>
+          <p id="language-body">{t.languageBody}</p>
+        </div>
+        <select
+          className="select"
+          aria-labelledby="language-title"
+          aria-describedby="language-body"
+          value={chosenLanguage() ?? ""}
+          onChange={(event) => pickLanguage(event.target.value as Language | "")}
+        >
+          <option value="">{t.languageAuto}</option>
+          {Object.entries(LANGUAGES).map(([code, name]) => (
+            <option key={code} value={code} lang={code}>
+              {name}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="card">

@@ -52,6 +52,7 @@ fn main() {
             bridge::call_action,
             bridge::phone_key,
             bridge::set_clipboard,
+            bridge::set_language,
             bridge::forget_phones,
             bridge::list_apps,
             bridge::call_log,

@@ -14,6 +14,10 @@ workspace = true
 name = "linkforge-daemon"
 path = "src/main.rs"
 
+[features]
+# Show the phone screen on Linux; needs the FFmpeg development libraries.
+ffmpeg = ["video-player/ffmpeg"]
+
 [dependencies]
 core-crypto = { path = "../core-crypto" }
 core-net = { path = "../core-net" }

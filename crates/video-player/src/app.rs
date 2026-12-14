@@ -12,6 +12,7 @@ use crate::input::{
     android_keycode, is_text_key, shortcut_keycode, InputEvent, InputMapper, InputSink, KeyInput,
     Viewport, META_ALT_ON, META_CTRL_ON, META_META_ON, META_SHIFT_ON,
 };
+use crate::language::Language;
 use crate::render::{BarState, RenderError, Renderer};
 use crate::toolbar::{self, Bar, Button, BUTTONS};
 use core_proto::dataplane::{video_flags, VideoConfig};
@@ -290,6 +291,13 @@ fn new_event_loop() -> Result<EventLoop<()>, winit::error::EventLoopError> {
     builder.build()
 }
 
+/// The LinkForge icon, written by `scripts/make-icons.py`.
+fn window_icon() -> Option<winit::window::Icon> {
+    const SIDE: u32 = 64;
+    const PIXELS: &[u8] = include_bytes!("icon-64.rgba");
+    winit::window::Icon::from_rgba(PIXELS.to_vec(), SIDE, SIDE).ok()
+}
+
 struct PlayerApp {
     config: PlayerConfig,
     window: Option<Arc<Window>>,
@@ -310,7 +318,6 @@ struct PlayerApp {
     hovered: Option<Button>,
     /// Button of the bar that the mouse went down on.
     pressed_button: Option<Button>,
-    italian: bool,
     /// Receive time per pts, until the frame is presented.
     arrivals: VecDeque<(u64, Instant)>,
     presented_pts: Option<u64>,
@@ -366,7 +373,6 @@ impl PlayerApp {
             always_on_top: false,
             hovered: None,
             pressed_button: None,
-            italian: toolbar::italian(),
             pending_drops: Vec::new(),
             arrivals: VecDeque::new(),
             presented_pts: None,
@@ -578,7 +584,7 @@ impl PlayerApp {
     /// Put the button under the mouse, or the current notice, in the title.
     fn update_title(&mut self) {
         let notice = match self.hovered {
-            Some(button) => Some(button.label(self.italian).to_owned()),
+            Some(button) => Some(button.label(Language::current()).to_owned()),
             None => self.config.notice.get(),
         };
         if notice == self.shown_notice {
@@ -1019,6 +1025,12 @@ impl ApplicationHandler for PlayerApp {
         if let Some(position) = position {
             attributes = attributes.with_position(position);
         }
+        attributes = attributes.with_window_icon(window_icon());
+        #[cfg(windows)]
+        {
+            use winit::platform::windows::WindowAttributesExtWindows;
+            attributes = attributes.with_taskbar_icon(window_icon());
+        }
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(error) => {
@@ -1122,6 +1134,11 @@ impl ApplicationHandler for PlayerApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_icon_has_the_right_size() {
+        assert!(window_icon().is_some());
+    }
 
     const CTRL_SHIFT: ModifiersState = ModifiersState::CONTROL.union(ModifiersState::SHIFT);
 

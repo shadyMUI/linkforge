@@ -73,7 +73,7 @@ fun QrScannerScreen(
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
     val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
     val delivered = remember { AtomicBoolean(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     Box(
@@ -119,7 +119,7 @@ fun QrScannerScreen(
                 Text(stringResource(R.string.close))
             }
         }
-        failure?.let { message ->
+        if (failed) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -127,7 +127,7 @@ fun QrScannerScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = message,
+                        text = stringResource(R.string.camera_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -151,7 +151,7 @@ fun QrScannerScreen(
         val cameraProvider = try {
             awaitCameraProvider(context)
         } catch (error: Exception) {
-            failure = error.message ?: "Camera unavailable"
+            failed = true
             return@LaunchedEffect
         }
         provider = cameraProvider
@@ -192,7 +192,7 @@ fun QrScannerScreen(
                 analysis,
             )
         } catch (error: Exception) {
-            failure = error.message ?: "Camera unavailable"
+            failed = true
         }
     }
 }

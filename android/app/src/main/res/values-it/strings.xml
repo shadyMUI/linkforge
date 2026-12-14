@@ -13,7 +13,6 @@
     <string name="notifications_body">Mostra lo stato del collegamento quando l’app è in secondo piano.</string>
     <string name="notification_access_title">Notifiche</string>
     <string name="notification_access_body">Mostra notifiche e musica sul PC e gli fa cambiare la modalità audio. Attiva “LinkForge” nell’elenco che si apre.</string>
-    <string name="permission_needed">Serve la fotocamera per inquadrare il codice.</string>
     <string name="sms_title">Messaggi SMS</string>
     <string name="sms_body">Ti fa leggere e inviare SMS dal PC. I messaggi restano nella tua rete.</string>
     <string name="photos_title">Foto</string>
@@ -22,11 +21,9 @@
     <string name="files_body">Ti fa sfogliare le cartelle e copiare file tra PC e telefono.</string>
     <string name="status_connected">Collegato</string>
     <string name="status_connecting">Collegamento…</string>
-    <string name="status_idle">Non collegato</string>
     <string name="status_failed">Collegamento non riuscito</string>
     <string name="scan_hint">Inquadra il codice QR di LinkForge</string>
     <string name="close">Chiudi</string>
-    <string name="retry">Riprova</string>
     <string name="session_channel">Collegamento LinkForge</string>
     <string name="session_running">Collegamento attivo</string>
     <string name="mirror_channel">Richieste di condivisione schermo</string>
@@ -35,9 +32,9 @@
     <string name="mirror_active">Schermo condiviso con %1$s</string>
     <string name="mirror_active_short">Schermo condiviso con il PC</string>
     <string name="mirror_stop">Interrompi</string>
-    <string name="clipboard_title">Appunti</string>
-    <string name="clipboard_body">Android non lascia leggere gli appunti in secondo piano: per mandarli al PC tocca qui.</string>
-    <string name="clipboard_send">Invia gli appunti al PC</string>
+    <string name="clipboard_title">Testo copiato</string>
+    <string name="clipboard_body">Android non lascia leggere il testo copiato in secondo piano: per mandarlo al PC tocca qui.</string>
+    <string name="clipboard_send">Invia il testo copiato al PC</string>
     <string name="remote_service_label">Controllo remoto LinkForge</string>
     <string name="remote_service_description">Permette al PC collegato di toccare, scorrere e scrivere su questo telefono mentre condividi lo schermo, e di aprire le app. Su Android 13 e successivi non legge il contenuto dello schermo.</string>
     <string name="remote_off_title">Controllo dal PC</string>
@@ -53,4 +50,9 @@
     <string name="pair_another">Collega un altro PC</string>
     <string name="connected_body">Usa questo telefono dal PC: messaggi, foto, file e schermo.</string>
     <string name="failed_hint">Controlla che il PC sia acceso, che LinkForge sia aperto e che usino lo stesso Wi-Fi.</string>
+    <string name="failed_no_answer">Il PC non ha risposto.</string>
+    <string name="failed_closed">Il collegamento è stato chiuso.</string>
+    <string name="failed_code">Questo codice non è valido o è già stato usato. Mostrane uno nuovo sul PC.</string>
+    <string name="failed_no_address">Manca l’indirizzo di questo PC. Inquadra di nuovo il suo codice QR.</string>
+    <string name="camera_unavailable">La fotocamera non è disponibile.</string>
 </resources>

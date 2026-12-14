@@ -9,6 +9,7 @@ use crate::store::Settings;
 use crate::{reply_error, status_error, unix_now_ms, Daemon};
 use core_proto::{envelope::Body, Envelope};
 use serde::{Deserialize, Serialize};
+use video_player::language::Language;
 
 /// Apps kept in one list.
 const MAX_APPS: usize = 1000;
@@ -596,6 +597,19 @@ impl Daemon {
             .await?;
         self.clipboard_enabled
             .store(enabled, std::sync::atomic::Ordering::Relaxed);
+        Ok(self.snapshot().await)
+    }
+
+    /// Use another language in the mirror window; an empty code follows the
+    /// system.
+    pub(crate) async fn set_language(&self, code: String) -> Result<Snapshot, String> {
+        let language = Language::from_code(&code);
+        if language.is_none() && !code.is_empty() {
+            return Err("This language is not available.".to_owned());
+        }
+        self.change_settings(|settings| settings.language = code)
+            .await?;
+        Language::choose(language);
         Ok(self.snapshot().await)
     }
 

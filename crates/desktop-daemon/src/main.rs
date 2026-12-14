@@ -17,6 +17,7 @@
 mod clipboard;
 mod ipc;
 mod mirror;
+mod notices;
 mod phone;
 mod pro;
 mod projection;
@@ -45,6 +46,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use store::{PinRecord, Settings, Store};
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
+use video_player::language::Language;
 
 /// QUIC port the daemon prefers. A phone keeps this address between runs.
 const DEFAULT_QUIC_PORT: u16 = 62658;
@@ -293,6 +295,7 @@ impl Daemon {
             warn!(%err, "cannot read the settings; using the defaults");
             Settings::default()
         });
+        Language::choose(Language::from_code(&settings.language));
         let fingerprints = pins
             .iter()
             .filter_map(|pin| Fingerprint::from_hex(&pin.peer_fingerprint).ok())
@@ -2023,30 +2026,26 @@ impl video_player::DropSink for DropUploader {
                 let Some(daemon) = daemon.upgrade() else {
                     return;
                 };
-                notice.set(Some(if video_player::toolbar::italian() {
-                    format!("Copio il file {} di {total}", index + 1)
-                } else {
-                    format!("Copying file {} of {total}", index + 1)
-                }));
+                notice.set(Some(notices::copying(
+                    Language::current(),
+                    index + 1,
+                    total,
+                )));
                 let local = path.to_string_lossy().into_owned();
                 match daemon.upload_file(local, DROP_FOLDER.to_owned()).await {
                     Ok(_) => copied += 1,
                     Err(err) => failure = Some(err),
                 }
             }
-            notice.set(Some(drop_summary(copied, total, failure)));
+            notice.set(Some(notices::summary(
+                Language::current(),
+                copied,
+                total,
+                failure.as_deref(),
+            )));
             tokio::time::sleep(std::time::Duration::from_secs(8)).await;
             notice.set(None);
         });
-    }
-}
-
-fn drop_summary(copied: usize, total: usize, failure: Option<String>) -> String {
-    match (failure, video_player::toolbar::italian()) {
-        (Some(reason), true) => format!("Copiati {copied} di {total}. {reason}"),
-        (Some(reason), false) => format!("{copied} of {total} copied. {reason}"),
-        (None, true) => format!("Copiati {copied} di {total} in Download sul telefono"),
-        (None, false) => format!("{copied} of {total} copied to Download on the phone"),
     }
 }
 

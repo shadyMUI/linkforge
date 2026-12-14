@@ -51,6 +51,8 @@ pub struct Settings {
     pub clipboard: bool,
     /// Apps whose notifications stay hidden.
     pub muted_apps: Vec<MutedApp>,
+    /// Language code picked by the user; empty follows the system.
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -58,6 +60,7 @@ impl Default for Settings {
         Self {
             clipboard: true,
             muted_apps: Vec::new(),
+            language: String::new(),
         }
     }
 }
@@ -281,6 +284,7 @@ mod tests {
         assert_eq!(store.load_settings().unwrap(), Settings::default());
         let settings = Settings {
             clipboard: false,
+            language: "de".to_owned(),
             muted_apps: vec![MutedApp {
                 package: "com.example".to_owned(),
                 name: "Example".to_owned(),

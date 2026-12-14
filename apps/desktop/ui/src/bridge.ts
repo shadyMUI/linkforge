@@ -203,6 +203,11 @@ export function phoneKey(key: "back" | "home" | "recents"): Promise<Snapshot> {
   return invoke<Snapshot>("phone_key", { key });
 }
 
+/** An empty code follows the language of the computer. */
+export function setLanguage(language: string): Promise<Snapshot> {
+  return invoke<Snapshot>("set_language", { language });
+}
+
 export function setClipboard(enabled: boolean): Promise<Snapshot> {
   return invoke<Snapshot>("set_clipboard", { enabled });
 }

@@ -10,7 +10,7 @@ use core_proto::dataplane::{VideoCodec, VideoConfig};
 use std::collections::VecDeque;
 use thiserror::Error;
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "ffmpeg"))]
 pub mod linux;
 #[cfg(windows)]
 pub mod windows;
@@ -255,6 +255,55 @@ mod tests {
             pts_us,
             nv12: Nv12Frame::new(4, 2),
         }
+    }
+
+    /// Five white 320x240 frames, written by ffmpeg with one access unit
+    /// delimiter per frame and the parameter sets inside the first frame.
+    #[cfg(any(windows, all(target_os = "linux", feature = "ffmpeg")))]
+    #[test]
+    fn the_platform_decoder_shows_a_real_stream() {
+        const STREAM: &[u8] = include_bytes!("white-320x240.h264");
+        const DELIMITER: [u8; 5] = [0, 0, 0, 1, 9];
+
+        let mut starts: Vec<usize> = (0..STREAM.len())
+            .filter(|at| STREAM[*at..].starts_with(&DELIMITER))
+            .collect();
+        assert_eq!(starts.len(), 5);
+        starts.push(STREAM.len());
+
+        let mut decoder = create_decoder().unwrap();
+        decoder
+            .configure(&VideoConfig {
+                codec: VideoCodec::H264,
+                profile_idc: 66,
+                width: 320,
+                height: 240,
+                fps: 30,
+                rotation_quarter_turns: 0,
+                bitrate_kbps: 500,
+                csd: Vec::new(),
+            })
+            .unwrap();
+        let mut shown = Vec::new();
+        for (index, range) in starts.windows(2).enumerate() {
+            let frame = VideoFrame {
+                pts_us: (index as u64 + 1) * 33_000,
+                flags: 0,
+                data: Bytes::from_static(&STREAM[range[0]..range[1]]),
+                received_at: std::time::Instant::now(),
+            };
+            shown.extend(decoder.decode(&frame).unwrap());
+        }
+        shown.extend(decoder.flush().unwrap());
+
+        let last = shown.last().unwrap();
+        assert_eq!((last.nv12.width, last.nv12.height), (320, 240));
+        // Limited range: white is 235 with neutral colour.
+        assert!(last.nv12.y[320 * 100 + 160] > 225);
+        assert!(last.nv12.uv[160].abs_diff(128) < 4);
+        // The window drops a frame that is not newer than the last one.
+        let mut gate = PtsGate::default();
+        assert!(shown.iter().all(|frame| gate.accept(frame.pts_us)));
     }
 
     #[test]

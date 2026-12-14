@@ -63,7 +63,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [section, setSection] = useState<SectionName>("messages");
+  const [section, setSection] = useState<SectionName>(
+    // Picking a language loads the window again: stay in Settings then.
+    () => (window.location.hash === "#settings" ? "settings" : "messages"),
+  );
   const [compose, setCompose] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {

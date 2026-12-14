@@ -1,8 +1,8 @@
 //! Starts `linkforge-daemon` from the folder of this program.
 //!
 //! The installer puts both programs side by side. The daemon is a console
-//! program, so it starts without a console window, and it keeps running when
-//! the LinkForge window closes.
+//! program, so on Windows it starts without a console window, and it keeps
+//! running when the LinkForge window closes.
 
 /// Start the daemon unless one already answers. Failures only reach stderr:
 /// the window reports an unreachable daemon by itself.
@@ -35,7 +35,37 @@ pub fn ensure_running() {
     }
 }
 
-#[cfg(not(windows))]
+/// Start the daemon unless one already answers on its socket.
+#[cfg(unix)]
+pub fn ensure_running() {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    if std::os::unix::net::UnixStream::connect(crate::bridge::socket_path()).is_ok() {
+        return;
+    }
+    let Ok(program) = std::env::current_exe() else {
+        return;
+    };
+    let daemon = program.with_file_name("linkforge-daemon");
+    if !daemon.is_file() {
+        return;
+    }
+    // A group of its own: Ctrl+C in the terminal that opened the window must
+    // not end the daemon too.
+    let started = Command::new(&daemon)
+        .arg("run")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn();
+    if let Err(error) = started {
+        eprintln!("cannot start {}: {error}", daemon.display());
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
 pub fn ensure_running() {}
 
 /// Start the daemon again after it went away while this window is open, for

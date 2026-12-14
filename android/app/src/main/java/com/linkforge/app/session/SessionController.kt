@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log as AndroidLog
+import com.linkforge.app.R
 import com.linkforge.app.BuildConfig
 import com.linkforge.app.clipboard.ClipboardBridge
 import com.linkforge.app.data.IdentityStore
@@ -105,7 +106,7 @@ class SessionController(
         AndroidLog.i(TAG, "pairing requested")
         reconnectJob?.cancel()
         scope.launch {
-            _state.value = ConnectionState.Connecting("Pairing…")
+            _state.value = ConnectionState.Connecting("")
             try {
                 AndroidLog.i(TAG, "starting the session service")
                 LinkForgeService.start(appContext)
@@ -115,12 +116,9 @@ class SessionController(
                 val session = ensureCore().connect(pairing.ip, pairing.port, null, uri)
                 AndroidLog.i(TAG, "connected")
                 adopt(session, pairing.ip, pairing.port.toInt())
-            } catch (error: LinkException) {
-                AndroidLog.e(TAG, "pairing failed", error)
-                fail(error.message ?: "pairing failed")
             } catch (error: Throwable) {
                 AndroidLog.e(TAG, "pairing failed", error)
-                fail(error.message ?: "pairing failed")
+                fail(failureText(error))
             }
         }
     }
@@ -129,7 +127,7 @@ class SessionController(
     fun connectPinned(pin: Pin) {
         if (pin.lastAddress.isBlank() || pin.lastPort == 0) {
             _state.value = ConnectionState.Failed(
-                "No address stored for this desktop. Scan its QR code again.",
+                appContext.getString(R.string.failed_no_address),
             )
             return
         }
@@ -145,10 +143,8 @@ class SessionController(
                     null,
                 )
                 adopt(session, pin.lastAddress, pin.lastPort)
-            } catch (error: LinkException) {
-                fail(error.message ?: "connection failed")
             } catch (error: Exception) {
-                fail(error.message ?: "connection failed")
+                fail(failureText(error))
             }
         }
     }
@@ -619,10 +615,10 @@ class SessionController(
         _state.value = ConnectionState.Connecting(pin.name)
         closeCurrent()
         reconnectJob?.cancel()
-        reconnectJob = scope.launch { reconnect(pin, message) }
+        reconnectJob = scope.launch { reconnect(pin) }
     }
 
-    private suspend fun reconnect(pin: Pin, message: String) {
+    private suspend fun reconnect(pin: Pin) {
         val giveUpAt = SystemClock.elapsedRealtime() + RECONNECT_FOR_MS
         var wait = RECONNECT_FIRST_MS
         while (SystemClock.elapsedRealtime() < giveUpAt) {
@@ -653,7 +649,22 @@ class SessionController(
             }
         }
         currentPin = null
-        fail(message)
+        fail(appContext.getString(R.string.failed_no_answer))
+    }
+
+    /**
+     * The core reports errors in English. Say the usual ones in the user's
+     * language and keep the technical text of any other.
+     */
+    private fun failureText(error: Throwable): String {
+        val detail = error.message.orEmpty()
+        return when {
+            error is LinkException.Timeout -> appContext.getString(R.string.failed_no_answer)
+            error is LinkException.Closed -> appContext.getString(R.string.failed_closed)
+            error is LinkException.InvalidArgument || "pairing" in detail ->
+                appContext.getString(R.string.failed_code)
+            else -> detail.ifBlank { appContext.getString(R.string.failed_no_answer) }
+        }
     }
 
     private suspend fun fail(message: String) {

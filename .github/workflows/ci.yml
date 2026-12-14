@@ -31,7 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
-            libpipewire-0.3-dev libdbus-1-dev pkg-config
+            libpipewire-0.3-dev libdbus-1-dev pkg-config clang \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
 
       - name: Check
         run: cargo check --workspace --all-targets
@@ -50,6 +51,12 @@ jobs:
       - name: HFP backend
         if: runner.os == 'Linux'
         run: cargo test -p bt-hfp --features bt-hfp
+
+      - name: Phone screen decoder
+        if: runner.os == 'Linux'
+        run: |
+          cargo clippy -p video-player --features ffmpeg --all-targets -- -D warnings
+          cargo test -p video-player --features ffmpeg
 
   ui:
     name: Desktop UI

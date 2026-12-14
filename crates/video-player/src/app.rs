@@ -32,6 +32,9 @@ use winit::window::{CursorIcon, Fullscreen, Window, WindowId, WindowLevel};
 /// Receive times kept for frames not yet presented (two seconds at 60 fps).
 const MAX_TRACKED_ARRIVALS: usize = 120;
 
+/// Window pixels, before display scaling, that one wheel notch scrolls.
+/// Browsers on Windows use the same distance.
+const WHEEL_NOTCH: f32 = 100.0;
 /// Start distance between the two pinch fingers, in window pixels.
 const PINCH_START_DISTANCE: f32 = 200.0;
 /// Closest and farthest the pinch fingers may be.
@@ -651,15 +654,25 @@ impl PlayerApp {
     }
 
     fn on_mouse_wheel(&mut self, delta: MouseScrollDelta) {
-        let (dx, dy) = match delta {
-            MouseScrollDelta::LineDelta(x, y) => (x * 48.0, y * 48.0),
-            MouseScrollDelta::PixelDelta(position) => (position.x as f32, position.y as f32),
-        };
         if self.modifiers.control_key() {
-            self.pinch_wheel(dy);
+            self.pinch_wheel(match delta {
+                MouseScrollDelta::LineDelta(_, y) => y * 48.0,
+                MouseScrollDelta::PixelDelta(position) => position.y as f32,
+            });
             return;
         }
         self.end_pinch();
+        let (dx, dy) = match delta {
+            MouseScrollDelta::LineDelta(x, y) => {
+                let factor = self
+                    .window
+                    .as_ref()
+                    .map_or(1.0, |window| window.scale_factor() as f32);
+                let notch = WHEEL_NOTCH * factor;
+                (x * notch, y * notch)
+            }
+            MouseScrollDelta::PixelDelta(position) => (position.x as f32, position.y as f32),
+        };
         let (x, y) = self.cursor;
         if let Some(packet) = self.mapper.scroll(dx, dy, x, y, self.now_ms()) {
             self.config.input.send(InputEvent::Packet(packet));

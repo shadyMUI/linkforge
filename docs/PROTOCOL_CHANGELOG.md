@@ -95,3 +95,6 @@ because they do not change what peers send.
 - New `WallpaperRequest` (tag 124) and `WallpaperResponse` (tag 125): home and
   lock screen pictures as WebP. `TelemetrySnapshot.wallpaper_hash` (field 19,
   already defined) is now filled and tells the desktop when to ask again.
+- Scroll packets keep their layout, but `dx`/`dy` are now real encoder pixels,
+  turned with the picture. Before, they were fixed wheel units and the phone
+  multiplied them by two. Update both sides together.

@@ -309,14 +309,24 @@ class MirrorController(context: Context) {
     /**
      * Screen pixels for a point in encoder pixels, or null when no session
      * runs. Input is only accepted while the screen is shared.
+     *
+     * A point outside the phone screen gives null too, unless [clamp] is set:
+     * a finger that is already down may leave the picture, and the phone still
+     * needs its moves and its release.
      */
-    fun toScreen(x: Float, y: Float): PointF? {
+    fun toScreen(x: Float, y: Float, clamp: Boolean = false): PointF? {
         val current = mapping ?: return null
         val scale = current.scale
         val offsetX = (current.encoderWidth - current.screenWidth * scale) / 2f
         val offsetY = (current.encoderHeight - current.screenHeight * scale) / 2f
         val screenX = (x - offsetX) / scale
         val screenY = (y - offsetY) / scale
+        if (clamp) {
+            return PointF(
+                screenX.coerceIn(0f, current.screenWidth - 1f),
+                screenY.coerceIn(0f, current.screenHeight - 1f),
+            )
+        }
         // A point on the black bars is outside the phone screen.
         if (screenX < 0f || screenY < 0f ||
             screenX >= current.screenWidth || screenY >= current.screenHeight

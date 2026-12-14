@@ -45,9 +45,7 @@ class GestureInjector(
     private var generation = 0
     private var upRequested = false
 
-    private var scrollAnchor = PointF()
-    private var scrollDx = 0f
-    private var scrollDy = 0f
+    private val scroller = ScrollInjector(service, handler)
 
     /** Last reported position of each finger in a multi-finger pinch. */
     private val pinchLast = HashMap<Int, PointF>()
@@ -55,6 +53,9 @@ class GestureInjector(
     /** Route one packet. [points] holds every finger in encoder pixels. */
     fun touch(action: Int, points: List<TouchPoint>, timeMs: Long) {
         Log.d(TAG, "inject action=$action fingers=${points.size}")
+        if (action == ACTION_DOWN) {
+            scroller.stop()
+        }
         if (points.size > 1) {
             pinchStep(action, points)
             return
@@ -176,6 +177,7 @@ class GestureInjector(
 
     /** Lift every held finger where it is, and drop queued moves and scrolls. */
     fun cancel() {
+        scroller.stop()
         if (held.isEmpty()) {
             reset()
             return
@@ -183,23 +185,15 @@ class GestureInjector(
         targets.clear()
         pendingTimeMs = maxOf(pendingTimeMs, lastTimeMs)
         upRequested = true
-        scrollDx = 0f
-        scrollDy = 0f
         flush()
     }
 
-    /**
-     * Move the content by `dx`/`dy` screen pixels with a short swipe at
-     * `(x, y)`. Wheel steps that arrive during a swipe are merged.
-     */
+    /** Move the content by `dx`/`dy` screen pixels under `(x, y)`. */
     fun scroll(x: Float, y: Float, dx: Float, dy: Float) {
-        if (held.isNotEmpty()) {
-            return
+        // A finger that is down, or a pinch that still runs, has priority.
+        if (held.isEmpty() && !inFlight) {
+            scroller.scroll(x, y, dx, dy)
         }
-        scrollAnchor = PointF(x, y)
-        scrollDx += dx
-        scrollDy += dy
-        flushScroll()
     }
 
     private fun flush() {
@@ -233,26 +227,6 @@ class GestureInjector(
         }
     }
 
-    private fun flushScroll() {
-        if (held.isNotEmpty() || (scrollDx == 0f && scrollDy == 0f)) {
-            return
-        }
-        val bounds = service.resources.displayMetrics
-        val endX = (scrollAnchor.x + scrollDx).coerceIn(0f, bounds.widthPixels - 1f)
-        val endY = (scrollAnchor.y + scrollDy).coerceIn(0f, bounds.heightPixels - 1f)
-        scrollDx = 0f
-        scrollDy = 0f
-        val path = Path().apply {
-            moveTo(scrollAnchor.x, scrollAnchor.y)
-            lineTo(endX, endY)
-        }
-        dispatch(
-            listOf(StrokeDescription(path, 0, SCROLL_SWIPE_MS, false)),
-            emptyMap(),
-            finishing = true,
-        )
-    }
-
     private fun dispatch(
         strokes: List<StrokeDescription>,
         next: Map<Int, Held>,
@@ -284,7 +258,6 @@ class GestureInjector(
                         held.putAll(completed)
                     }
                     flush()
-                    flushScroll()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
@@ -320,8 +293,6 @@ class GestureInjector(
         targets.clear()
         pinchLast.clear()
         upRequested = false
-        scrollDx = 0f
-        scrollDy = 0f
     }
 
     private companion object {
@@ -331,7 +302,6 @@ class GestureInjector(
         const val ACTION_MOVE = 2
         const val MIN_SEGMENT_MS = 1L
         const val MAX_SEGMENT_MS = 200L
-        const val SCROLL_SWIPE_MS = 120L
         const val PINCH_STEP_MS = 450L
     }
 }

@@ -76,6 +76,8 @@ dependencies {
 
     // UniFFI 0.28 runtime. The AAR ships libjnidispatch.so for every ABI.
     implementation("net.java.dev.jna:jna:5.19.1@aar")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 val repoRoot = rootProject.projectDir.parentFile

@@ -139,6 +139,21 @@ impl Viewport {
         let (encoder_u, encoder_v) = encoder_uv(u, v, self.rotation);
         Some((encoder_u * self.video_width, encoder_v * self.video_height))
     }
+
+    /// Map a movement in window pixels to encoder pixels.
+    ///
+    /// Call this only where [`Viewport::map`] gave a point: the scale is then
+    /// positive.
+    fn map_delta(&self, dx: f32, dy: f32) -> (f32, f32) {
+        let scale = self.scale();
+        let (dx, dy) = (dx / scale, dy / scale);
+        match self.rotation % 4 {
+            1 => (-dy, dx),
+            2 => (-dx, -dy),
+            3 => (dy, -dx),
+            _ => (dx, dy),
+        }
+    }
 }
 
 /// Display UV to encoder UV, the inverse of the shader rotation.
@@ -268,9 +283,13 @@ impl InputMapper {
         Some(packet)
     }
 
-    /// Scroll by `dx`/`dy` display pixels at the current cursor position.
+    /// Scroll by `dx`/`dy` window pixels at the current cursor position.
+    ///
+    /// The packet carries encoder pixels, so the picture follows the fingers
+    /// on the trackpad by the same distance at every window size.
     pub fn scroll(&mut self, dx: f32, dy: f32, x: f32, y: f32, now_ms: u32) -> Option<InputPacket> {
         let (encoder_x, encoder_y) = self.viewport.map(x, y)?;
+        let (dx, dy) = self.viewport.map_delta(dx, dy);
         let seq = self.next_seq();
         Some(InputPacket {
             seq,
@@ -555,8 +574,21 @@ mod tests {
         let packet = mapper.scroll(12.0, -4.0, 500.0, 250.0, 5).unwrap();
         assert_eq!(packet.kind, InputKind::Scroll);
         assert_eq!(packet.pointers.len(), 1);
-        assert_eq!(packet.pointers[0].a, 12.0);
-        assert_eq!(packet.pointers[0].b, -4.0);
+        // The picture is drawn at half size, so the phone moves twice as far.
+        assert_eq!(packet.pointers[0].a, 24.0);
+        assert_eq!(packet.pointers[0].b, -8.0);
+    }
+
+    #[test]
+    fn scroll_turns_with_the_picture() {
+        for rotation in 0..4u8 {
+            let view = viewport(rotation);
+            let (x, y) = view.map(500.0, 250.0).unwrap();
+            let (moved_x, moved_y) = view.map(510.0, 270.0).unwrap();
+            let (dx, dy) = view.map_delta(10.0, 20.0);
+            assert!((moved_x - x - dx).abs() < 0.01, "rotation {rotation}");
+            assert!((moved_y - y - dy).abs() < 0.01, "rotation {rotation}");
+        }
     }
 
     #[test]

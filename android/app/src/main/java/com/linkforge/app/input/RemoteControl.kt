@@ -66,7 +66,7 @@ class RemoteControl(private val mirror: MirrorController) {
         }
         val mapped = ArrayList<TouchPoint>(points.size)
         for (point in points) {
-            val screen = mirror.toScreen(point.x, point.y)
+            val screen = mirror.toScreen(point.x, point.y, clamp = action != ACTION_DOWN)
             if (screen == null) {
                 Log.d(TAG, "touch dropped outside the shared screen at ${point.x},${point.y}")
                 return
@@ -79,7 +79,7 @@ class RemoteControl(private val mirror: MirrorController) {
 
     fun onScroll(x: Float, y: Float, dx: Float, dy: Float) {
         val point = mirror.toScreen(x, y) ?: return
-        val scale = (mirror.screenScale() ?: return) * WHEEL_GAIN
+        val scale = mirror.screenScale() ?: return
         post { it.scroll(point.x, point.y, dx * scale, dy * scale) }
     }
 
@@ -120,9 +120,7 @@ class RemoteControl(private val mirror: MirrorController) {
 
     private companion object {
         const val TAG = "LinkForgeRemote"
+        const val ACTION_DOWN = 0
         const val ACTION_CANCEL = 3
-
-        /** One wheel notch (48 encoder px) moves the content about a line of list items. */
-        const val WHEEL_GAIN = 2f
     }
 }

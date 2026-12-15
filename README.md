@@ -17,10 +17,10 @@ Download the files from the
 
 | File | For |
 |---|---|
-| `LinkForge_0.1.0_x64-setup.exe` | Windows |
-| `LinkForge_0.1.0_android.apk` | Android phone |
-| `LinkForge_0.1.0_amd64.deb` | Ubuntu 24.04 |
-| `LinkForge_0.1.0_amd64.AppImage` | Other Linux desktops |
+| `LinkForge_0.1.1_x64-setup.exe` | Windows |
+| `LinkForge_0.1.1_android.apk` | Android phone |
+| `LinkForge_0.1.1_amd64.deb` | Ubuntu 24.04 |
+| `LinkForge_0.1.1_amd64.AppImage` | Other Linux desktops |
 
 1. Install LinkForge on the PC and on the phone, both on the same Wi-Fi.
 2. On the PC choose "Show the QR code", then scan it with the phone app.
@@ -170,9 +170,9 @@ the accessibility service marked as crashed ("Not working"). Android binds
 neither again by itself. Other apps that use accessibility, such as auto
 clickers, have the same problem.
 
-Fix, after 0.1.0: when the app starts it checks both services. It binds the
-notification listener again without any extra permission. It turns the
-accessibility service back on only if you had it on, and only with a
+Fix, in 0.1.1 and later: when the app starts it checks both services. It
+binds the notification listener again without any extra permission. It turns
+the accessibility service back on only if you had it on, and only with a
 permission that you grant once over ADB, with USB debugging on:
 
 ```powershell
@@ -191,9 +191,10 @@ itself. To keep it running:
 - Lock LinkForge in the recent apps (long press, padlock).
 - Leave LinkForge out of the Security app's cleanup.
 
-In 0.1.0 the repair is not there: open LinkForge and turn the switches off
-and on again. [dontkillmyapp.com](https://dontkillmyapp.com/xiaomi) lists the
-settings for other phone makers.
+In 0.1.0 and earlier the repair is not there: open LinkForge and turn the
+switches off and on again.
+[dontkillmyapp.com](https://dontkillmyapp.com/xiaomi) lists the settings for
+other phone makers.
 
 ## Known limits
 

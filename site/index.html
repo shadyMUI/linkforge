@@ -703,17 +703,24 @@ summary:focus-visible {
   color: var(--text-primary);
 }
 
+.shots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 24px;
+  align-items: start;
+}
 .shot { margin: 0; }
 .shot img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1194 / 798;
   object-fit: cover;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
 }
+.shot-wide img { aspect-ratio: 1493 / 997; }
+.shot-phone img { aspect-ratio: 429 / 1020; }
 .shot figcaption {
   margin-top: 8px;
   font-size: 12px;
@@ -914,6 +921,11 @@ details[open] > summary .chevron { transform: rotate(180deg); }
   .feature-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+  .shots { grid-template-columns: minmax(0, 1fr); }
+  .shot-phone {
+    max-width: 240px;
+    justify-self: center;
   }
 }
 
@@ -1131,10 +1143,16 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 
       <section class="section" id="screenshot" aria-labelledby="screenshot-title">
         <h2 class="section-title" id="screenshot-title">Screenshot</h2>
-        <figure class="shot">
-          <img src="./assets/desktop.png" width="1194" height="798" alt="Finestra di LinkForge su Windows 11 in attesa del telefono" loading="lazy" decoding="async">
-          <figcaption>Finestra desktop su Windows 11, tema scuro. Il telefono non è collegato.</figcaption>
-        </figure>
+        <div class="shots">
+          <figure class="shot shot-wide">
+            <img src="./assets/desktop.png" width="1493" height="997" alt="Finestra di LinkForge su Windows 11 con un Redmi Note 10S collegato e lo schermo condiviso" loading="lazy" decoding="async">
+            <figcaption>Finestra desktop su Windows 11, tema scuro. Redmi Note 10S collegato, schermo condiviso.</figcaption>
+          </figure>
+          <figure class="shot shot-phone">
+            <img src="./assets/mirror.png" width="429" height="1020" alt="Finestra di mirroring di LinkForge con lo schermo del Redmi Note 10S" loading="lazy" decoding="async">
+            <figcaption>Finestra di mirroring con lo schermo del telefono.</figcaption>
+          </figure>
+        </div>
       </section>
 
       <section class="section" id="funzioni" aria-labelledby="features-title">

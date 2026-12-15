@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
 import com.linkforge.app.LinkForgeApp
+import com.linkforge.app.service.ServiceRepair
 
 /**
  * Base Mode remote control: injects the desktop's taps, drags, wheel steps,
@@ -34,11 +35,14 @@ class LinkForgeAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         injector = GestureInjector(this, handler)
         (application as LinkForgeApp).graph.remote.attach(this)
+        ServiceRepair.onRemoteConnected(this)
         Log.i(TAG, "remote control service connected")
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         (application as LinkForgeApp).graph.remote.detach(this)
+        // A clean unbind means the user turned the service off.
+        ServiceRepair.onRemoteUnbound(this)
         return super.onUnbind(intent)
     }
 

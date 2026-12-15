@@ -10,6 +10,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.linkforge.app.LinkForgeApp
+import com.linkforge.app.service.ServiceRepair
 import uniffi.linkforge_core.RemoteNotification
 
 /**
@@ -32,6 +33,8 @@ class NotificationListener : NotificationListenerService() {
         Log.i(TAG, "notification access lost")
         NotificationRelay.detach()
         NotificationRelay.publish(emptyList())
+        // Android does not bind the listener again by itself.
+        ServiceRepair.checkNotifications(this)
     }
 
     /** Remove one notification. Android refuses ongoing ones. */

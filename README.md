@@ -155,6 +155,46 @@ These cover the daemon, not the desktop window. One first run directly after
 the release build took 5.5 s; the cause was not established. Cold start to an
 interactive window, mirroring latency and phone battery drain are not measured.
 
+## Troubleshooting
+
+### Notifications or remote control stop after a while
+
+Symptom: the phone app asks again for notification access or for the
+accessibility service, even though both were on. Turning them off and on
+fixes it until the next time.
+
+Cause: Android, and Xiaomi's HyperOS/MIUI above all, ends apps in the
+background. A force-stop removes LinkForge from the accessibility services
+and leaves the notification listener unbound. A plain process death leaves
+the accessibility service marked as crashed ("Not working"). Android binds
+neither again by itself. Other apps that use accessibility, such as auto
+clickers, have the same problem.
+
+Fix, after 0.1.0: when the app starts it checks both services. It binds the
+notification listener again without any extra permission. It turns the
+accessibility service back on only if you had it on, and only with a
+permission that you grant once over ADB, with USB debugging on:
+
+```powershell
+adb shell pm grant com.linkforge.app android.permission.WRITE_SECURE_SETTINGS
+```
+
+If you turn the service off yourself in Settings, LinkForge leaves it off.
+Tried on a Xiaomi 12 with HyperOS 3 (Android 15): force-stop and process
+death, then the app opened again.
+
+The repair runs when LinkForge starts, and HyperOS does not restart it by
+itself. To keep it running:
+
+- Settings > Apps > LinkForge: turn on **Autostart** and set **Battery saver**
+  to **No restrictions**.
+- Lock LinkForge in the recent apps (long press, padlock).
+- Leave LinkForge out of the Security app's cleanup.
+
+In 0.1.0 the repair is not there: open LinkForge and turn the switches off
+and on again. [dontkillmyapp.com](https://dontkillmyapp.com/xiaomi) lists the
+settings for other phone makers.
+
 ## Known limits
 
 - The HFP backend has not run on a device.

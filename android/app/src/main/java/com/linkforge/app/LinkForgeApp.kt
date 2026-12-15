@@ -2,6 +2,7 @@ package com.linkforge.app
 
 import android.app.Application
 import com.linkforge.app.data.AppGraph
+import com.linkforge.app.service.ServiceRepair
 
 /**
  * Process-wide holder of the core objects. One identity, one session controller
@@ -15,5 +16,7 @@ class LinkForgeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        // A force-stop leaves both services unbound until the app runs again.
+        ServiceRepair.run(this)
     }
 }

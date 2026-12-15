@@ -852,6 +852,19 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .change-list li { color: var(--text-secondary); }
 .change-list li::marker { color: var(--text-disabled); }
 
+.trouble-text {
+  color: var(--text-secondary);
+}
+.trouble-text + .trouble-text,
+.trouble-text + .change-list,
+.change-list + .trouble-text {
+  margin-top: 12px;
+}
+.trouble-text strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .changelog-note {
   margin-top: 12px;
   padding-top: 12px;
@@ -1005,6 +1018,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
         <a class="ms-nav-link" href="#panoramica">Panoramica</a>
         <a class="ms-nav-link" href="#funzioni">Funzioni</a>
         <a class="ms-nav-link" href="#requisiti">Requisiti</a>
+        <a class="ms-nav-link" href="#problemi">Problemi noti</a>
         <a class="ms-nav-link" href="#changelog">Note di rilascio</a>
       </nav>
       <span class="header-spacer"></span>
@@ -1245,6 +1259,29 @@ details[open] > summary .chevron { transform: rotate(180deg); }
               </ol>
               <p class="code-caption">Verifica l'hash del file con PowerShell:</p>
               <code class="ms-mono-box code-box" id="verifyCmd">Get-FileHash .\LinkForge_0.1.0_x64-setup.exe -Algorithm SHA256</code>
+            </div>
+          </details>
+
+          <details id="problemi">
+            <summary>
+              <span>Problemi noti e soluzioni</span>
+              <span class="chevron" aria-hidden="true">
+                <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#i-chevron"/></svg>
+              </span>
+            </summary>
+            <div class="ms-accordion-body">
+              <p class="trouble-text"><strong>Notifiche o controllo remoto smettono di funzionare dopo un po'.</strong> L'app del telefono chiede di nuovo l'accesso alle notifiche o il servizio di accessibilità, anche se erano attivi, e si risolve solo disattivandoli e riattivandoli.</p>
+              <p class="trouble-text"><strong>Causa.</strong> Android, e soprattutto HyperOS/MIUI sui telefoni Xiaomi, chiude le app in background. Un arresto forzato toglie LinkForge dai servizi di accessibilità e scollega il listener delle notifiche; una normale chiusura del processo lascia l'accessibilità nello stato «Non funziona». Android non li ricollega da solo. Succede anche ad altre app che usano l'accessibilità, come gli autoclicker.</p>
+              <p class="trouble-text"><strong>Soluzione, dopo la 0.1.0.</strong> All'avvio l'app controlla i due servizi. Ricollega il listener delle notifiche senza permessi aggiuntivi. Riattiva l'accessibilità solo se l'avevi attivata e solo con un permesso da concedere una volta via ADB, con il debug USB attivo:</p>
+              <code class="ms-mono-box code-box">adb shell pm grant com.linkforge.app android.permission.WRITE_SECURE_SETTINGS</code>
+              <p class="trouble-text">Se spegni tu il servizio dalle impostazioni, LinkForge lo lascia spento. Provato su Xiaomi 12 con HyperOS 3 (Android 15).</p>
+              <p class="trouble-text"><strong>Il ripristino parte quando LinkForge si avvia</strong>, e HyperOS non la riavvia da solo. Per tenerla attiva:</p>
+              <ul class="change-list">
+                <li>Impostazioni › App › LinkForge: attiva «Avvio automatico» e imposta «Risparmio batteria» su «Nessuna restrizione».</li>
+                <li>Blocca LinkForge nelle app recenti: tieni premuta la scheda e tocca il lucchetto.</li>
+                <li>Escludi LinkForge dalla pulizia dell'app Sicurezza.</li>
+              </ul>
+              <p class="changelog-note">Nella versione 0.1.0 il ripristino automatico non c'è: apri LinkForge e disattiva e riattiva gli interruttori. Le impostazioni per altri produttori sono su <a href="https://dontkillmyapp.com/xiaomi">dontkillmyapp.com</a>.</p>
             </div>
           </details>
 

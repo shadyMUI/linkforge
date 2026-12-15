@@ -36,6 +36,10 @@ object NotificationRelay {
         service = null
     }
 
+    /** True while the system has the listener bound. */
+    @Synchronized
+    fun isAttached(): Boolean = service != null
+
     /** Ask the phone to dismiss one notification. */
     fun dismiss(key: String): Boolean {
         val listener = currentService()

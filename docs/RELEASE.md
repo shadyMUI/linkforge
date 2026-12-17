@@ -13,9 +13,9 @@ no code-signing certificate.
 | Android APK | `android/app` | Release build, signed with the debug key |
 | `linkforge-shell.dex` | `android-shell-server` | Not part of the release |
 
-Every part has version `0.1.1`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.2`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 2). Raise `versionCode` too for the next APK.
+`versionCode` 3). Raise `versionCode` too for the next APK.
 
 ## Desktop bundle
 

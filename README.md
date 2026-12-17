@@ -44,7 +44,7 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode each app also has a Window button that opens it in its own window |
-| Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Not tried yet |
+| Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
 | Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |
 | Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off |

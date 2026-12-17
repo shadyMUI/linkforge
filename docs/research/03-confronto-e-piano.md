@@ -37,7 +37,7 @@ Legenda: ✅ presente e provato, 🧪 scritto ma non ancora provato dal vivo, �
 | Fai squillare il telefono | Non trovato negli articoli letti | 🧪 | Sì |
 | Controlli musicali | ✅ | 🧪 | Sì |
 | Aprire una singola app | ✅ modelli selezionati | ✅ sullo schermo duplicato | Sì |
-| Cronologia chiamate, chiama, rispondi | ✅ | 🧪 serve il permesso Chiamate | Sì |
+| Cronologia chiamate, chiama, rispondi | ✅ | ✅ provato sull'emulatore con chiamate simulate | Sì |
 | Audio delle chiamate sul PC | ✅ Bluetooth | ❌ esiste un modulo non collegato | In parte |
 | Appunti condivisi | ✅ con interruttore | ✅ con interruttore; salta i contenuti segnati come segreti | Sì |
 | Avvio automatico | Non trovato negli articoli letti | 🟡 incluso nel nuovo installer | Non serve |

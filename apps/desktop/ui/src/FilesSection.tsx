@@ -143,6 +143,7 @@ export function FilesSection({
           </span>
         ))}
       </nav>
+      <p className="note">{t.dragHint}</p>
       {filesError && (
         <p className="note warn" role="alert">
           {errorText(filesError)}

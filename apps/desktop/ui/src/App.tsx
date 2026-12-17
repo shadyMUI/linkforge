@@ -2,6 +2,7 @@
 // user. Each section lives in its own file and loads its data when opened.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   callAction,
   cancelPairing,
@@ -9,6 +10,7 @@ import {
   startMirror,
   startPairing,
   stopMirror,
+  uploadFile,
 } from "./bridge";
 import { AppsSection } from "./AppsSection";
 import { CallsSection } from "./CallsSection";
@@ -69,6 +71,7 @@ export default function App() {
     () => (window.location.hash === "#settings" ? "settings" : "messages"),
   );
   const [compose, setCompose] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -126,8 +129,58 @@ export default function App() {
 
   const connected = Boolean(snapshot?.session);
   const mirrored = Boolean(snapshot?.mirror);
-  const keys = useRef({ connected, mirrored, busy });
-  keys.current = { connected, mirrored, busy };
+  const filesPath = snapshot?.filesPath ?? "";
+  const keys = useRef({ connected, mirrored, busy, section, filesPath, run });
+  keys.current = { connected, mirrored, busy, section, filesPath, run };
+
+  useEffect(() => {
+    if (!connected) setDragging(false);
+  }, [connected]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        const payload = event.payload;
+        if (payload.type === "enter") {
+          if (keys.current.connected) setDragging(true);
+          return;
+        }
+        if (payload.type === "leave") {
+          setDragging(false);
+          return;
+        }
+        if (payload.type !== "drop") return;
+        setDragging(false);
+        const state = keys.current;
+        if (!state.connected || payload.paths.length === 0) return;
+        const target =
+          state.section === "files" && state.filesPath
+            ? state.filesPath
+            : "/storage/emulated/0/Download";
+        void (async () => {
+          let sent = 0;
+          for (const path of payload.paths) {
+            if (await state.run("transfer", () => uploadFile(path, target))) {
+              sent += 1;
+            }
+          }
+          if (sent > 0) setToast({ text: t.filesAdded(sent) });
+        })();
+      })
+      .then((dispose) => {
+        if (disposed) dispose();
+        else unlisten = dispose;
+      })
+      .catch(() => {
+        // A browser preview has no drag-and-drop bridge.
+      });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -237,6 +290,16 @@ export default function App() {
             <FilesSection {...props} />
           ))}
       </main>
+
+      {dragging && (
+        <div className="drop-overlay" role="status">
+          <div className="drop-card">
+            <Icon name="upload" size={30} />
+            <strong>{t.dropFiles}</strong>
+            <span>{t.dropFilesHint}</span>
+          </div>
+        </div>
+      )}
 
       <div className="toast-area" role="status">
         {toast && (

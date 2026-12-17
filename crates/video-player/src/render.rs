@@ -82,7 +82,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         luma + 2.112 * u,
     );
     if (globals.flags & 1u) != 0u {
-        rgb = rgb * 0.35;
+        rgb = vec3<f32>(0.0);
     }
     return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }
@@ -455,8 +455,8 @@ impl Renderer {
     ///
     /// `scale` is the letterbox factor in clip space (1.0 fills the axis),
     /// `rotation` is the quarter-turn count from `VIDEO_CONFIG`, and
-    /// `screen_off` dims the image while the phone display is off. The picture
-    /// fills the part of the window above the bar.
+    /// `screen_off` blacks out the image while the phone display is off. The
+    /// picture fills the part of the window above the bar.
     #[allow(clippy::too_many_arguments)]
     pub fn render(
         &self,

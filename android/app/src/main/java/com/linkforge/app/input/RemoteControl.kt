@@ -158,7 +158,7 @@ class RemoteControl(private val mirror: MirrorController) {
     }
 
     /**
-     * Base Mode screen off: dim the phone with a transparent accessibility
+     * Base Mode screen off: black out the phone with an opaque accessibility
      * overlay while screen capture keeps running. Main thread only. Returns an
      * empty string on success, or a message for the desktop.
      */

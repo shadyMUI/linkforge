@@ -79,6 +79,7 @@ class ClipboardBridge(context: Context) {
                     clip.description.extras = sensitiveExtras()
                 }
                 appContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                Log.i(TAG, "clipboard image set: $normalized, ${bytes.size} bytes")
             } catch (error: Exception) {
                 Log.w(TAG, "clipboard image write failed", error)
             }

@@ -17,6 +17,7 @@ use std::borrow::Cow;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io::Cursor;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -33,8 +34,12 @@ const MAX_CLIPBOARD_BYTES: usize = 1024 * 1024;
 /// from filling memory; 25 MP covers current phone and desktop screenshots.
 const MAX_CLIPBOARD_IMAGE_PIXELS: u64 = 25_000_000;
 
-/// Desktop-to-phone clipboard images are re-encoded as lossless PNG.
-const IMAGE_MIME: &str = "image/png";
+/// Largest image file copied from the file manager that is read.
+const MAX_CLIPBOARD_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Clipboard images keep PNG when it fits the 8 MiB limit, otherwise JPEG.
+const IMAGE_MIME_PNG: &str = "image/png";
+const IMAGE_MIME_JPEG: &str = "image/jpeg";
 
 /// Watches the desktop clipboard until dropped.
 pub struct ClipboardWatcher {
@@ -188,6 +193,10 @@ enum ClipboardValue {
         height: usize,
         bytes: Vec<u8>,
     },
+    /// A photo copied as a file in Explorer or the file manager.
+    ImageFile {
+        path: PathBuf,
+    },
 }
 
 impl ClipboardValue {
@@ -199,8 +208,24 @@ impl ClipboardValue {
                 height,
                 bytes,
             } => image_fingerprint(*width, *height, bytes),
+            Self::ImageFile { path } => image_file_fingerprint(path),
         }
     }
+}
+
+fn image_file_fingerprint(path: &Path) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    2u8.hash(&mut hasher);
+    path.hash(&mut hasher);
+    if let Ok(meta) = std::fs::metadata(path) {
+        meta.len().hash(&mut hasher);
+        if let Ok(modified) = meta.modified() {
+            if let Ok(since) = modified.duration_since(std::time::UNIX_EPOCH) {
+                since.as_nanos().hash(&mut hasher);
+            }
+        }
+    }
+    hasher.finish()
 }
 
 fn text_fingerprint(text: &str) -> u64 {
@@ -247,11 +272,34 @@ fn read_clipboard(clipboard: &mut arboard::Clipboard) -> Option<ClipboardValue> 
             bytes,
         });
     }
+    if let Ok(files) = clipboard.get().file_list() {
+        if let Some(path) = files.into_iter().find(|path| is_image_file(path)) {
+            return Some(ClipboardValue::ImageFile { path });
+        }
+    }
     let text = clipboard.get_text().ok()?;
     if text.is_empty() || text.len() > MAX_CLIPBOARD_BYTES {
         return None;
     }
     Some(ClipboardValue::Text(text))
+}
+
+/// True when the copied file is an image this module can decode.
+fn is_image_file(path: &Path) -> bool {
+    let supported = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "jpg" | "jpeg" | "png" | "webp"
+            )
+        });
+    if !supported {
+        return false;
+    }
+    std::fs::metadata(path)
+        .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_CLIPBOARD_FILE_BYTES)
 }
 
 fn watch(
@@ -334,64 +382,34 @@ fn watch(
                 width,
                 height,
                 bytes,
-            } => {
-                let png = match encode_png(width, height, &bytes) {
-                    Ok(png) => png,
-                    Err(error) => {
-                        tracing::warn!(%error, "cannot encode the clipboard image");
-                        continue;
-                    }
-                };
-                if png.len() > MAX_CLIPBOARD_IMAGE_BYTES {
-                    tracing::debug!(
-                        bytes = png.len(),
-                        "clipboard image is too large to send"
-                    );
-                    continue;
-                }
-                let Ok(byte_length) = u32::try_from(png.len()) else {
-                    continue;
-                };
-                let mut hasher = IntegrityHasher::new();
-                hasher.update(&png);
-                let blob_hash = hasher.finalize().root_hex;
-                let Some(blob_id) = blob_id_from_root(&blob_hash) else {
-                    continue;
-                };
-                let envelope = Envelope {
-                    msg_id: 0,
-                    reply_to: 0,
-                    status: None,
-                    body: Some(envelope::Body::ClipboardPush(ClipboardPush {
-                        kind: ClipboardKind::Image as i32,
-                        text: String::new(),
-                        mime: IMAGE_MIME.to_owned(),
-                        blob_hash,
-                        byte_length,
-                        sensitive: false,
-                        captured_at_unix_ms: unix_now_ms(),
-                        ..Default::default()
-                    })),
-                };
-                let sent = runtime.block_on(async {
-                    session
-                        .control
-                        .send(envelope)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    let sender = FileSender::new(session.connection.clone(), 0);
-                    sender
-                        .send_blob(blob_id, &png)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    Ok::<(), String>(())
-                });
-                match sent {
+            } => match image_payload(width, height, &bytes) {
+                Ok((mime, data)) => match send_image(&session, &runtime, mime, &data) {
                     Ok(()) => tracing::debug!("desktop clipboard image sent to the phone"),
                     Err(error) => {
                         tracing::warn!(%error, "cannot send the clipboard image");
                         break;
                     }
+                },
+                Err(error) => tracing::warn!(%error, "cannot encode the clipboard image"),
+            },
+            ClipboardValue::ImageFile { path } => {
+                let image = std::fs::read(&path)
+                    .map_err(|error| format!("cannot read {}: {error}", path.display()))
+                    .and_then(|raw| {
+                        let (width, height, rgba) = decode_image(&raw)?;
+                        image_payload(width, height, &rgba)
+                    });
+                match image {
+                    Ok((mime, data)) => match send_image(&session, &runtime, mime, &data) {
+                        Ok(()) => {
+                            tracing::debug!(path = %path.display(), "desktop clipboard image file sent to the phone");
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, "cannot send the clipboard image");
+                            break;
+                        }
+                    },
+                    Err(error) => tracing::warn!(%error, "cannot use the copied image file"),
                 }
             }
         }
@@ -408,6 +426,51 @@ fn read_shared(clipboard: &mut arboard::Clipboard, access: &Mutex<()>) -> Option
     read_clipboard(clipboard)
 }
 
+/// PNG first; when it exceeds the phone limit, JPEG and then a smaller size.
+fn image_payload(
+    width: usize,
+    height: usize,
+    rgba: &[u8],
+) -> Result<(String, Vec<u8>), String> {
+    let png = encode_png(width, height, rgba)?;
+    if png.len() <= MAX_CLIPBOARD_IMAGE_BYTES {
+        return Ok((IMAGE_MIME_PNG.to_owned(), png));
+    }
+    let jpeg = encode_jpeg(width, height, rgba, 88)?;
+    if jpeg.len() <= MAX_CLIPBOARD_IMAGE_BYTES {
+        return Ok((IMAGE_MIME_JPEG.to_owned(), jpeg));
+    }
+    let width = u32::try_from(width).map_err(|_| "image is too wide".to_owned())?;
+    let height = u32::try_from(height).map_err(|_| "image is too tall".to_owned())?;
+    let source = image::RgbaImage::from_raw(width, height, rgba.to_vec())
+        .ok_or_else(|| "the image size is invalid".to_owned())?;
+    let source = image::DynamicImage::ImageRgba8(source);
+    for scale in [0.75f32, 0.5, 0.35, 0.25, 0.15] {
+        let scaled_width = ((width as f32 * scale).round() as u32).max(1);
+        let scaled_height = ((height as f32 * scale).round() as u32).max(1);
+        let resized = source
+            .resize_exact(
+                scaled_width,
+                scaled_height,
+                image::imageops::FilterType::Triangle,
+            )
+            .to_rgb8();
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
+            .write_image(
+                resized.as_raw(),
+                scaled_width,
+                scaled_height,
+                image::ExtendedColorType::Rgb8,
+            )
+            .map_err(|error| error.to_string())?;
+        if jpeg.len() <= MAX_CLIPBOARD_IMAGE_BYTES {
+            return Ok((IMAGE_MIME_JPEG.to_owned(), jpeg));
+        }
+    }
+    Err("The image is too large to send.".to_owned())
+}
+
 fn encode_png(width: usize, height: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
     let width = u32::try_from(width).map_err(|_| "image is too wide".to_owned())?;
     let height = u32::try_from(height).map_err(|_| "image is too tall".to_owned())?;
@@ -418,26 +481,87 @@ fn encode_png(width: usize, height: usize, rgba: &[u8]) -> Result<Vec<u8>, Strin
     Ok(png)
 }
 
-/// Decode a clipboard image into RGBA after checking its pixel count.
+fn encode_jpeg(width: usize, height: usize, rgba: &[u8], quality: u8) -> Result<Vec<u8>, String> {
+    let width = u32::try_from(width).map_err(|_| "image is too wide".to_owned())?;
+    let height = u32::try_from(height).map_err(|_| "image is too tall".to_owned())?;
+    let source = image::RgbaImage::from_raw(width, height, rgba.to_vec())
+        .ok_or_else(|| "the image size is invalid".to_owned())?;
+    let rgb = image::DynamicImage::ImageRgba8(source).to_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
+        .write_image(
+            rgb.as_raw(),
+            rgb.width(),
+            rgb.height(),
+            image::ExtendedColorType::Rgb8,
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(out)
+}
+
+/// Announce one encoded image and stream its bytes on a blob bi-stream.
+fn send_image(
+    session: &Session,
+    runtime: &tokio::runtime::Handle,
+    mime: String,
+    data: &[u8],
+) -> Result<(), String> {
+    let byte_length = u32::try_from(data.len()).map_err(|_| "image is too large".to_owned())?;
+    let mut hasher = IntegrityHasher::new();
+    hasher.update(data);
+    let blob_hash = hasher.finalize().root_hex;
+    let blob_id = blob_id_from_root(&blob_hash).ok_or_else(|| "invalid image hash".to_owned())?;
+    let envelope = Envelope {
+        msg_id: 0,
+        reply_to: 0,
+        status: None,
+        body: Some(envelope::Body::ClipboardPush(ClipboardPush {
+            kind: ClipboardKind::Image as i32,
+            text: String::new(),
+            mime,
+            blob_hash,
+            byte_length,
+            sensitive: false,
+            captured_at_unix_ms: unix_now_ms(),
+            ..Default::default()
+        })),
+    };
+    runtime.block_on(async {
+        session
+            .control
+            .send(envelope)
+            .await
+            .map_err(|error| error.to_string())?;
+        let sender = FileSender::new(session.connection.clone(), 0);
+        sender
+            .send_blob(blob_id, data)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok::<(), String>(())
+    })
+}
+
+/// Decode an image into RGBA after checking its pixel count and orientation.
 fn decode_image(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
+    use image::ImageDecoder as _;
     let reader = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| error.to_string())?;
-    let (width, height) = reader
-        .into_dimensions()
-        .map_err(|error| error.to_string())?;
+    let mut decoder = reader.into_decoder().map_err(|error| error.to_string())?;
+    let (width, height) = decoder.dimensions();
     if width == 0 || height == 0 {
         return Err("The image is empty.".to_owned());
     }
     if u64::from(width) * u64::from(height) > MAX_CLIPBOARD_IMAGE_PIXELS {
         return Err("The image is too large.".to_owned());
     }
-    let decoded = image::load_from_memory(bytes).map_err(|error| error.to_string())?;
-    let rgba = decoded.to_rgba8();
-    if rgba.width() != width || rgba.height() != height {
-        return Err("The image changed while it was decoded.".to_owned());
+    let orientation = decoder.orientation().ok();
+    let mut decoded = image::DynamicImage::from_decoder(decoder).map_err(|error| error.to_string())?;
+    if let Some(orientation) = orientation {
+        decoded.apply_orientation(orientation);
     }
-    Ok((width as usize, height as usize, rgba.into_raw()))
+    let rgba = decoded.to_rgba8();
+    Ok((rgba.width() as usize, rgba.height() as usize, rgba.into_raw()))
 }
 
 fn write_text(text: &str) -> Result<(), String> {

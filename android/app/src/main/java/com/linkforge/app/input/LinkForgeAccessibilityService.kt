@@ -1,6 +1,7 @@
 package com.linkforge.app.input
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -90,10 +91,11 @@ class LinkForgeAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Main thread only. Turns the panel off while Base screen capture keeps
-     * running: a fully transparent accessibility overlay asks the window
-     * manager to dim the display to its minimum brightness. Capture still
-     * sees the real screen, not a black frame.
+     * Main thread only. Blacks out the display while Base screen capture keeps
+     * running: an opaque black accessibility overlay covers the whole screen,
+     * asks the window manager for the minimum brightness and swallows touches.
+     * The display is not put to sleep because Android stops screen capture when
+     * it sleeps; the desktop also draws the stream black while this is on.
      *
      * Returns an empty string on success, or a message for the desktop.
      */
@@ -106,23 +108,28 @@ class LinkForgeAccessibilityService : AccessibilityService() {
             return ""
         }
         return try {
-            val view = View(this)
+            val view = View(this).apply {
+                setBackgroundColor(Color.BLACK)
+                isClickable = true
+                setOnTouchListener { _, _ -> true }
+            }
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSPARENT,
+                PixelFormat.OPAQUE,
             )
             params.screenBrightness = 0f
+            params.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             getSystemService(WindowManager::class.java).addView(view, params)
             dimView = view
             ""
         } catch (error: RuntimeException) {
-            Log.w(TAG, "screen dim overlay failed", error)
+            Log.w(TAG, "screen off overlay failed", error)
             "The phone could not turn the screen off."
         }
     }

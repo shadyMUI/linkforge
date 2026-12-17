@@ -815,6 +815,7 @@ impl PlayerApp {
             return;
         };
         let paths = std::mem::take(&mut self.pending_drops);
+        tracing::info!(count = paths.len(), "files dropped on the mirror window");
         drops.dropped(paths);
     }
 
@@ -1066,7 +1067,9 @@ impl PlayerApp {
         #[cfg(windows)]
         {
             use winit::platform::windows::WindowAttributesExtWindows;
-            attributes = attributes.with_taskbar_icon(window_icon());
+            attributes = attributes
+                .with_drag_and_drop(true)
+                .with_taskbar_icon(window_icon());
         }
         let window = Arc::new(event_loop.create_window(attributes)?);
         self.init_gpu(window.clone(), event_loop.owned_display_handle())?;

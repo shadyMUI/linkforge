@@ -202,6 +202,11 @@ export const it: Texts = {
   deleted: "Eliminato dal telefono.",
   fileSent: (path) => `Copiato in ${path}`,
   path: "Percorso della cartella",
+  dragHint: "Puoi anche trascinare qui i file dal PC.",
+  dropFiles: "Rilascia per inviare al telefono",
+  dropFilesHint: "I file vanno nella cartella aperta o in Download.",
+  filesAdded: (count) =>
+    count === 1 ? "1 file inviato al telefono." : `${count} file inviati al telefono.`,
 
   transfers: "Trasferimenti",
   transfersClear: "Togli i completati",

@@ -213,6 +213,11 @@ export const en = {
   deleted: "Deleted from the phone.",
   fileSent: (path: string) => `Copied to ${path}`,
   path: "Folder path",
+  dragHint: "You can also drag files here from the PC.",
+  dropFiles: "Drop to send to the phone",
+  dropFilesHint: "Files go to the open folder, or to Download.",
+  filesAdded: (count: number) =>
+    count === 1 ? "1 file sent to the phone." : `${count} files sent to the phone.`,
 
   // Transfers
   transfers: "Transfers",

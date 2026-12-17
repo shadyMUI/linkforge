@@ -52,7 +52,7 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
 | Messages | SMS conversation list, thread view and send from the desktop window. A new message to a contact is not tried yet |
 | Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |
-| Files | Browse phone folders and upload files. Each file has a menu to rename, delete, download to a folder you choose, or copy to `Downloads\LinkForge` |
+| Files | Browse phone folders and upload files, or drag them from the PC into the LinkForge or mirror window. Each file has a menu to rename, delete, download to a folder you choose, or copy to `Downloads\LinkForge` |
 | Call audio | `bt-hfp` crate, feature-gated: WASAPI on Windows, BlueZ + PipeWire on Linux |
 
 The phone screen opens from the window, but it is a separate window with its
@@ -206,10 +206,16 @@ other phone makers.
   signed with a debug key.
 - Photos shows the original in the viewer when it is up to 16 MiB, otherwise
   a 1600 px preview. Save to PC writes the original file.
-- Clipboard images are sent as PNG from the PC (up to 8 MiB and 25 MP). The
-  phone sends PNG, JPEG or WebP up to 8 MiB. Android 10 and later only lets the
-  phone read its clipboard while the app is in the foreground, so phone-to-PC
-  stays a button in the app.
+- Clipboard images are sent as PNG from the PC, or JPEG when a large photo
+  does not fit (up to 8 MiB and 25 MP; larger photos are scaled down). Photo
+  files copied in Explorer are sent as images too. The phone sends PNG, JPEG or
+  WebP up to 8 MiB. Android 10 and later only lets the phone read its
+  clipboard while the app is in the foreground, so phone-to-PC stays a button
+  in the app.
+- Screen off in Base Mode blacks out the phone with a full-screen overlay and
+  blocks touches; the display itself stays awake so Android keeps the screen
+  capture alive. The mirror window shows black. Pro Mode also puts the real
+  display to sleep.
 - Files needs All files access on the phone. Without it the panel shows a
   hint. Copies run one file at a time and have no progress bar. Uploads go to
   the folder shown in the panel. Rename and delete change the phone directly;

@@ -138,6 +138,9 @@ export const fr: Texts = {
   noApps: "Aucune appli trouvée",
   appOpened: (name) => `${name} est ouverte sur le téléphone.`,
   openApp: (name) => `Ouvrir ${name}`,
+  ownWindow: "Fenêtre",
+  openAppWindow: (name) => `Ouvrir ${name} dans sa propre fenêtre`,
+  appWindowOpened: (name) => `${name} est ouverte dans sa propre fenêtre.`,
   appsHint: "L’appli s’ouvre sur le téléphone et s’affiche dans la fenêtre de l’écran.",
 
   noPhotos: "Aucune photo pour l’instant",
@@ -151,6 +154,35 @@ export const fr: Texts = {
   savedTo: (path) => `Enregistré dans ${path}`,
   photoLoading: "Chargement de la photo…",
   photoNoPreview: "Cette photo n’a pas d’aperçu.",
+  photoFull: "Pleine résolution",
+  photoFullLoading: "Chargement en pleine résolution…",
+  zoomIn: "Agrandir",
+  zoomOut: "Réduire",
+  zoomReset: "Réinitialiser le zoom",
+  zoomHint:
+    "Utilisez la molette ou + et − pour zoomer. Faites glisser pour déplacer. Double-clic pour réinitialiser.",
+  selectPhoto: (name) => `Sélectionner ${name}`,
+  unselectPhoto: (name) => `Désélectionner ${name}`,
+  selectAll: "Tout sélectionner",
+  deselectAll: "Effacer la sélection",
+  selectedCount: (count) =>
+    count === 1 ? "1 photo sélectionnée" : `${count} photos sélectionnées`,
+  saveToFolder: "Choisir un dossier…",
+  openFolder: "Ouvrir le dossier",
+  photosQueued: (count) =>
+    count === 1
+      ? "1 photo ajoutée aux transferts."
+      : `${count} photos ajoutées aux transferts.`,
+  deletePhotoBody:
+    "La photo est supprimée du téléphone. Cette action est irréversible.",
+  deletePhotosTitle: (count) =>
+    count === 1 ? "Supprimer cette photo ?" : `Supprimer ${count} photos ?`,
+  deletePhotosBody:
+    "Les photos sont supprimées du téléphone. Cette action est irréversible.",
+  photosDeleted: (count) =>
+    count === 1
+      ? "1 photo supprimée du téléphone."
+      : `${count} photos supprimées du téléphone.`,
 
   phoneStorage: "Stockage du téléphone",
   sendFile: "Envoyer un fichier ici",
@@ -172,13 +204,26 @@ export const fr: Texts = {
   fileSent: (path) => `Copié dans ${path}`,
   path: "Chemin du dossier",
 
+  transfers: "Transferts",
+  transfersClear: "Retirer les transferts terminés",
+  transferKindUpload: "Vers le téléphone",
+  transferKindDownload: "Vers le PC",
+  transferKindPhoto: "Photo vers le PC",
+  transferProgress: "Progression du transfert",
+  transferQueued: "En attente",
+  transferRunning: "Copie en cours…",
+  transferDone: "Terminé",
+  transferFailed: "Échec",
+  transferCancelled: "Annulé",
+  transferAdded: "Ajouté aux transferts.",
+
   thisPhone: "Téléphone connecté",
   disconnect: "Déconnecter",
   disconnectHint: "Le téléphone reste dans la liste et peut se reconnecter.",
   freeSpace: (size) => `${size} libres sur le téléphone`,
-  clipboardTitle: "Partager le texte copié",
+  clipboardTitle: "Partager le texte et les images copiés",
   clipboardBody:
-    "Le texte copié sur le PC arrive aussi sur le téléphone, et inversement. Le texte qu’un gestionnaire de mots de passe marque comme secret n’est jamais envoyé.",
+    "Le texte et les images copiés sur le PC arrivent aussi sur le téléphone, et inversement. Le contenu qu’un gestionnaire de mots de passe marque comme secret n’est jamais envoyé.",
   mutedTitle: "Applis masquées",
   mutedNone: "Aucune appli masquée. Vous pouvez en masquer une depuis sa notification.",
   unmute: "Afficher à nouveau",
@@ -229,6 +274,7 @@ export const frErrors: Errors = {
   allowContacts: "Ouvrez LinkForge sur le téléphone et autorisez « Contacts » pour chercher par nom.",
   allowSms: "Ouvrez LinkForge sur le téléphone et autorisez « Messages SMS ».",
   allowFiles: "Ouvrez LinkForge sur le téléphone et autorisez « Fichiers » pour parcourir les dossiers.",
+  allowPhotoDelete: "Pour supprimer des photos, ouvrez LinkForge sur le téléphone et autorisez « Fichiers ».",
   remoteOff: "Ouvrez LinkForge sur le téléphone et activez « Contrôle depuis le PC » pour ouvrir des applis.",
   notificationsOff: "Ouvrez LinkForge sur le téléphone, activez « Notifications », puis réessayez.",
   appGone: "Cette appli n’est plus sur le téléphone.",
@@ -240,10 +286,11 @@ export const frErrors: Errors = {
   smsUnconfirmed: "Le téléphone n’a pas confirmé l’envoi. Vérifiez sur le téléphone avant de l’envoyer à nouveau.",
   noNumber: "Cette conversation n’a pas de numéro de téléphone.",
   captureDenied: "Le partage d’écran n’a pas été autorisé sur le téléphone.",
+  proNeeded: "Les fenêtres séparées demandent le mode Pro. Connectez le téléphone en USB et lancez le mode Pro sur le PC.",
   captureFailed: "Android n’a pas démarré le partage d’écran. Réessayez.",
   displayRefused: "Le téléphone a refusé d’afficher l’écran.",
   noThumbnail: "Cette photo n’a pas d’aperçu.",
-  photoTooLarge: "Cette photo est trop volumineuse pour être copiée.",
+  photoTooLarge: "Cette photo est trop volumineuse.",
   transferStopped: "Le téléphone a interrompu l’envoi. Réessayez.",
   uploadInterrupted: "Envoi interrompu. Réessayez.",
   nameTaken: "Un fichier porte déjà ce nom.",

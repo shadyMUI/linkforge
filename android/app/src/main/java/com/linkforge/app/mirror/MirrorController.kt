@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import uniffi.linkforge_core.DisplayReply
 import uniffi.linkforge_core.DisplayRequest
 import uniffi.linkforge_core.EncoderStatsReport
@@ -36,17 +37,20 @@ import uniffi.linkforge_core.SessionHandle
  * shows Android's screen-capture dialog through [ProjectionConsentActivity] →
  * the activity starts the session service with the consent → the service
  * promotes itself to the `mediaProjection` type and calls [startCapture] → the
- * phone answers the request and [ScreenEncoder] streams the screen.
+ * phone answers the request and [ScreenEncoder] streams the screen. Only one
+ * Base session runs at a time.
  *
  * Pro flow: the request carries the shell token → [ProMirror] connects to the
  * UID 2000 shell socket → the shell virtual display is encoded and forwarded
- * into the same video stream. Android asks for consent only in Base Mode.
+ * into a video stream of its own. Each Pro window has its own [ProMirror] and
+ * display session, so the full screen and several apps can run together.
  */
 class MirrorController(context: Context) {
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** A Base request waiting for Android's screen-capture consent. */
     private data class Pending(
         val session: SessionHandle,
         val msgId: UInt,
@@ -60,18 +64,35 @@ class MirrorController(context: Context) {
     private var encoder: ScreenEncoder? = null
 
     @Volatile
-    private var pro: ProMirror? = null
-
-    /** Invalidates callbacks from an older Pro session. */
-    private var proGeneration = 0
+    private var baseSessionId: String? = null
 
     @Volatile
-    private var displaySessionId: String? = null
+    private var baseTag: Int? = null
+
+    @Volatile
+    private var baseScreenOff = false
+
+    /** Open Pro windows by display session id. */
+    private val proMirrors = ConcurrentHashMap<String, ProMirror>()
+
+    /** Display session tag (`crc16(session_id)`) → Pro display session id. */
+    private val proByTag = ConcurrentHashMap<Int, String>()
+
+    /** Pro requests whose display reply has not been sent yet. */
+    private val unreplied = ConcurrentHashMap<String, Pending>()
+
+    @Volatile
+    private var screenOff = false
+
+    /** Restores the Base screen-off overlay when Base stops. */
+    @Volatile
+    private var baseOverlayReset: (() -> Unit)? = null
 
     /**
-     * The running session's encoder size and the live screen size. The
-     * virtual display mirrors the screen scaled to fit the encoder frame and
-     * centred, so a rotated screen shows with black bars.
+     * The Base session's encoder size and the live screen size. The virtual
+     * display mirrors the screen scaled to fit the encoder frame and centred,
+     * so a rotated screen shows with black bars. Pro windows receive input in
+     * their own display pixels and need no mapping.
      */
     private data class Mapping(
         val encoderWidth: Int,
@@ -89,7 +110,7 @@ class MirrorController(context: Context) {
     @Volatile
     private var mapping: Mapping? = null
 
-    /** Capture limits chosen for this session; they survive rotation. */
+    /** Capture limits chosen for the Base session; they survive rotation. */
     private data class CapturePlan(val dpi: Int, val maxLongSide: Int)
 
     @Volatile
@@ -97,7 +118,7 @@ class MirrorController(context: Context) {
 
     private val displays = appContext.getSystemService(DisplayManager::class.java)
 
-    /** Keeps [mapping] in step with rotation while a session runs. */
+    /** Keeps the Base [mapping] in step with rotation while a session runs. */
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayChanged(displayId: Int) {
             if (displayId != Display.DEFAULT_DISPLAY) {
@@ -125,20 +146,44 @@ class MirrorController(context: Context) {
 
     private val _active = MutableStateFlow(false)
 
-    /** True while the screen is being captured. */
+    /** True while any screen is being captured. */
     val active: StateFlow<Boolean> = _active.asStateFlow()
 
-    /** The desktop asked for the screen. Ask the user for consent. */
+    /** Register the callback that removes the Base screen-off overlay. */
+    fun setBaseOverlayReset(block: () -> Unit) {
+        baseOverlayReset = block
+    }
+
+    /** The desktop asked for a screen or an app window. */
     fun onDisplayRequested(session: SessionHandle, msgId: UInt, request: DisplayRequest) {
-        stop("a new display session replaced this one")
-        pending?.let { refuse(it, "a newer request replaced this one") }
-        pending = Pending(session, msgId, request)
-        Log.i(TAG, "display requested: ${request.maxFps} fps, ${request.bitrateKbps} kbit/s")
+        // Only the Pro path can serve a single app or several displays.
+        if (request.appPackage.isNotEmpty() && !(request.preferPromptFree && isShellToken(request.shellToken))) {
+            scope.launch {
+                try {
+                    session.replyDisplay(
+                        msgId,
+                        DisplayReply("", 0u, 0u, 0u, "Pro Mode is needed for app windows on the phone."),
+                    )
+                } catch (error: Exception) {
+                    Log.d(TAG, "refusal not sent", error)
+                }
+            }
+            return
+        }
         if (request.preferPromptFree && isShellToken(request.shellToken)) {
             startPro(session, msgId, request)
             return
         }
+        // Base Mode runs one full-screen capture at a time; Pro windows stay.
+        stopBase("a new display session replaced this one")
+        pending?.let { refuse(it, "a newer request replaced this one") }
+        pending = Pending(session, msgId, request)
+        Log.i(TAG, "display requested: ${request.maxFps} fps, ${request.bitrateKbps} kbit/s")
         showConsentNotification()
+        startConsentActivity()
+    }
+
+    private fun startConsentActivity() {
         val intent = Intent(appContext, ProjectionConsentActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         try {
@@ -150,7 +195,7 @@ class MirrorController(context: Context) {
         }
     }
 
-    /** The user refused, or the dialog was closed. */
+    /** The user refused the Base consent, or the dialog was closed. */
     fun onConsentDenied() {
         cancelConsentNotification()
         val request = pending ?: return
@@ -198,15 +243,18 @@ class MirrorController(context: Context) {
             refuse(request, "The phone could not start the video encoder: ${error.message}")
             return false
         }
+        stopBase("a new display session replaced this one")
         encoder = created
-        displaySessionId = sessionId
+        baseSessionId = sessionId
+        baseTag = crc16(sessionId)
+        baseScreenOff = false
         plan = CapturePlan(size.dpi, size.maxLongSide)
         mapping = Mapping(size.width, size.height, size.screenWidth, size.screenHeight)
         displays.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
-        _active.value = true
+        updateActive()
         scope.launch {
             try {
-                request.session.replyDisplay(
+                session.replyDisplay(
                     request.msgId,
                     DisplayReply(
                         sessionId,
@@ -224,39 +272,41 @@ class MirrorController(context: Context) {
         return true
     }
 
-    /** Start the shell-backed path without Android's screen-capture dialog. */
+    /** Start one shell-backed window without Android's capture dialog. */
     private fun startPro(session: SessionHandle, msgId: UInt, request: DisplayRequest) {
         val sessionId = UUID.randomUUID().toString()
-        val generation = ++proGeneration
+        val tag = crc16(sessionId)
+        val requestPending = Pending(session, msgId, request)
         val mirror = ProMirror(
             session = session,
             request = request,
             sessionId = sessionId,
-            onReady = { width, height, fps -> onProReady(sessionId, width, height, fps) },
+            onReady = { width, height, fps ->
+                onProReady(requestPending, sessionId, width, height, fps)
+            },
             onStats = { stats -> reportStats(session, sessionId, stats) },
-            onStopped = { reason -> onProStopped(generation, reason) },
+            onStopped = { reason -> onProStopped(sessionId, reason) },
         )
-        pro = mirror
-        Log.i(TAG, "display requested: Pro path with the shell token")
+        unreplied[sessionId] = requestPending
+        proByTag[tag] = sessionId
+        proMirrors[sessionId] = mirror
+        updateActive()
+        Log.i(TAG, "display requested: Pro path for '${request.appPackage.ifEmpty { "screen" }}'")
         mirror.start()
     }
 
     /** The shell created its display; answer the desktop and open the stream. */
-    private fun onProReady(sessionId: String, width: Int, height: Int, fps: Int) {
-        val request = pending ?: return
-        pending = null
-        plan = null
+    private fun onProReady(
+        request: Pending,
+        sessionId: String,
+        width: Int,
+        height: Int,
+        fps: Int,
+    ) {
+        unreplied.remove(sessionId)
         val metrics = realMetrics()
         val encoderWidth = if (width > 0) width else metrics.widthPixels
         val encoderHeight = if (height > 0) height else metrics.heightPixels
-        mapping = Mapping(
-            encoderWidth,
-            encoderHeight,
-            metrics.widthPixels,
-            metrics.heightPixels,
-        )
-        displaySessionId = sessionId
-        _active.value = true
         scope.launch {
             try {
                 request.session.replyDisplay(
@@ -271,44 +321,57 @@ class MirrorController(context: Context) {
                 )
             } catch (error: Exception) {
                 Log.e(TAG, "Pro display reply failed", error)
-                stop("the display reply could not be sent")
+                proMirrors[sessionId]?.stop("the display reply could not be sent")
             }
         }
     }
 
-    private fun onProStopped(generation: Int, reason: String) {
-        if (generation != proGeneration) {
-            return
+    private fun onProStopped(sessionId: String, reason: String) {
+        Log.i(TAG, "Pro capture $sessionId stopped: $reason")
+        proMirrors.remove(sessionId)
+        val tag = crc16(sessionId)
+        val mapped = proByTag[tag]
+        if (mapped == sessionId) {
+            proByTag.remove(tag)
         }
-        Log.i(TAG, "Pro capture stopped: $reason")
-        proGeneration++
-        pro = null
-        mapping = null
-        displaySessionId = null
-        _active.value = false
-        if (pending == null) {
-            return
-        }
-        // The shell path failed (stale token, no USB server). Do not refuse:
-        // ask the user for Android's screen-capture consent instead.
-        Log.i(TAG, "Pro path failed; falling back to Base Mode consent")
-        showConsentNotification()
-        try {
-            appContext.startActivity(
-                Intent(appContext, ProjectionConsentActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
-            )
-        } catch (error: RuntimeException) {
-            Log.i(TAG, "consent activity not started; waiting for the notification", error)
+        val failed = unreplied.remove(sessionId)
+        updateActive()
+        if (failed != null) {
+            if (failed.request.appPackage.isEmpty()) {
+                // A full-screen Pro attempt that failed before the reply falls
+                // back to Android's consent dialog. App windows never fall back.
+                pending?.let { refuse(it, "a newer request replaced this one") }
+                pending = failed
+                Log.i(TAG, "Pro path failed; falling back to Base Mode consent")
+                showConsentNotification()
+                startConsentActivity()
+            } else {
+                refuse(failed, "The app window could not start: $reason")
+            }
         }
     }
 
     private fun isShellToken(token: String): Boolean =
         token.length == 64 && token.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
 
+    /** The Pro window that receives input with this display tag, if any. */
+    fun proMirrorFor(tag: Int): ProMirror? {
+        val sessionId = proByTag[tag] ?: return null
+        return proMirrors[sessionId]
+    }
+
+    /** True while any Base screen capture runs. */
+    fun isAnyBaseActive(): Boolean = baseSessionId != null
+
+    /** Any Pro window, for keys that are not tied to a display. */
+    fun anyProMirror(): ProMirror? = proMirrors.values.firstOrNull()
+
+    /** True while the Base session uses this display tag. */
+    fun isBaseActive(tag: Int): Boolean = baseTag == tag && encoder != null
+
     /**
-     * Screen pixels for a point in encoder pixels, or null when no session
-     * runs. Input is only accepted while the screen is shared.
+     * Screen pixels for a point in Base encoder pixels, or null when no Base
+     * session runs. Input is only accepted while the screen is shared.
      *
      * A point outside the phone screen gives null too, unless [clamp] is set:
      * a finger that is already down may leave the picture, and the phone still
@@ -336,25 +399,40 @@ class MirrorController(context: Context) {
         return PointF(screenX, screenY)
     }
 
-    /** Screen pixels per encoder pixel, or null when no session runs. */
+    /** Screen pixels per Base encoder pixel, or null when no Base session runs. */
     fun screenScale(): Float? = mapping?.let { 1f / it.scale }
 
-    /** The desktop ended the display session. */
+    /** The desktop ended one display session. */
     fun onDisplayEnded(sessionId: String, reason: String) {
-        if (sessionId.isEmpty() || sessionId == displaySessionId) {
-            stop(reason.ifBlank { "the desktop ended the session" })
+        val clean = reason.ifBlank { "the desktop ended the session" }
+        if (sessionId.isEmpty()) {
+            stop("the desktop ended the session")
+            return
+        }
+        val pro = proMirrors[sessionId]
+        if (pro != null) {
+            pro.stop(clean)
+            return
+        }
+        if (sessionId == baseSessionId) {
+            stopBase(clean)
         }
     }
 
-    /** The desktop asks for a keyframe or a new bitrate. */
-    fun onVideoAdapt(bitrateKbps: UInt, requestKeyframe: Boolean) {
-        val proMirror = pro
-        if (proMirror != null) {
-            proMirror.adapt(
-                bitrateKbps.toInt().coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS),
-                requestKeyframe,
-            )
-            return
+    /** The desktop asks one encoder for a keyframe or a new bitrate. */
+    fun onVideoAdapt(sessionId: String, bitrateKbps: UInt, requestKeyframe: Boolean) {
+        if (sessionId.isNotEmpty()) {
+            val pro = proMirrors[sessionId]
+            if (pro != null) {
+                pro.adapt(
+                    bitrateKbps.toInt().coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS),
+                    requestKeyframe,
+                )
+                return
+            }
+            if (sessionId != baseSessionId) {
+                return
+            }
         }
         val current = encoder ?: return
         if (bitrateKbps > 0u) {
@@ -365,25 +443,68 @@ class MirrorController(context: Context) {
         }
     }
 
-    /** Stop capturing. Safe to call when nothing runs. */
-    fun stop(reason: String) {
-        encoder?.stop(reason)
-        val current = pro
-        if (current == null) {
-            return
+    /** True while at least one Pro window runs. */
+    fun hasProWindows(): Boolean = proMirrors.isNotEmpty()
+
+    /** Send a screen power change to every Pro window. Returns an error or "". */
+    fun setProScreenPower(off: Boolean): String {
+        screenOff = off
+        var error = ""
+        for (mirror in proMirrors.values) {
+            val result = mirror.setScreenOff(off)
+            if (error.isEmpty()) {
+                error = result
+            }
         }
-        proGeneration++
-        pro = null
-        current.stop(reason)
+        return error
+    }
+
+    /** True while the Base screen capture runs. */
+    fun hasBaseWindow(): Boolean = encoder != null
+
+    /** Mark the Base stream frames as sent with the display off. */
+    fun setBaseScreenOff(off: Boolean) {
+        baseScreenOff = off
+        encoder?.setScreenOff(off)
+    }
+
+    /** Stop the Base session only. Safe to call when nothing runs. */
+    private fun stopBase(reason: String) {
+        val current = encoder ?: return
+        val tag = baseTag
+        encoder = null
+        baseSessionId = null
+        baseTag = null
         mapping = null
         plan = null
-        displaySessionId = null
-        _active.value = false
+        baseScreenOff = false
+        if (tag != null) {
+            try {
+                displays.unregisterDisplayListener(displayListener)
+            } catch (error: IllegalArgumentException) {
+                Log.d(TAG, "display listener was not registered", error)
+            }
+        }
+        current.stop(reason)
+        updateActive()
+    }
+
+    /** Stop every capture. Safe to call when nothing runs. */
+    fun stop(reason: String) {
+        stopBase(reason)
+        val pros = proMirrors.values.toList()
+        proMirrors.clear()
+        proByTag.clear()
+        unreplied.clear()
+        for (pro in pros) {
+            pro.stop(reason)
+        }
         val request = pending
         pending = null
         if (request != null) {
             refuse(request, reason)
         }
+        updateActive()
     }
 
     /** The control session closed: drop everything tied to it. */
@@ -394,15 +515,32 @@ class MirrorController(context: Context) {
     }
 
     private fun onEncoderStopped(sessionId: String, reason: String) {
-        Log.i(TAG, "capture stopped: $reason")
-        if (displaySessionId == sessionId) {
-            displays.unregisterDisplayListener(displayListener)
-            mapping = null
-            plan = null
-            encoder = null
-            displaySessionId = null
-            _active.value = false
+        Log.i(TAG, "Base capture stopped: $reason")
+        if (baseSessionId != sessionId) {
+            return
         }
+        try {
+            displays.unregisterDisplayListener(displayListener)
+        } catch (error: IllegalArgumentException) {
+            Log.d(TAG, "display listener was not registered", error)
+        }
+        mapping = null
+        plan = null
+        encoder = null
+        baseSessionId = null
+        baseTag = null
+        baseScreenOff = false
+        updateActive()
+    }
+
+    private fun updateActive() {
+        val running = encoder != null || baseSessionId != null || proMirrors.isNotEmpty()
+        if (!running) {
+            screenOff = false
+            baseScreenOff = false
+            baseOverlayReset?.invoke()
+        }
+        _active.value = running
     }
 
     /** Send one second of encoder measurements to the desktop. */
@@ -527,4 +665,20 @@ class MirrorController(context: Context) {
         const val MAX_BITRATE_KBPS = 20_000
         const val DEFAULT_BITRATE_KBPS = 8_000
     }
+}
+
+/** CRC16-CCITT of the display session id; matches Rust `core_proto::dataplane::crc16`. */
+private fun crc16(text: String): Int {
+    var crc = 0xFFFF
+    for (byte in text.toByteArray(Charsets.UTF_8)) {
+        crc = crc xor ((byte.toInt() and 0xFF) shl 8)
+        repeat(8) {
+            crc = if (crc and 0x8000 != 0) {
+                ((crc shl 1) xor 0x1021) and 0xFFFF
+            } else {
+                (crc shl 1) and 0xFFFF
+            }
+        }
+    }
+    return crc and 0xFFFF
 }

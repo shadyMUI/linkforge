@@ -78,6 +78,9 @@ pub const MAX_CONTROL_MESSAGE: usize = 1024 * 1024;
 /// Hard limit for a single video frame payload (4 MiB).
 pub const MAX_VIDEO_PAYLOAD: usize = 4 * 1024 * 1024;
 
+/// Hard limit for a clipboard image, in encoded bytes (8 MiB).
+pub const MAX_CLIPBOARD_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+
 /// Hard limit for a single file-chunk payload: 1 MiB of data plus the 32-byte
 /// sub-header (ARCHITECTURE §11.2).
 pub const MAX_FILE_PAYLOAD: usize = 1024 * 1024 + 32;

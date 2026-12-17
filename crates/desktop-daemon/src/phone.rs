@@ -658,6 +658,7 @@ impl Daemon {
                             },
                         )),
                         seq: 0,
+                        session_tag: 0,
                     })),
                 })
                 .await

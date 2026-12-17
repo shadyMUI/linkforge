@@ -36,6 +36,13 @@ pub enum Request {
     Ping,
     /// Open the mirror window for the connected phone.
     StartMirror,
+    /// Open one app in its own Pro Mode window.
+    StartAppWindow {
+        /// Package name of the app.
+        package: String,
+        /// Name shown in the title bar; may be empty.
+        label: String,
+    },
     /// Close the mirror window.
     StopMirror,
     /// Dismiss one notification on the phone.
@@ -79,6 +86,11 @@ pub enum Request {
         /// MediaStore id.
         media_id: i64,
     },
+    /// Load the original bytes of one photo for the zoomable viewer.
+    FetchPhotoFull {
+        /// MediaStore id.
+        media_id: i64,
+    },
     /// Copy the original photo file to the desktop.
     SavePhoto {
         /// MediaStore id.
@@ -88,6 +100,11 @@ pub enum Request {
         /// Chosen desktop file path; empty uses Downloads\LinkForge.
         #[serde(default)]
         save_to: String,
+    },
+    /// Delete one photo from the phone gallery.
+    DeletePhoto {
+        /// MediaStore id.
+        media_id: i64,
     },
     /// List one folder on the phone.
     ListFiles {
@@ -121,6 +138,18 @@ pub enum Request {
         /// Folder on the phone.
         target_dir: String,
     },
+    /// Stop one waiting or running transfer.
+    CancelTransfer {
+        /// Transfer id from the last snapshot.
+        id: String,
+    },
+    /// Try a failed or cancelled transfer again.
+    RetryTransfer {
+        /// Transfer id from the last snapshot.
+        id: String,
+    },
+    /// Remove the finished transfers from the list.
+    ClearTransfers,
     /// Send one SMS from the phone.
     SendSms {
         /// Provider thread id.
@@ -228,17 +257,12 @@ pub enum Response {
         /// Milliseconds.
         rtt_ms: u64,
     },
-    /// One photo thumbnail.
+    /// One photo thumbnail or full image.
     Thumbnail {
         /// Image MIME type.
         mime: String,
-        /// Encoded bytes, WebP or JPEG.
+        /// Encoded image bytes.
         data: Vec<u8>,
-    },
-    /// One file was copied; path is on the side that received it.
-    FileSaved {
-        /// Saved path.
-        path: String,
     },
     /// Apps on the phone.
     Apps {
@@ -507,6 +531,12 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
             Ok(snapshot) => Response::Snapshot { snapshot },
             Err(message) => Response::Error { message },
         },
+        Request::StartAppWindow { package, label } => {
+            match daemon.start_app_window(package, label).await {
+                Ok(snapshot) => Response::Snapshot { snapshot },
+                Err(message) => Response::Error { message },
+            }
+        }
         Request::StopMirror => {
             daemon.stop_mirror().await;
             Response::Snapshot {
@@ -571,23 +601,22 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
                 Err(message) => Response::Error { message },
             }
         }
+        Request::FetchPhotoFull { media_id } => match daemon.fetch_photo_full(media_id).await {
+            Ok((mime, data)) => Response::Thumbnail { mime, data },
+            Err(message) => Response::Error { message },
+        },
         Request::SavePhoto {
             media_id,
             name,
             save_to,
-        } => match daemon.save_photo(media_id, name, save_to).await {
-            Ok(path) => Response::FileSaved { path },
-            Err(message) => Response::Error { message },
-        },
+        } => reply(daemon.enqueue_photo(media_id, name, save_to).await),
+        Request::DeletePhoto { media_id } => reply(daemon.delete_photo(media_id).await),
         Request::ListFiles { path } => match daemon.list_files(path).await {
             Ok(snapshot) => Response::Snapshot { snapshot },
             Err(message) => Response::Error { message },
         },
         Request::DownloadFile { path, save_to } => {
-            match daemon.download_file(path, save_to).await {
-                Ok(path) => Response::FileSaved { path },
-                Err(message) => Response::Error { message },
-            }
+            reply(daemon.enqueue_download(path, save_to).await)
         }
         Request::RenameFile { path, new_name } => match daemon.rename_file(path, new_name).await {
             Ok(snapshot) => Response::Snapshot { snapshot },
@@ -600,10 +629,10 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
         Request::UploadFile {
             local_path,
             target_dir,
-        } => match daemon.upload_file(local_path, target_dir).await {
-            Ok(path) => Response::FileSaved { path },
-            Err(message) => Response::Error { message },
-        },
+        } => reply(daemon.enqueue_upload(local_path, target_dir).await),
+        Request::CancelTransfer { id } => reply(daemon.cancel_transfer(id).await),
+        Request::RetryTransfer { id } => reply(daemon.retry_transfer(id).await),
+        Request::ClearTransfers => reply(daemon.clear_transfers().await),
         Request::SendNewSms { number, body } => reply(daemon.send_new_sms(&number, body).await),
         Request::ClearNotifications => reply(daemon.clear_notifications().await),
         Request::MuteApp {

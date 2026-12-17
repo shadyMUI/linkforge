@@ -1,6 +1,8 @@
 package com.linkforge.app.mirror
 
+import android.os.SystemClock
 import android.util.Log
+import com.linkforge.app.input.TouchPoint
 import kotlinx.coroutines.runBlocking
 import uniffi.linkforge_core.DisplayRequest
 import uniffi.linkforge_core.SessionHandle
@@ -12,16 +14,21 @@ import java.io.DataOutputStream
 import java.io.EOFException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Pro Mode screen mirroring over the UID 2000 shell socket.
  *
- * The shell server renders the default display into a virtual display and
- * encodes it with MediaCodec. This client sends `ShellHello` and
- * `CreateDisplay`, then forwards `VIDEO_CONFIG`/`VIDEO_NAL` frames into the
- * session's Rust video stream. Android's screen-capture dialog never appears.
+ * The shell server renders one display (the screen or a single app) into a
+ * virtual display and encodes it with MediaCodec. This client sends
+ * `ShellHello` and `CreateDisplay`, then forwards `VIDEO_CONFIG`/`VIDEO_NAL`
+ * frames into the session's Rust video stream. Android's screen-capture
+ * dialog never appears.
  *
- * The connection uses loopback TCP: SELinux denies an app's connect to the
+ * Each Pro window opens its own connection to the shell server. The
+ * connection uses loopback TCP: SELinux denies an app's connect to the
  * shell-created abstract socket. The 256-bit token authenticates the client.
  *
  * One reader thread owns the socket. It must not block on the network: the
@@ -37,6 +44,7 @@ class ProMirror(
 ) {
     private val thread = Thread(::run, "linkforge-pro")
     private val writeLock = Any()
+    private val seqCounter = AtomicInteger(0)
 
     @Volatile
     private var running = true
@@ -50,6 +58,10 @@ class ProMirror(
     @Volatile
     private var stream: VideoStream? = null
 
+    @Volatile
+    private var screenOff = false
+
+    private var downTimeMs = 0
     private var frameCount = 0
     private var lastPtsUs = 0L
     private var bitrateKbps = 0
@@ -93,6 +105,115 @@ class ProMirror(
         }
     }
 
+    /** Ask the shell to turn the real display off or on for this window. */
+    fun setScreenOff(off: Boolean): String {
+        screenOff = off
+        stream?.setScreenOff(off)
+        val out = output ?: return "The Pro window is not connected."
+        return try {
+            send(out, TYPE_MESSAGE, bytesField(FIELD_SCREEN_POWER, varintField(1, if (off) 1 else 0)))
+            ""
+        } catch (error: Exception) {
+            Log.d(TAG, "pro screen power request failed", error)
+            "The phone could not reach the Pro window: ${error.message ?: "socket error"}"
+        }
+    }
+
+    /** Send one touch gesture in encoder pixels. */
+    fun touch(tag: Int, action: Int, points: List<TouchPoint>, eventTimeMs: Long) {
+        val out = output ?: return
+        if (points.isEmpty() || points.size > MAX_POINTERS) {
+            return
+        }
+        val now = SystemClock.uptimeMillis().toInt()
+        if (action == ACTION_DOWN) {
+            downTimeMs = now
+        }
+        val down = if (downTimeMs == 0) now else downTimeMs
+        val event = if (eventTimeMs > 0) eventTimeMs.toInt() else now
+        val buffer = ByteBuffer
+            .allocate(PACKET_HEADER + points.size * POINTER_SIZE)
+            .order(ByteOrder.LITTLE_ENDIAN)
+        buffer.putShort((seqCounter.incrementAndGet() and 0xFFFF).toShort())
+        buffer.putShort(tag.toShort())
+        buffer.put(InputPacket.KIND_TOUCH.toByte())
+        buffer.put(action.toByte())
+        buffer.put(points.size.toByte())
+        buffer.put(0.toByte())
+        buffer.putInt(down)
+        buffer.putInt(event)
+        for (point in points) {
+            buffer.putInt(point.id)
+            buffer.putFloat(point.x)
+            buffer.putFloat(point.y)
+            buffer.putFloat(1f)
+            buffer.putFloat(1f)
+        }
+        try {
+            send(out, TYPE_INPUT_PACKET, buffer.array())
+        } catch (error: Exception) {
+            Log.d(TAG, "pro touch failed", error)
+        }
+        if (action == ACTION_UP || action == ACTION_CANCEL) {
+            downTimeMs = 0
+        }
+    }
+
+    /** Send one wheel step in encoder pixels. */
+    fun scroll(tag: Int, x: Float, y: Float, dx: Float, dy: Float, eventTimeMs: Long) {
+        val out = output ?: return
+        val now = SystemClock.uptimeMillis().toInt()
+        val down = if (downTimeMs == 0) now else downTimeMs
+        val event = if (eventTimeMs > 0) eventTimeMs.toInt() else now
+        val buffer = ByteBuffer.allocate(PACKET_HEADER + POINTER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.putShort((seqCounter.incrementAndGet() and 0xFFFF).toShort())
+        buffer.putShort(tag.toShort())
+        buffer.put(InputPacket.KIND_SCROLL.toByte())
+        buffer.put(ACTION_MOVE.toByte())
+        buffer.put(1.toByte())
+        buffer.put(0.toByte())
+        buffer.putInt(down)
+        buffer.putInt(event)
+        buffer.putInt(0)
+        buffer.putFloat(x)
+        buffer.putFloat(y)
+        buffer.putFloat(dx)
+        buffer.putFloat(dy)
+        try {
+            send(out, TYPE_INPUT_PACKET, buffer.array())
+        } catch (error: Exception) {
+            Log.d(TAG, "pro scroll failed", error)
+        }
+    }
+
+    /** Send one key press or release. */
+    fun key(keycode: Int, down: Boolean, metaState: Int) {
+        val out = output ?: return
+        val inner = ByteArrayOutputStream().apply {
+            write(varintField(1, keycode.toLong()))
+            write(varintField(2, if (down) 1 else 2))
+            write(varintField(3, metaState.toLong()))
+        }
+        try {
+            send(out, TYPE_MESSAGE, bytesField(FIELD_KEY_INPUT, inner.toByteArray()))
+        } catch (error: Exception) {
+            Log.d(TAG, "pro key failed", error)
+        }
+    }
+
+    /** Send committed text to the display. */
+    fun text(text: String) {
+        val out = output ?: return
+        if (text.isEmpty()) {
+            return
+        }
+        try {
+            send(out, TYPE_MESSAGE, bytesField(FIELD_TEXT_INPUT, stringField(1, text)))
+        } catch (error: Exception) {
+            Log.d(TAG, "pro text failed", error)
+        }
+    }
+
     private fun run() {
         var reason = "Pro mode stopped"
         try {
@@ -104,6 +225,9 @@ class ProMirror(
             output = out
             Log.i(TAG, "pro shell connected on 127.0.0.1:$SHELL_PORT")
             send(out, TYPE_MESSAGE, hello())
+            if (screenOff) {
+                send(out, TYPE_MESSAGE, bytesField(FIELD_SCREEN_POWER, varintField(1, 1)))
+            }
 
             var video: VideoStream? = null
             var replied = false
@@ -167,6 +291,9 @@ class ProMirror(
                                 )
                             }
                             stream = video
+                            if (screenOff) {
+                                video.setScreenOff(true)
+                            }
                             if (!replied) {
                                 replied = true
                                 onReady(width, height, fps)
@@ -255,14 +382,21 @@ class ProMirror(
     }
 
     private fun createDisplay(): ByteArray {
+        val app = request.appPackage
         val body = ByteArrayOutputStream().apply {
             write(stringField(1, sessionId))
+            if (app.isNotEmpty()) {
+                write(stringField(2, app))
+            }
             write(varintField(3, request.width.toLong()))
             write(varintField(4, request.height.toLong()))
             write(varintField(5, request.dpi.toLong()))
             write(varintField(6, 1))
             write(varintField(7, request.bitrateKbps.toLong()))
             write(varintField(8, request.maxFps.toLong()))
+            if (app.isNotEmpty()) {
+                write(varintField(9, 1))
+            }
         }
         return bytesField(FIELD_CREATE_DISPLAY, body.toByteArray())
     }
@@ -488,7 +622,11 @@ class ProMirror(
         val csd: ByteArray,
     )
 
-    private data class ShellVideoNal(val ptsUs: Long, val keyframe: Boolean, val data: ByteArray)
+    private data class ShellVideoNal(
+        val ptsUs: Long,
+        val keyframe: Boolean,
+        val data: ByteArray,
+    )
 
     private data class ShellStats(
         val fps: Int,
@@ -562,15 +700,31 @@ class ProMirror(
         const val TYPE_MESSAGE = 0x01
         const val TYPE_VIDEO_CONFIG = 0x02
         const val TYPE_VIDEO_NAL = 0x03
+        const val TYPE_INPUT_PACKET = 0x04
         const val TYPE_STATS = 0x05
         const val TYPE_KEEPALIVE = 0x7F
         const val FIELD_HELLO = 1
         const val FIELD_HELLO_ACK = 2
         const val FIELD_CREATE_DISPLAY = 3
         const val FIELD_CREATE_DISPLAY_RESPONSE = 4
+        const val FIELD_KEY_INPUT = 12
+        const val FIELD_TEXT_INPUT = 13
+        const val FIELD_SCREEN_POWER = 14
         const val FIELD_ERROR = 10
         const val DEFAULT_FPS = 60
         const val FRAME_STEP_US = 16_666L
         const val KEYFRAME_REQUEST_MS = 500L
+        const val PACKET_HEADER = 16
+        const val POINTER_SIZE = 20
+        const val MAX_POINTERS = 10
+        const val ACTION_DOWN = 0
+        const val ACTION_MOVE = 2
+        const val ACTION_UP = 1
+        const val ACTION_CANCEL = 3
+    }
+
+    private object InputPacket {
+        const val KIND_TOUCH = 1
+        const val KIND_SCROLL = 2
     }
 }

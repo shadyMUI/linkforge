@@ -8,7 +8,7 @@
 
 use core_crypto::{DeviceIdentity, Fingerprint, PairSecret};
 use core_net::endpoint::{client_endpoint, server_endpoint};
-use core_net::file_channel::{accept_file, FileSender};
+use core_net::file_channel::{accept_blob, accept_file, blob_id_from_root, FileSender};
 use core_net::input_channel::{recv_input, send_input};
 use core_net::session::{HandshakeOptions, PeerProfile, Session};
 use core_net::video_channel::{VideoMessage, VideoReceiver, VideoSender};
@@ -379,6 +379,24 @@ async fn concurrent_file_transfers_verify_integrity() {
     assert_eq!(files[1].data, second_expected);
     assert!(files[0].integrity.matches(&root_a.root_hex));
     assert!(files[1].integrity.matches(&root_b.root_hex));
+}
+
+#[tokio::test]
+async fn five_mebibyte_blob_round_trip() {
+    let (server, client) = Fixture::new().pair().await;
+    let data: Vec<u8> = (0..5 * 1024 * 1024u32).map(|i| (i % 251) as u8).collect();
+    let expected = data.clone();
+    let root = core_crypto::blake3_hex(&data);
+    let blob_id = blob_id_from_root(&root).expect("blob id");
+    let sender = FileSender::new(client.connection.clone(), 0);
+    let accept = server.connection.clone();
+    let length = data.len();
+    let receiver = tokio::spawn(async move { accept_blob(&accept, length).await });
+    let sent = sender.send_blob(blob_id, &data).await.expect("send blob");
+    let received = receiver.await.unwrap().expect("accept blob");
+    assert_eq!(received, expected);
+    assert_eq!(sent.root_hex, root);
+    assert!(sent.matches(&root));
 }
 
 #[tokio::test]

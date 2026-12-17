@@ -38,6 +38,10 @@ export function startMirror(): Promise<Snapshot> {
   return invoke<Snapshot>("start_mirror");
 }
 
+export function startAppWindow(packageName: string, label: string): Promise<Snapshot> {
+  return invoke<Snapshot>("start_app_window", { package: packageName, label });
+}
+
 export function stopMirror(): Promise<Snapshot> {
   return invoke<Snapshot>("stop_mirror");
 }
@@ -73,20 +77,28 @@ export function fetchThumbnail(
   return invoke<number[]>("fetch_thumbnail", { mediaId, maxDim });
 }
 
+export function fetchPhotoFull(mediaId: number): Promise<number[]> {
+  return invoke<number[]>("fetch_photo_full", { mediaId });
+}
+
+export function deletePhoto(mediaId: number): Promise<Snapshot> {
+  return invoke<Snapshot>("delete_photo", { mediaId });
+}
+
 export function savePhoto(
   mediaId: number,
   name: string,
   saveTo: string,
-): Promise<string> {
-  return invoke<string>("save_photo", { mediaId, name, saveTo });
+): Promise<Snapshot> {
+  return invoke<Snapshot>("save_photo", { mediaId, name, saveTo });
 }
 
 export function listFiles(path: string): Promise<Snapshot> {
   return invoke<Snapshot>("list_files", { path });
 }
 
-export function downloadFile(path: string, saveTo: string): Promise<string> {
-  return invoke<string>("download_file", { path, saveTo });
+export function downloadFile(path: string, saveTo: string): Promise<Snapshot> {
+  return invoke<Snapshot>("download_file", { path, saveTo });
 }
 
 export function saveFile(name: string): Promise<string | null> {
@@ -104,12 +116,32 @@ export function deleteFile(path: string): Promise<Snapshot> {
 export function uploadFile(
   localPath: string,
   targetDir: string,
-): Promise<string> {
-  return invoke<string>("upload_file", { localPath, targetDir });
+): Promise<Snapshot> {
+  return invoke<Snapshot>("upload_file", { localPath, targetDir });
+}
+
+export function cancelTransfer(id: string): Promise<Snapshot> {
+  return invoke<Snapshot>("cancel_transfer", { id });
+}
+
+export function retryTransfer(id: string): Promise<Snapshot> {
+  return invoke<Snapshot>("retry_transfer", { id });
+}
+
+export function clearTransfers(): Promise<Snapshot> {
+  return invoke<Snapshot>("clear_transfers");
 }
 
 export function pickFile(): Promise<string | null> {
   return invoke<string | null>("pick_file");
+}
+
+export function pickFolder(): Promise<string | null> {
+  return invoke<string | null>("pick_folder");
+}
+
+export function showInFolder(path: string): Promise<void> {
+  return invoke<void>("show_in_folder", { path });
 }
 
 export function ping(): Promise<number> {

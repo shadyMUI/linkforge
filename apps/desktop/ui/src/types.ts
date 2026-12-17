@@ -67,6 +67,21 @@ export type FileView = {
   hidden: boolean;
 };
 
+export type TransferState = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export type TransferView = {
+  id: string;
+  kind: "upload" | "download" | "photo";
+  name: string;
+  detail: string;
+  totalBytes: number;
+  doneBytes: number;
+  state: TransferState;
+  error: string;
+  result: string;
+  addedAtUnixMs: number;
+};
+
 export type DeviceView = {
   id: string;
   name: string;
@@ -98,6 +113,7 @@ export type Snapshot = {
   files: FileView[];
   filesWritable: boolean;
   filesError: string | null;
+  transfers: TransferView[];
   status: StatusView | null;
   media: MediaView | null;
   call: CallView | null;

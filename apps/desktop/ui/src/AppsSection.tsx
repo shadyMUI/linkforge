@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { launchApp, listApps, startMirror } from "./bridge";
+import { launchApp, listApps, startAppWindow, startMirror } from "./bridge";
 import { errorText, locale, t } from "./i18n";
 import { Avatar, Empty, Icon, SectionHead } from "./parts";
 import type { SectionProps } from "./App";
@@ -40,6 +40,14 @@ export function AppsSection({ snapshot, busy, run }: SectionProps) {
     }
   }
 
+  async function openWindow(app: AppView) {
+    await run(
+      `window-${app.package}`,
+      () => startAppWindow(app.package, app.label),
+      { text: t.appWindowOpened(app.label) },
+    );
+  }
+
   const wanted = query.trim().toLocaleLowerCase(locale);
   const shown = (apps ?? []).filter((app) =>
     app.label.toLocaleLowerCase(locale).includes(wanted),
@@ -76,7 +84,7 @@ export function AppsSection({ snapshot, busy, run }: SectionProps) {
       ) : (
         <ul className="app-grid">
           {shown.map((app) => (
-            <li key={app.package}>
+            <li key={app.package} className="app-cell">
               <button
                 className="app-tile"
                 aria-label={t.openApp(app.label)}
@@ -89,6 +97,16 @@ export function AppsSection({ snapshot, busy, run }: SectionProps) {
                   <Avatar name={app.label} />
                 )}
                 <span>{app.label}</span>
+              </button>
+              <button
+                className="app-window"
+                aria-label={t.openAppWindow(app.label)}
+                title={t.openAppWindow(app.label)}
+                disabled={busy === `window-${app.package}`}
+                onClick={() => void openWindow(app)}
+              >
+                <Icon name="window" size={16} />
+                <span>{t.ownWindow}</span>
               </button>
             </li>
           ))}

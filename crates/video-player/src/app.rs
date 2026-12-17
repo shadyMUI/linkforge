@@ -16,7 +16,7 @@ use crate::language::Language;
 use crate::render::{BarState, RenderError, Renderer};
 use crate::toolbar::{self, Bar, Button, BUTTONS};
 use core_proto::dataplane::{video_flags, VideoConfig};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -25,9 +25,8 @@ use thiserror::Error;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
 use winit::window::{CursorIcon, Fullscreen, Window, WindowId, WindowLevel};
 
 /// Receive times kept for frames not yet presented (two seconds at 60 fps).
@@ -56,9 +55,10 @@ enum WindowCommand {
     Navigate(u32),
     Fullscreen,
     AlwaysOnTop,
+    ScreenOff,
 }
 
-/// F11 and Ctrl + Shift + H, B, R, T.
+/// F11 and Ctrl + Shift + H, B, R, T, S.
 fn window_command(key: &Key, modifiers: ModifiersState) -> Option<WindowCommand> {
     if *key == Key::Named(NamedKey::F11) {
         return Some(WindowCommand::Fullscreen);
@@ -74,6 +74,7 @@ fn window_command(key: &Key, modifiers: ModifiersState) -> Option<WindowCommand>
         "b" => Some(WindowCommand::Navigate(KEYCODE_BACK)),
         "r" => Some(WindowCommand::Navigate(KEYCODE_APP_SWITCH)),
         "t" => Some(WindowCommand::AlwaysOnTop),
+        "s" => Some(WindowCommand::ScreenOff),
         _ => None,
     }
 }
@@ -85,6 +86,7 @@ impl From<Button> for WindowCommand {
             Button::Home => WindowCommand::Navigate(KEYCODE_HOME),
             Button::Recents => WindowCommand::Navigate(KEYCODE_APP_SWITCH),
             Button::KeepOnTop => WindowCommand::AlwaysOnTop,
+            Button::ScreenOff => WindowCommand::ScreenOff,
             Button::Fullscreen => WindowCommand::Fullscreen,
         }
     }
@@ -207,75 +209,98 @@ impl std::fmt::Debug for PlayerConfig {
 /// One mirror session for the window thread, with its result channel.
 type WindowJob = (PlayerConfig, mpsc::Sender<Result<(), PlayerError>>);
 
-/// Open the mirroring window and run until it closes.
+/// Wake-up event for the shared event loop.
+enum HostEvent {
+    NewJob,
+}
+
+/// Job queue and wake-up proxy of the window thread.
+struct WindowChannel {
+    jobs: mpsc::Sender<WindowJob>,
+    proxy: EventLoopProxy<HostEvent>,
+}
+
+/// Open a mirroring window and wait until it closes. Several calls can run at
+/// the same time: each call gets its own window on the shared event loop.
 pub fn run(config: PlayerConfig) -> Result<(), PlayerError> {
-    let jobs = window_thread()?;
+    let channel = window_channel()?;
     let (done_tx, done_rx) = mpsc::channel();
-    jobs.lock()
-        .map_err(|_| PlayerError::WindowThread("queue lock poisoned".to_owned()))?
-        .send((config, done_tx))
-        .map_err(|_| PlayerError::WindowThread("the window thread stopped".to_owned()))?;
+    {
+        let guard = channel
+            .lock()
+            .map_err(|_| PlayerError::WindowThread("queue lock poisoned".to_owned()))?;
+        guard
+            .jobs
+            .send((config, done_tx))
+            .map_err(|_| PlayerError::WindowThread("the window thread stopped".to_owned()))?;
+        let _ = guard.proxy.send_event(HostEvent::NewJob);
+    }
     done_rx
         .recv()
         .map_err(|_| PlayerError::WindowThread("the window thread stopped".to_owned()))?
 }
 
-/// Start the window thread once and return its job queue.
-fn window_thread() -> Result<&'static Mutex<mpsc::Sender<WindowJob>>, PlayerError> {
-    static JOBS: OnceLock<Result<Mutex<mpsc::Sender<WindowJob>>, String>> = OnceLock::new();
-    JOBS.get_or_init(|| {
-        let (jobs_tx, jobs_rx) = mpsc::channel::<WindowJob>();
-        std::thread::Builder::new()
-            .name("linkforge-window".to_owned())
-            .spawn(move || window_loop(&jobs_rx))
-            .map_err(|error| error.to_string())?;
-        Ok(Mutex::new(jobs_tx))
-    })
-    .as_ref()
-    .map_err(|error| PlayerError::WindowThread(error.clone()))
+/// Start the window thread once and return its job queue and proxy.
+fn window_channel() -> Result<&'static Mutex<WindowChannel>, PlayerError> {
+    static CHANNEL: OnceLock<Result<Mutex<WindowChannel>, String>> = OnceLock::new();
+    CHANNEL
+        .get_or_init(|| {
+            let (jobs_tx, jobs_rx) = mpsc::channel::<WindowJob>();
+            let (ready_tx, ready_rx) = mpsc::channel::<Result<EventLoopProxy<HostEvent>, String>>();
+            std::thread::Builder::new()
+                .name("linkforge-window".to_owned())
+                .spawn(move || window_loop(jobs_rx, ready_tx))
+                .map_err(|error| error.to_string())?;
+            let proxy = ready_rx
+                .recv()
+                .map_err(|_| "the window thread stopped".to_owned())??;
+            Ok(Mutex::new(WindowChannel {
+                jobs: jobs_tx,
+                proxy,
+            }))
+        })
+        .as_ref()
+        .map_err(|error| PlayerError::WindowThread(error.clone()))
 }
 
-fn window_loop(jobs: &Receiver<WindowJob>) {
-    let mut event_loop = match new_event_loop() {
+/// One window on the shared event loop.
+struct HostEntry {
+    app: PlayerApp,
+    done: mpsc::Sender<Result<(), PlayerError>>,
+}
+
+/// Owns the single winit event loop and every open mirror window.
+struct WindowHost {
+    jobs: Receiver<WindowJob>,
+    windows: HashMap<WindowId, HostEntry>,
+    resumed: bool,
+}
+
+fn window_loop(jobs: Receiver<WindowJob>, ready: mpsc::Sender<Result<EventLoopProxy<HostEvent>, String>>) {
+    let event_loop = match new_event_loop() {
         Ok(event_loop) => event_loop,
         Err(error) => {
-            let message = error.to_string();
-            while let Ok((_, done)) = jobs.recv() {
-                let _ = done.send(Err(PlayerError::WindowThread(message.clone())));
-            }
+            let _ = ready.send(Err(error.to_string()));
             return;
         }
     };
-    while let Ok((config, done)) = jobs.recv() {
-        event_loop.set_control_flow(ControlFlow::Wait);
-        let mut app = PlayerApp::new(config);
-        // winit cannot build a second event loop in this process, so a panic
-        // in one session (for example a wgpu validation error) must not end
-        // the thread: every later mirror would fail.
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            event_loop.run_app_on_demand(&mut app)
-        }));
-        // Dropping a winit window only posts a message, and nobody reads it
-        // until the next session runs the loop. Hide the window on every way
-        // out, or its last picture stays on the desktop as a frozen window.
-        if let Some(window) = &app.window {
-            window.set_visible(false);
-        }
-        // Destroy the window before the next session starts.
-        drop(app);
-        let result = match result {
-            Ok(result) => result.map_err(PlayerError::from),
-            Err(_) => Err(PlayerError::WindowThread(
-                "the mirror window panicked".to_owned(),
-            )),
-        };
-        let _ = done.send(result);
+    let proxy = event_loop.create_proxy();
+    if ready.send(Ok(proxy)).is_err() {
+        return;
+    }
+    let mut host = WindowHost {
+        jobs,
+        windows: HashMap::new(),
+        resumed: false,
+    };
+    if let Err(error) = event_loop.run_app(&mut host) {
+        tracing::error!(%error, "mirror window loop stopped");
     }
 }
 
 /// Build the event loop for a thread that is not the process main thread.
-fn new_event_loop() -> Result<EventLoop<()>, winit::error::EventLoopError> {
-    let mut builder = EventLoop::builder();
+fn new_event_loop() -> Result<EventLoop<HostEvent>, winit::error::EventLoopError> {
+    let mut builder = EventLoop::<HostEvent>::with_user_event();
     #[cfg(windows)]
     {
         use winit::platform::windows::EventLoopBuilderExtWindows;
@@ -326,6 +351,12 @@ struct PlayerApp {
     pinch: Option<PinchState>,
     started: Instant,
     last_flags: u32,
+    /// True while the phone display is off (last frame carried `SCREEN_OFF`).
+    screen_off: bool,
+    /// Last screen power state this window asked the phone for.
+    /// Kept apart from [Self::screen_off] because no new frame arrives while
+    /// the display sleeps, so the button must still toggle back on.
+    power_off: bool,
     /// False after `VIDEO_EOS`. The window polls while the session is open,
     /// because a still screen sends frames in bursts with long gaps.
     session_open: bool,
@@ -381,6 +412,8 @@ impl PlayerApp {
             pinch: None,
             started: Instant::now(),
             last_flags: 0,
+            screen_off: false,
+            power_off: false,
             session_open: true,
             dirty: true,
             frames_seen: 0,
@@ -577,6 +610,10 @@ impl PlayerApp {
                         WindowLevel::Normal
                     });
                 }
+            }
+            WindowCommand::ScreenOff => {
+                self.power_off = !self.power_off;
+                self.config.input.send(InputEvent::ScreenPower(self.power_off));
             }
         }
     }
@@ -866,6 +903,7 @@ impl PlayerApp {
         match decoder.decode(&frame) {
             Ok(Some(decoded)) => {
                 self.last_flags = frame.flags;
+                self.screen_off = frame.flags & video_flags::SCREEN_OFF != 0;
                 self.ring.push(decoded);
                 self.dirty = true;
                 self.frames_seen += 1;
@@ -886,7 +924,7 @@ impl PlayerApp {
             .video_config
             .as_ref()
             .map_or(0, |config| config.rotation_quarter_turns);
-        let screen_off = self.last_flags & video_flags::SCREEN_OFF != 0;
+        let screen_off = self.screen_off;
         let fullscreen = self
             .window
             .as_ref()
@@ -896,6 +934,7 @@ impl PlayerApp {
             hovered: self.hovered,
             active: BUTTONS.map(|button| match button {
                 Button::KeepOnTop => self.always_on_top,
+                Button::ScreenOff => self.power_off,
                 Button::Fullscreen => fullscreen,
                 Button::Back | Button::Home | Button::Recents => false,
             }),
@@ -1006,11 +1045,9 @@ fn fit_to_monitor(
     (size, Some(position))
 }
 
-impl ApplicationHandler for PlayerApp {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_some() {
-            return;
-        }
+impl PlayerApp {
+    /// Create the native window and its GPU state on the window thread.
+    fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<(), PlayerError> {
         let (size, position) = fit_to_monitor(
             event_loop
                 .primary_monitor()
@@ -1031,31 +1068,15 @@ impl ApplicationHandler for PlayerApp {
             use winit::platform::windows::WindowAttributesExtWindows;
             attributes = attributes.with_taskbar_icon(window_icon());
         }
-        let window = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::new(window),
-            Err(error) => {
-                tracing::error!(%error, "cannot create the mirror window");
-                event_loop.exit();
-                return;
-            }
-        };
-        if let Err(error) = self.init_gpu(window.clone(), event_loop.owned_display_handle()) {
-            tracing::error!(%error, "cannot start the mirror renderer");
-            event_loop.exit();
-            return;
-        }
+        let window = Arc::new(event_loop.create_window(attributes)?);
+        self.init_gpu(window.clone(), event_loop.owned_display_handle())?;
         self.window = Some(window.clone());
         window.request_redraw();
+        Ok(())
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn on_window_event(&mut self, event: WindowEvent) {
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
                 self.resize(size.width, size.height);
                 self.dirty = true;
@@ -1098,11 +1119,11 @@ impl ApplicationHandler for PlayerApp {
         }
     }
 
-    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+    /// Periodic work for one event loop turn. `None` closes the window.
+    fn tick(&mut self) -> Option<Duration> {
         if self.config.stop.load(Ordering::Relaxed) {
             tracing::info!("mirror window closing");
-            event_loop.exit();
-            return;
+            return None;
         }
         self.flush_drops();
         self.update_title();
@@ -1119,14 +1140,98 @@ impl ApplicationHandler for PlayerApp {
         // Keep a slower poll after the stream ends: the daemon can set the
         // stop flag at any time, and a sleeping event loop would never see it.
         let interval = if self.session_open { 8 } else { 100 };
-        event_loop.set_control_flow(ControlFlow::WaitUntil(
-            Instant::now() + Duration::from_millis(interval),
-        ));
         if self.session_open {
             if let Some(window) = &self.window {
                 window.request_redraw();
             }
             self.report_counters();
+        }
+        Some(Duration::from_millis(interval))
+    }
+}
+
+impl WindowHost {
+    /// Create a window for every job that arrived while the loop was busy.
+    fn drain_jobs(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.resumed {
+            return;
+        }
+        while let Ok((config, done)) = self.jobs.try_recv() {
+            let mut app = PlayerApp::new(config);
+            match app.open(event_loop) {
+                Ok(()) => {
+                    if let Some(window) = &app.window {
+                        self.windows.insert(window.id(), HostEntry { app, done });
+                    } else {
+                        let _ = done.send(Err(PlayerError::WindowThread(
+                            "the mirror window has no handle".to_owned(),
+                        )));
+                    }
+                }
+                Err(error) => {
+                    tracing::error!(%error, "cannot create the mirror window");
+                    let _ = done.send(Err(error));
+                }
+            }
+        }
+    }
+
+    /// Close one window and report its result to the waiting daemon thread.
+    fn close(&mut self, window_id: WindowId, result: Result<(), PlayerError>) {
+        if let Some(entry) = self.windows.remove(&window_id) {
+            if let Some(window) = &entry.app.window {
+                window.set_visible(false);
+            }
+            drop(entry.app);
+            let _ = entry.done.send(result);
+        }
+    }
+}
+
+impl ApplicationHandler<HostEvent> for WindowHost {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        self.resumed = true;
+        self.drain_jobs(event_loop);
+    }
+
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, _event: HostEvent) {
+        self.drain_jobs(event_loop);
+    }
+
+    fn window_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        if matches!(event, WindowEvent::CloseRequested) {
+            self.close(window_id, Ok(()));
+            return;
+        }
+        if let Some(entry) = self.windows.get_mut(&window_id) {
+            entry.app.on_window_event(event);
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.drain_jobs(event_loop);
+        let mut closing = Vec::new();
+        let mut wait: Option<Duration> = None;
+        for (window_id, entry) in &mut self.windows {
+            match entry.app.tick() {
+                Some(duration) => {
+                    wait = Some(wait.map_or(duration, |current| current.min(duration)));
+                }
+                None => closing.push(*window_id),
+            }
+        }
+        for window_id in closing {
+            self.close(window_id, Ok(()));
+        }
+        if let (Some(duration), false) = (wait, self.windows.is_empty()) {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + duration));
+        } else {
+            event_loop.set_control_flow(ControlFlow::Wait);
         }
     }
 }

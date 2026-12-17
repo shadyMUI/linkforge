@@ -74,6 +74,15 @@ pub async fn start_mirror() -> Result<Value, String> {
     snapshot(request(json!({ "cmd": "start_mirror" })).await?)
 }
 
+/// Open one app in its own Pro Mode window.
+#[tauri::command]
+pub async fn start_app_window(package: String, label: String) -> Result<Value, String> {
+    snapshot(
+        request(json!({ "cmd": "start_app_window", "package": package, "label": label }))
+            .await?,
+    )
+}
+
 /// Close the phone screen window.
 #[tauri::command]
 pub async fn stop_mirror() -> Result<Value, String> {
@@ -131,6 +140,17 @@ pub async fn fetch_thumbnail(media_id: i64, max_dim: u32) -> Result<Vec<u8>, Str
         "max_dim": max_dim,
     }))
     .await?;
+    image_bytes(response)
+}
+
+/// Load the original bytes of one photo for the zoomable viewer.
+#[tauri::command]
+pub async fn fetch_photo_full(media_id: i64) -> Result<Vec<u8>, String> {
+    let response = request(json!({ "cmd": "fetch_photo_full", "media_id": media_id })).await?;
+    image_bytes(response)
+}
+
+fn image_bytes(response: Value) -> Result<Vec<u8>, String> {
     match response.get("type").and_then(Value::as_str) {
         Some("thumbnail") => {
             let bytes = response
@@ -152,17 +172,24 @@ pub async fn fetch_thumbnail(media_id: i64, max_dim: u32) -> Result<Vec<u8>, Str
     }
 }
 
-/// Copy one phone photo to the desktop; `save_to` is empty for Downloads.
+/// Queue one phone photo for download; `save_to` is empty for Downloads.
 #[tauri::command]
-pub async fn save_photo(media_id: i64, name: String, save_to: String) -> Result<String, String> {
-    let response = request(json!({
-        "cmd": "save_photo",
-        "media_id": media_id,
-        "name": name,
-        "save_to": save_to,
-    }))
-    .await?;
-    saved_path(&response)
+pub async fn save_photo(media_id: i64, name: String, save_to: String) -> Result<Value, String> {
+    snapshot(
+        request(json!({
+            "cmd": "save_photo",
+            "media_id": media_id,
+            "name": name,
+            "save_to": save_to,
+        }))
+        .await?,
+    )
+}
+
+/// Remove one photo from the phone gallery.
+#[tauri::command]
+pub async fn delete_photo(media_id: i64) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "delete_photo", "media_id": media_id })).await?)
 }
 
 /// List one folder on the phone.
@@ -171,16 +198,17 @@ pub async fn list_files(path: String) -> Result<Value, String> {
     snapshot(request(json!({ "cmd": "list_files", "path": path })).await?)
 }
 
-/// Copy one phone file to the desktop; `save_to` is empty for Downloads.
+/// Queue one phone file for download; `save_to` is empty for Downloads.
 #[tauri::command]
-pub async fn download_file(path: String, save_to: String) -> Result<String, String> {
-    let response = request(json!({
-        "cmd": "download_file",
-        "path": path,
-        "save_to": save_to,
-    }))
-    .await?;
-    saved_path(&response)
+pub async fn download_file(path: String, save_to: String) -> Result<Value, String> {
+    snapshot(
+        request(json!({
+            "cmd": "download_file",
+            "path": path,
+            "save_to": save_to,
+        }))
+        .await?,
+    )
 }
 
 /// Rename one phone file or folder.
@@ -195,16 +223,35 @@ pub async fn delete_file(path: String) -> Result<Value, String> {
     snapshot(request(json!({ "cmd": "delete_file", "path": path })).await?)
 }
 
-/// Copy one desktop file to the open phone folder.
+/// Queue one desktop file for the open phone folder.
 #[tauri::command]
-pub async fn upload_file(local_path: String, target_dir: String) -> Result<String, String> {
-    let response = request(json!({
-        "cmd": "upload_file",
-        "local_path": local_path,
-        "target_dir": target_dir,
-    }))
-    .await?;
-    saved_path(&response)
+pub async fn upload_file(local_path: String, target_dir: String) -> Result<Value, String> {
+    snapshot(
+        request(json!({
+            "cmd": "upload_file",
+            "local_path": local_path,
+            "target_dir": target_dir,
+        }))
+        .await?,
+    )
+}
+
+/// Stop one waiting or running transfer.
+#[tauri::command]
+pub async fn cancel_transfer(id: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "cancel_transfer", "id": id })).await?)
+}
+
+/// Try a failed or cancelled transfer again.
+#[tauri::command]
+pub async fn retry_transfer(id: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "retry_transfer", "id": id })).await?)
+}
+
+/// Remove the finished transfers from the list.
+#[tauri::command]
+pub async fn clear_transfers() -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "clear_transfers" })).await?)
 }
 
 /// Open the system save dialog and return the chosen path.
@@ -230,6 +277,56 @@ pub async fn pick_file() -> Result<Option<String>, String> {
     })
     .await
     .map_err(|err| err.to_string())
+}
+
+/// Open the system folder picker and return the chosen folder.
+#[tauri::command]
+pub async fn pick_folder() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .pick_folder()
+            .map(|path| path.display().to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())
+}
+
+/// Open one folder in the system file manager; a file opens its folder.
+#[tauri::command]
+pub async fn show_in_folder(path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || open_folder(&path))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+fn open_folder(path: &str) -> Result<(), String> {
+    let target = std::path::Path::new(path);
+    let folder = if target.is_dir() {
+        target.to_path_buf()
+    } else {
+        target
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_else(|| target.to_path_buf())
+    };
+    if folder.as_os_str().is_empty() {
+        return Err("Cannot open the folder.".to_owned());
+    }
+    std::fs::create_dir_all(&folder).map_err(|err| format!("Cannot open the folder: {err}"))?;
+    #[cfg(target_os = "windows")]
+    let spawned = std::process::Command::new("explorer").arg(&folder).spawn();
+    #[cfg(target_os = "macos")]
+    let spawned = std::process::Command::new("open").arg(&folder).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let spawned = std::process::Command::new("xdg-open").arg(&folder).spawn();
+    #[cfg(not(any(windows, unix)))]
+    let spawned: std::io::Result<std::process::Child> = Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "opening folders is not supported on this system",
+    ));
+    spawned
+        .map(|_| ())
+        .map_err(|err| format!("Cannot open the folder: {err}"))
 }
 
 /// Measure one round trip through the daemon.
@@ -377,18 +474,6 @@ fn snapshot(response: Value) -> Result<Value, String> {
     }
 }
 
-fn saved_path(response: &Value) -> Result<String, String> {
-    match response.get("type").and_then(Value::as_str) {
-        Some("file_saved") => response
-            .get("path")
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-            .ok_or_else(|| "daemon returned no saved path".to_owned()),
-        Some("error") => Err(error_message(response)),
-        _ => Err("daemon returned an unexpected reply".to_owned()),
-    }
-}
-
 fn error_message(response: &Value) -> String {
     response
         .get("message")
@@ -508,12 +593,6 @@ mod tests {
         });
         let value = snapshot(response).unwrap();
         assert_eq!(value["pins"], 0);
-    }
-
-    #[test]
-    fn saved_path_reply_is_unwrapped() {
-        let response = json!({ "type": "file_saved", "path": "C:\\Temp\\a.txt" });
-        assert_eq!(saved_path(&response).unwrap(), "C:\\Temp\\a.txt");
     }
 
     #[test]

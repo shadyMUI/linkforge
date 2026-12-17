@@ -196,6 +196,9 @@ public final class Proto {
         public static final int PONG = 9;
         public static final int ERROR = 10;
         public static final int VIDEO_STATS = 11;
+        public static final int KEY_INPUT = 12;
+        public static final int TEXT_INPUT = 13;
+        public static final int SCREEN_POWER = 14;
 
         private Fields() {
         }

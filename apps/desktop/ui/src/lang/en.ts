@@ -147,6 +147,9 @@ export const en = {
   noApps: "No apps found",
   appOpened: (name: string) => `${name} is open on the phone.`,
   openApp: (name: string) => `Open ${name}`,
+  ownWindow: "Window",
+  openAppWindow: (name: string) => `Open ${name} in its own window`,
+  appWindowOpened: (name: string) => `${name} is open in its own window.`,
   appsHint: "An app opens on the phone and shows in the phone screen window.",
 
   // Photos
@@ -161,6 +164,34 @@ export const en = {
   savedTo: (path: string) => `Saved in ${path}`,
   photoLoading: "Loading the photo…",
   photoNoPreview: "This photo has no preview.",
+  photoFull: "Full resolution",
+  photoFullLoading: "Loading full resolution…",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  zoomReset: "Reset zoom",
+  zoomHint:
+    "Scroll or use + and − to zoom. Drag to move. Double-click to reset.",
+  selectPhoto: (name: string) => `Select ${name}`,
+  unselectPhoto: (name: string) => `Deselect ${name}`,
+  selectAll: "Select all",
+  deselectAll: "Clear selection",
+  selectedCount: (count: number) =>
+    count === 1 ? "1 photo selected" : `${count} photos selected`,
+  saveToFolder: "Choose folder…",
+  openFolder: "Open folder",
+  photosQueued: (count: number) =>
+    count === 1
+      ? "1 photo added to Transfers."
+      : `${count} photos added to Transfers.`,
+  deletePhotoBody: "The photo is removed from the phone. This cannot be undone.",
+  deletePhotosTitle: (count: number) =>
+    count === 1 ? "Delete this photo?" : `Delete ${count} photos?`,
+  deletePhotosBody:
+    "The photos are removed from the phone. This cannot be undone.",
+  photosDeleted: (count: number) =>
+    count === 1
+      ? "1 photo deleted from the phone."
+      : `${count} photos deleted from the phone.`,
 
   // Files
   phoneStorage: "Phone storage",
@@ -183,14 +214,28 @@ export const en = {
   fileSent: (path: string) => `Copied to ${path}`,
   path: "Folder path",
 
+  // Transfers
+  transfers: "Transfers",
+  transfersClear: "Remove finished",
+  transferKindUpload: "To the phone",
+  transferKindDownload: "To the PC",
+  transferKindPhoto: "Photo to the PC",
+  transferProgress: "Transfer progress",
+  transferQueued: "Waiting",
+  transferRunning: "Copying…",
+  transferDone: "Done",
+  transferFailed: "Not done",
+  transferCancelled: "Cancelled",
+  transferAdded: "Added to Transfers.",
+
   // Settings
   thisPhone: "Connected phone",
   disconnect: "Disconnect",
   disconnectHint: "The phone stays in the list and can connect again.",
   freeSpace: (size: string) => `${size} free on the phone`,
-  clipboardTitle: "Share copied text",
+  clipboardTitle: "Share copied text and images",
   clipboardBody:
-    "Text you copy on the PC also reaches the phone, and the other way round. Text that a password manager marks as secret is never sent.",
+    "Text and images you copy on the PC also reach the phone, and the other way round. Content that a password manager marks as secret is never sent.",
   mutedTitle: "Muted apps",
   mutedNone: "No muted apps. You can mute one from its notification.",
   unmute: "Show again",

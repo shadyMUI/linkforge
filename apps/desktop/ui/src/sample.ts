@@ -51,6 +51,7 @@ const snapshot: Snapshot = {
   files: [],
   filesWritable: true,
   filesError: null,
+  transfers: [],
   status: { batteryPercent: 68, charging: false, batteryLow: false, wifi: "Wi-Fi", wifiBars: 4, operator: "", ringer: "vibrate", dnd: false, volume: 6, volumeMax: 15, storageFreeBytes: 41_000_000_000, wallpaper: query.get("wallpaper") ?? "" },
   media: { title: "Brano di prova", artist: "Artista", durationMs: 214_000, positionMs: 63_000, receivedAtUnixMs: now, playing: true },
   call: null,
@@ -131,7 +132,17 @@ export async function sampleInvoke(
     case "wallpapers":
       return { home: await scene(query.get("wallpaper") === "bright" ? 92 : 45), lock: await scene(60) };
     case "fetch_thumbnail":
+    case "fetch_photo_full":
       return picture(Number(args.mediaId));
+    case "delete_photo":
+      snapshot.photos = snapshot.photos.filter(
+        (photo) => photo.mediaId !== Number(args.mediaId),
+      );
+      break;
+    case "pick_folder":
+      return "Downloads\\\\Foto";
+    case "show_in_folder":
+      return null;
     case "fetch_photos":
       snapshot.photos = Array.from({ length: 22 }, (_, index) => ({
         mediaId: index + 1, displayName: `IMG_${index + 1}.jpg`, mime: "image/webp", width: 4000, height: 3000, sizeBytes: 3_400_000, dateTakenUnixMs: minutes(index * 700), bucketName: "Camera",
@@ -157,6 +168,8 @@ export async function sampleInvoke(
     case "start_mirror":
       snapshot.mirror = { sessionId: "m" };
       break;
+    case "start_app_window":
+      break;
     case "stop_mirror":
       snapshot.mirror = null;
       break;
@@ -170,6 +183,54 @@ export async function sampleInvoke(
     }
     case "set_clipboard":
       snapshot.settings.clipboard = Boolean(args.enabled);
+      break;
+    case "upload_file":
+    case "download_file":
+    case "save_photo": {
+      const source = command === "upload_file" ? String(args.localPath) : command === "save_photo" ? (String(args.name || "") || "IMG_1.jpg") : String(args.path ?? "IMG_1.jpg");
+      const name = source.split(/[\\/]/).pop() || "file";
+      const id = `s${Date.now()}`;
+      const detail = command === "upload_file" ? String(args.targetDir || "") : String(args.saveTo || "") || "Downloads\\LinkForge";
+      snapshot.transfers.push({
+        id,
+        kind: command === "upload_file" ? "upload" : command === "save_photo" ? "photo" : "download",
+        name,
+        detail,
+        totalBytes: 1000,
+        doneBytes: 0,
+        state: "running",
+        error: "",
+        result: "",
+        addedAtUnixMs: Date.now(),
+      });
+      setTimeout(() => {
+        const item = snapshot.transfers.find((entry) => entry.id === id);
+        if (item && item.state === "running") {
+          item.doneBytes = 1000;
+          item.state = "done";
+          item.result = command === "upload_file" ? `${item.detail}/${item.name}` : `${item.detail}\\${item.name}`;
+        }
+      }, 1500);
+      break;
+    }
+    case "cancel_transfer":
+      snapshot.transfers = snapshot.transfers.map((item) =>
+        item.id === args.id && (item.state === "queued" || item.state === "running")
+          ? { ...item, state: "cancelled" }
+          : item,
+      );
+      break;
+    case "retry_transfer":
+      snapshot.transfers = snapshot.transfers.map((item) =>
+        item.id === args.id
+          ? { ...item, state: "queued", doneBytes: 0, error: "" }
+          : item,
+      );
+      break;
+    case "clear_transfers":
+      snapshot.transfers = snapshot.transfers.filter(
+        (item) => item.state === "queued" || item.state === "running",
+      );
       break;
     case "dial":
       throw new Error("Allow phone calls for LinkForge on the phone, then try again.");

@@ -17,6 +17,10 @@ class AppGraph(context: Context) {
     val mirror = MirrorController(appContext)
     val remote = RemoteControl(mirror)
     val clipboard = ClipboardBridge(appContext)
+
+    init {
+        mirror.setBaseOverlayReset { remote.resetScreenOff() }
+    }
     val phone = PhoneFeatures(appContext, remote)
     val session = SessionController(
         appContext,

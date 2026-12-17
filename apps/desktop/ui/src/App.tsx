@@ -19,6 +19,7 @@ import { clock, Icon, type IconName } from "./parts";
 import { PhonePane } from "./PhonePane";
 import { PhotosSection } from "./PhotosSection";
 import { SettingsSection } from "./SettingsSection";
+import { TransfersPanel } from "./TransfersPanel";
 import type { CallView, PairingView, Snapshot } from "./types";
 
 const POLL_MS = 1000;
@@ -81,9 +82,22 @@ export default function App() {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(timer);
   }, [refresh]);
+
+  const transfersActive = Boolean(
+    snapshot?.transfers.some(
+      (item) => item.state === "queued" || item.state === "running",
+    ),
+  );
+
+  // Poll faster while files move, so the progress bars stay smooth.
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => void refresh(),
+      transfersActive ? 250 : POLL_MS,
+    );
+    return () => window.clearInterval(timer);
+  }, [refresh, transfersActive]);
 
   useEffect(() => {
     if (!toast) return;
@@ -188,6 +202,8 @@ export default function App() {
             </button>
           </div>
         )}
+
+        {props && <TransfersPanel {...props} />}
 
         {props &&
           (showSettings ? (

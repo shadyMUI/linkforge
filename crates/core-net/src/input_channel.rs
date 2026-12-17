@@ -27,8 +27,17 @@ pub async fn recv_input(connection: &Connection) -> Result<InputPacket, NetError
 }
 
 /// Envelope for a key press that must not be lost.
+///
+/// `session_tag` is `crc16(display_session_id)` so the phone can route the key
+/// to the right window; 0 means the full-screen session.
 #[must_use]
-pub fn key_envelope(keycode: u32, action: KeyAction, meta_state: u32, seq: u32) -> Envelope {
+pub fn key_envelope(
+    session_tag: u16,
+    keycode: u32,
+    action: KeyAction,
+    meta_state: u32,
+    seq: u32,
+) -> Envelope {
     Envelope {
         msg_id: 0,
         reply_to: 0,
@@ -41,13 +50,14 @@ pub fn key_envelope(keycode: u32, action: KeyAction, meta_state: u32, seq: u32) 
                 repeat: 0,
             })),
             seq,
+            session_tag: u32::from(session_tag),
         })),
     }
 }
 
-/// Envelope for an IME commit.
+/// Envelope for an IME commit on one display session.
 #[must_use]
-pub fn text_envelope(text: &str, seq: u32) -> Envelope {
+pub fn text_envelope(session_tag: u16, text: &str, seq: u32) -> Envelope {
     Envelope {
         msg_id: 0,
         reply_to: 0,
@@ -57,13 +67,21 @@ pub fn text_envelope(text: &str, seq: u32) -> Envelope {
                 text: text.to_owned(),
             })),
             seq,
+            session_tag: u32::from(session_tag),
         })),
     }
 }
 
 /// Envelope for a scroll gesture that must not be lost (discrete wheel steps).
 #[must_use]
-pub fn scroll_envelope(x: f32, y: f32, dx: f32, dy: f32, seq: u32) -> Envelope {
+pub fn scroll_envelope(
+    session_tag: u16,
+    x: f32,
+    y: f32,
+    dx: f32,
+    dy: f32,
+    seq: u32,
+) -> Envelope {
     Envelope {
         msg_id: 0,
         reply_to: 0,
@@ -73,6 +91,7 @@ pub fn scroll_envelope(x: f32, y: f32, dx: f32, dy: f32, seq: u32) -> Envelope {
                 core_proto::ScrollInput { x, y, dx, dy },
             )),
             seq,
+            session_tag: u32::from(session_tag),
         })),
     }
 }

@@ -18,7 +18,7 @@ pub mod phone;
 pub mod video;
 
 use core_crypto::verifier::PinnedServerVerifier;
-use core_crypto::{DeviceIdentity, Fingerprint, PairSecret, PairingPayload};
+use core_crypto::{DeviceIdentity, Fingerprint, IntegrityHasher, PairSecret, PairingPayload};
 use core_net::discovery::Browser;
 use core_net::endpoint::client_endpoint;
 use core_net::session::{HandshakeOptions, PeerProfile, Session};
@@ -323,6 +323,8 @@ pub enum SessionEvent {
     },
     /// The desktop asks the encoder to change its rate or send a keyframe.
     VideoAdapt {
+        /// Display session the request is for.
+        session_id: String,
         /// New target bitrate in kbit/s; 0 keeps the current one.
         bitrate_kbps: u32,
         /// New frame-rate ceiling; 0 keeps the current one.
@@ -330,8 +332,18 @@ pub enum SessionEvent {
         /// Send a sync frame now.
         request_keyframe: bool,
     },
+    /// The desktop turned the phone display off or on. Answer with
+    /// [`SessionHandle::reply_screen_power`].
+    ScreenPowerRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// True to turn the display off, false to turn it back on.
+        off: bool,
+    },
     /// A touch from the mirror window, in encoder pixels.
     Touch {
+        /// `crc16(display_session_id)`, to pick the right window.
+        session_tag: u16,
         /// Android `MotionEvent` action: 0 down, 1 up, 2 move, 3 cancel.
         action: u8,
         /// One entry per finger. Pointer 0 is the primary finger.
@@ -341,6 +353,8 @@ pub enum SessionEvent {
     },
     /// A wheel step from the mirror window, in encoder pixels.
     Scroll {
+        /// `crc16(display_session_id)`, to pick the right window.
+        session_tag: u16,
         /// Cursor X in encoder pixels.
         x: f32,
         /// Cursor Y in encoder pixels.
@@ -352,6 +366,8 @@ pub enum SessionEvent {
     },
     /// A key press or release that must not be lost.
     Key {
+        /// `crc16(display_session_id)`, to pick the right window.
+        session_tag: u16,
         /// Android key code.
         keycode: u32,
         /// True for press, false for release.
@@ -361,6 +377,8 @@ pub enum SessionEvent {
     },
     /// Text typed in the mirror window.
     Text {
+        /// `crc16(display_session_id)`, to pick the right window.
+        session_tag: u16,
         /// Committed text.
         text: String,
     },
@@ -368,6 +386,18 @@ pub enum SessionEvent {
     Clipboard {
         /// Clipboard text, UTF-8.
         text: String,
+        /// Android marked the clip sensitive; do not cache it.
+        sensitive: bool,
+    },
+    /// The desktop put an image on its clipboard. Fetch its bytes once with
+    /// [`SessionHandle::accept_clipboard_image`].
+    ClipboardImage {
+        /// Image MIME type: `image/png`, `image/jpeg` or `image/webp`.
+        mime: String,
+        /// Encoded image length in bytes.
+        byte_length: u32,
+        /// BLAKE3 root of the encoded bytes, lowercase hex.
+        blob_hash: String,
         /// Android marked the clip sensitive; do not cache it.
         sensitive: bool,
     },
@@ -418,6 +448,13 @@ pub enum SessionEvent {
         offset: u64,
         /// Largest accepted chunk.
         max_bytes: u32,
+    },
+    /// The desktop wants to delete one photo from the gallery.
+    MediaDeleteRequested {
+        /// `msg_id` of the request envelope.
+        msg_id: u32,
+        /// MediaStore id.
+        media_id: i64,
     },
     /// The desktop needs one thumbnail.
     ThumbnailRequested {
@@ -986,6 +1023,40 @@ impl SessionHandle {
         .await
     }
 
+    /// Answer a [`SessionEvent::ScreenPowerRequested`]; `error` is empty on
+    /// success.
+    pub async fn reply_screen_power(&self, reply_to: u32, error: String) -> Result<(), LinkError> {
+        on_runtime(async move {
+            let status = if error.is_empty() {
+                core_proto::Status {
+                    code: core_proto::ErrorCode::Ok as i32,
+                    message: String::new(),
+                }
+            } else {
+                core_proto::Status {
+                    code: core_proto::ErrorCode::PermissionDenied as i32,
+                    message: error,
+                }
+            };
+            let envelope = core_proto::Envelope {
+                msg_id: 0,
+                reply_to,
+                status: None,
+                body: Some(core_proto::envelope::Body::ScreenPowerResponse(
+                    core_proto::ScreenPowerResponse {
+                        status: Some(status),
+                    },
+                )),
+            };
+            self.session
+                .control
+                .send(envelope)
+                .await
+                .map_err(LinkError::from)
+        })
+        .await
+    }
+
     /// Send one second of encoder measurements to the desktop.
     pub async fn send_video_stats(
         &self,
@@ -1043,6 +1114,100 @@ impl SessionHandle {
                 .send(envelope)
                 .await
                 .map_err(LinkError::from)
+        })
+        .await
+    }
+
+    /// Put an image on the phone clipboard and stream its encoded bytes.
+    pub async fn send_clipboard_image(
+        &self,
+        mime: String,
+        data: Vec<u8>,
+        sensitive: bool,
+    ) -> Result<(), LinkError> {
+        let mime = mime.to_ascii_lowercase();
+        if !matches!(mime.as_str(), "image/png" | "image/jpeg" | "image/webp") {
+            return Err(LinkError::InvalidArgument(
+                "unsupported clipboard image type".to_owned(),
+            ));
+        }
+        if data.is_empty() || data.len() > core_proto::MAX_CLIPBOARD_IMAGE_BYTES {
+            return Err(LinkError::InvalidArgument(
+                "clipboard image is too large".to_owned(),
+            ));
+        }
+        let byte_length = u32::try_from(data.len())
+            .map_err(|_| LinkError::InvalidArgument("clipboard image is too large".to_owned()))?;
+        let mut hasher = IntegrityHasher::new();
+        hasher.update(&data);
+        let blob_hash = hasher.finalize().root_hex;
+        let blob_id = core_net::file_channel::blob_id_from_root(&blob_hash)
+            .ok_or_else(|| LinkError::InvalidArgument("invalid blob hash".to_owned()))?;
+        let captured_at_unix_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis() as u64);
+        on_runtime(async move {
+            let envelope = core_proto::Envelope {
+                msg_id: 0,
+                reply_to: 0,
+                status: None,
+                body: Some(core_proto::envelope::Body::ClipboardContent(
+                    core_proto::ClipboardContent {
+                        kind: core_proto::ClipboardKind::Image as i32,
+                        text: String::new(),
+                        mime,
+                        blob_hash,
+                        sensitive,
+                        captured_at_unix_ms,
+                        byte_length,
+                    },
+                )),
+            };
+            self.session
+                .control
+                .send(envelope)
+                .await
+                .map_err(LinkError::from)?;
+            let sender = core_net::file_channel::FileSender::new(self.session.connection.clone(), 0);
+            sender
+                .send_blob(blob_id, &data)
+                .await
+                .map_err(LinkError::from)?;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Receive the bytes announced by [`SessionEvent::ClipboardImage`].
+    pub async fn accept_clipboard_image(
+        &self,
+        byte_length: u32,
+        blob_hash: String,
+    ) -> Result<Vec<u8>, LinkError> {
+        let expected = usize::try_from(byte_length)
+            .map_err(|_| LinkError::InvalidArgument("clipboard image is too large".to_owned()))?;
+        if expected == 0 || expected > core_proto::MAX_CLIPBOARD_IMAGE_BYTES {
+            return Err(LinkError::InvalidArgument(
+                "clipboard image is too large".to_owned(),
+            ));
+        }
+        let connection = self.session.connection.clone();
+        on_runtime(async move {
+            let received = tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                core_net::file_channel::accept_blob(&connection, expected),
+            )
+            .await
+            .map_err(|_| LinkError::Timeout)?
+            .map_err(LinkError::from)?;
+            let mut hasher = IntegrityHasher::new();
+            hasher.update(&received);
+            if !hasher.finalize().matches(&blob_hash) {
+                return Err(LinkError::Transport(
+                    "clipboard image failed the integrity check".to_owned(),
+                ));
+            }
+            Ok(received)
         })
         .await
     }
@@ -1408,6 +1573,39 @@ impl SessionHandle {
                         last,
                         mime,
                     },
+                )),
+            };
+            self.session
+                .control
+                .send(envelope)
+                .await
+                .map_err(LinkError::from)
+        })
+        .await
+    }
+
+    /// Answer a [`SessionEvent::MediaDeleteRequested`].
+    pub async fn send_media_delete(
+        &self,
+        reply_to: u32,
+        media_id: i64,
+        error: String,
+    ) -> Result<(), LinkError> {
+        let ok = error.is_empty();
+        on_runtime(async move {
+            let envelope = core_proto::Envelope {
+                msg_id: 0,
+                reply_to,
+                status: Some(core_proto::Status {
+                    code: if ok {
+                        core_proto::ErrorCode::Ok as i32
+                    } else {
+                        core_proto::ErrorCode::Io as i32
+                    },
+                    message: error,
+                }),
+                body: Some(core_proto::envelope::Body::MediaDeleteResponse(
+                    core_proto::MediaDeleteResponse { media_id },
                 )),
             };
             self.session
@@ -1787,6 +1985,16 @@ fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
                 sensitive: push.sensitive,
             }
         }
+        Some(Body::ClipboardPush(push))
+            if push.kind == core_proto::ClipboardKind::Image as i32 =>
+        {
+            SessionEvent::ClipboardImage {
+                mime: push.mime,
+                byte_length: push.byte_length,
+                blob_hash: push.blob_hash,
+                sensitive: push.sensitive,
+            }
+        }
         Some(Body::NotificationDismiss(request)) => {
             SessionEvent::NotificationDismiss { keys: request.keys }
         }
@@ -1824,6 +2032,10 @@ fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
             media_id: request.media_id,
             offset: request.offset,
             max_bytes: request.max_bytes,
+        },
+        Some(Body::MediaDeleteRequest(request)) => SessionEvent::MediaDeleteRequested {
+            msg_id: envelope.msg_id,
+            media_id: request.media_id,
         },
         Some(Body::FileListRequest(request)) => SessionEvent::FileListRequested {
             msg_id: envelope.msg_id,
@@ -1866,30 +2078,41 @@ fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
         },
         Some(Body::SessionEnd(end)) => SessionEvent::PeerClosed { reason: end.reason },
         Some(Body::VideoAdaptRequest(adapt)) => SessionEvent::VideoAdapt {
+            session_id: adapt.session_id,
             bitrate_kbps: adapt.bitrate_kbps,
             max_fps: adapt.max_fps,
             request_keyframe: adapt.request_keyframe,
         },
-        Some(Body::ReliableInput(input)) => match input.kind {
-            Some(core_proto::reliable_input::Kind::Key(key)) => SessionEvent::Key {
-                keycode: key.keycode,
-                down: key.action == core_proto::KeyAction::Down as i32,
-                meta_state: key.meta_state,
-            },
-            Some(core_proto::reliable_input::Kind::Text(text)) => {
-                SessionEvent::Text { text: text.text }
-            }
-            Some(core_proto::reliable_input::Kind::Scroll(scroll)) => SessionEvent::Scroll {
-                x: scroll.x,
-                y: scroll.y,
-                dx: scroll.dx,
-                dy: scroll.dy,
-            },
-            None => SessionEvent::ControlMessage {
-                msg_id: envelope.msg_id,
-                kind: "ReliableInput".to_owned(),
-            },
+        Some(Body::ScreenPowerRequest(request)) => SessionEvent::ScreenPowerRequested {
+            msg_id: envelope.msg_id,
+            off: request.off,
         },
+        Some(Body::ReliableInput(input)) => {
+            let session_tag = u16::try_from(input.session_tag & 0xFFFF).unwrap_or(0);
+            match input.kind {
+                Some(core_proto::reliable_input::Kind::Key(key)) => SessionEvent::Key {
+                    session_tag,
+                    keycode: key.keycode,
+                    down: key.action == core_proto::KeyAction::Down as i32,
+                    meta_state: key.meta_state,
+                },
+                Some(core_proto::reliable_input::Kind::Text(text)) => SessionEvent::Text {
+                    session_tag,
+                    text: text.text,
+                },
+                Some(core_proto::reliable_input::Kind::Scroll(scroll)) => SessionEvent::Scroll {
+                    session_tag,
+                    x: scroll.x,
+                    y: scroll.y,
+                    dx: scroll.dx,
+                    dy: scroll.dy,
+                },
+                None => SessionEvent::ControlMessage {
+                    msg_id: envelope.msg_id,
+                    kind: "ReliableInput".to_owned(),
+                },
+            }
+        }
         other => SessionEvent::ControlMessage {
             msg_id: envelope.msg_id,
             kind: other
@@ -1937,6 +2160,8 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::MediaFetchResponse(_) => "MediaFetchResponse",
         Body::MediaChunkRequest(_) => "MediaChunkRequest",
         Body::MediaChunk(_) => "MediaChunk",
+        Body::MediaDeleteRequest(_) => "MediaDeleteRequest",
+        Body::MediaDeleteResponse(_) => "MediaDeleteResponse",
         Body::FileListRequest(_) => "FileListRequest",
         Body::FileListResponse(_) => "FileListResponse",
         Body::FileStatRequest(_) => "FileStatRequest",
@@ -1972,6 +2197,8 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::DisplaySessionEnd(_) => "DisplaySessionEnd",
         Body::VideoStats(_) => "VideoStats",
         Body::VideoAdaptRequest(_) => "VideoAdaptRequest",
+        Body::ScreenPowerRequest(_) => "ScreenPowerRequest",
+        Body::ScreenPowerResponse(_) => "ScreenPowerResponse",
         Body::MediaSessionState(_) => "MediaSessionState",
         Body::MediaControlRequest(_) => "MediaControlRequest",
         Body::QuickControlRequest(_) => "QuickControlRequest",
@@ -2287,6 +2514,66 @@ mod tests {
                 assert_eq!(media_id, 42);
                 assert_eq!(offset, 1024);
                 assert_eq!(max_bytes, 65_536);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn media_delete_request_becomes_event() {
+        use core_proto::envelope::Body;
+        let envelope = core_proto::Envelope {
+            msg_id: 14,
+            reply_to: 0,
+            status: None,
+            body: Some(Body::MediaDeleteRequest(core_proto::MediaDeleteRequest {
+                media_id: 77,
+            })),
+        };
+        match session_event(envelope) {
+            SessionEvent::MediaDeleteRequested { msg_id, media_id } => {
+                assert_eq!(msg_id, 14);
+                assert_eq!(media_id, 77);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn clipboard_image_push_becomes_event() {
+        use core_proto::envelope::Body;
+        let push = |kind: core_proto::ClipboardKind| core_proto::Envelope {
+            msg_id: 3,
+            reply_to: 0,
+            status: None,
+            body: Some(Body::ClipboardPush(core_proto::ClipboardPush {
+                kind: kind as i32,
+                text: "caption".to_owned(),
+                mime: "image/png".to_owned(),
+                blob_hash: "ab".repeat(32),
+                byte_length: 4096,
+                sensitive: true,
+                ..Default::default()
+            })),
+        };
+        match session_event(push(core_proto::ClipboardKind::Image)) {
+            SessionEvent::ClipboardImage {
+                mime,
+                byte_length,
+                blob_hash,
+                sensitive,
+            } => {
+                assert_eq!(mime, "image/png");
+                assert_eq!(byte_length, 4096);
+                assert_eq!(blob_hash, "ab".repeat(32));
+                assert!(sensitive);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+        match session_event(push(core_proto::ClipboardKind::Text)) {
+            SessionEvent::Clipboard { text, sensitive } => {
+                assert_eq!(text, "caption");
+                assert!(sensitive);
             }
             other => panic!("unexpected event: {other:?}"),
         }

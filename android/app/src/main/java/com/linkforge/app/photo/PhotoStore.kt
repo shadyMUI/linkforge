@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.util.Log
 import android.util.Size
 import androidx.core.content.ContextCompat
+import com.linkforge.app.files.FileStore
 import java.io.ByteArrayOutputStream
 import uniffi.linkforge_core.RemotePhoto
 
@@ -195,6 +196,28 @@ object PhotoStore {
         } catch (error: Exception) {
             Log.w(TAG, "photo read failed for $mediaId", error)
             null
+        }
+    }
+
+    /**
+     * Remove one photo from the gallery. Returns an empty string when the photo
+     * is gone, else a message for the desktop.
+     */
+    fun delete(mediaId: Long): String {
+        val context = appContext ?: return "Cannot delete this photo."
+        if (hasPermission(context) && !FileStore.hasAccess(context)) {
+            return "Allow all files access on the phone to delete photos."
+        }
+        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
+        return try {
+            val removed = context.contentResolver.delete(uri, null, null)
+            if (removed > 0) "" else "This photo is no longer on the phone."
+        } catch (error: SecurityException) {
+            Log.w(TAG, "photo delete not allowed for $mediaId", error)
+            "Allow all files access on the phone to delete photos."
+        } catch (error: Exception) {
+            Log.w(TAG, "photo delete failed for $mediaId", error)
+            "Cannot delete this photo."
         }
     }
 

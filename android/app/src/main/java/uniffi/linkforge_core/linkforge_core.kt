@@ -848,6 +848,16 @@ internal open class UniffiVTableCallbackInterfaceSessionListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -904,6 +914,8 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_linkforge_core_fn_free_sessionhandle(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_linkforge_core_fn_method_sessionhandle_accept_clipboard_image(`ptr`: Pointer,`byteLength`: Int,`blobHash`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_close(`ptr`: Pointer,`reason`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_info(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -928,6 +940,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_reply_quick_control(`ptr`: Pointer,`replyTo`: Int,`state`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_reply_screen_power(`ptr`: Pointer,`replyTo`: Int,`error`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_reply_wallpaper(`ptr`: Pointer,`replyTo`: Int,`home`: RustBuffer.ByValue,`lock`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_rtt_ms(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -938,6 +952,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_content(`ptr`: Pointer,`text`: RustBuffer.ByValue,`sensitive`: Byte,
     ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_image(`ptr`: Pointer,`mime`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`sensitive`: Byte,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_ack(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`seq`: Int,`written`: Long,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_chunk(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`seq`: Int,`offset`: Long,`data`: RustBuffer.ByValue,`last`: Byte,`error`: RustBuffer.ByValue,
@@ -947,6 +963,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_op_result(`ptr`: Pointer,`replyTo`: Int,`opId`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_chunk(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`offset`: Long,`mime`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`last`: Byte,`error`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_delete(`ptr`: Pointer,`replyTo`: Int,`mediaId`: Long,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_page(`ptr`: Pointer,`replyTo`: Int,`photos`: RustBuffer.ByValue,`nextPageToken`: RustBuffer.ByValue,
     ): Long
@@ -982,6 +1000,8 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_linkforge_core_fn_method_videostream_reconfigure(`ptr`: Pointer,`config`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_linkforge_core_fn_method_videostream_set_screen_off(`ptr`: Pointer,`off`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_linkforge_core_fn_init_callback_vtable_sessionlistener(`vtable`: UniffiVTableCallbackInterfaceSessionListener,
     ): Unit
     fun uniffi_linkforge_core_fn_func_parse_pairing_uri(`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1118,6 +1138,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_linkforgecore_fingerprint(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_accept_clipboard_image(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_close(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_info(
@@ -1142,6 +1164,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_quick_control(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_screen_power(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_reply_wallpaper(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_rtt_ms(
@@ -1152,6 +1176,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard_content(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard_image(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_file_ack(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_file_chunk(
@@ -1161,6 +1187,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_file_op_result(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_media_chunk(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_media_delete(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_media_page(
     ): Short
@@ -1191,6 +1219,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_checksum_method_videostream_push_frame(
     ): Short
     fun uniffi_linkforge_core_checksum_method_videostream_reconfigure(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_videostream_set_screen_off(
     ): Short
     fun uniffi_linkforge_core_checksum_constructor_discovery_new(
     ): Short
@@ -1247,6 +1277,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_linkforgecore_fingerprint() != 13808.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_accept_clipboard_image() != 36873.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_close() != 57435.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1283,6 +1316,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_quick_control() != 30825.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_screen_power() != 11180.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_reply_wallpaper() != 46139.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1298,6 +1334,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard_content() != 53312.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_clipboard_image() != 31184.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_ack() != 6650.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1311,6 +1350,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_chunk() != 27962.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_delete() != 50230.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_page() != 51853.toShort()) {
@@ -1356,6 +1398,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_videostream_reconfigure() != 34373.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_videostream_set_screen_off() != 11325.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_constructor_discovery_new() != 29854.toShort()) {
@@ -2581,6 +2626,11 @@ public object FfiConverterTypeLinkForgeCore: FfiConverter<LinkForgeCore, Pointer
 public interface SessionHandleInterface {
     
     /**
+     * Receive the bytes announced by [`SessionEvent::ClipboardImage`].
+     */
+    suspend fun `acceptClipboardImage`(`byteLength`: kotlin.UInt, `blobHash`: kotlin.String): kotlin.ByteArray
+    
+    /**
      * Close the session gracefully.
      */
     suspend fun `close`(`reason`: kotlin.String)
@@ -2645,6 +2695,12 @@ public interface SessionHandleInterface {
     suspend fun `replyQuickControl`(`replyTo`: kotlin.UInt, `state`: PhoneTelemetry, `error`: kotlin.String)
     
     /**
+     * Answer a [`SessionEvent::ScreenPowerRequested`]; `error` is empty on
+     * success.
+     */
+    suspend fun `replyScreenPower`(`replyTo`: kotlin.UInt, `error`: kotlin.String)
+    
+    /**
      * Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
      * is empty when the lock screen shows the home picture.
      */
@@ -2671,6 +2727,11 @@ public interface SessionHandleInterface {
     suspend fun `sendClipboardContent`(`text`: kotlin.String, `sensitive`: kotlin.Boolean)
     
     /**
+     * Put an image on the phone clipboard and stream its encoded bytes.
+     */
+    suspend fun `sendClipboardImage`(`mime`: kotlin.String, `data`: kotlin.ByteArray, `sensitive`: kotlin.Boolean)
+    
+    /**
      * Answer a [`SessionEvent::FileChunkReceived`] once the chunk is stored.
      */
     suspend fun `sendFileAck`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `written`: kotlin.ULong, `error`: kotlin.String)
@@ -2695,6 +2756,11 @@ public interface SessionHandleInterface {
      * Answer a [`SessionEvent::MediaChunkRequested`] with one chunk.
      */
     suspend fun `sendMediaChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `offset`: kotlin.ULong, `mime`: kotlin.String, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String)
+    
+    /**
+     * Answer a [`SessionEvent::MediaDeleteRequested`].
+     */
+    suspend fun `sendMediaDelete`(`replyTo`: kotlin.UInt, `mediaId`: kotlin.Long, `error`: kotlin.String)
     
     /**
      * Answer a [`SessionEvent::MediaPageRequested`].
@@ -2841,6 +2907,30 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         return uniffiRustCall() { status ->
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_clone_sessionhandle(pointer!!, status)
         }
+    }
+
+    
+    /**
+     * Receive the bytes announced by [`SessionEvent::ClipboardImage`].
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `acceptClipboardImage`(`byteLength`: kotlin.UInt, `blobHash`: kotlin.String) : kotlin.ByteArray {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_accept_clipboard_image(
+                thisPtr,
+                FfiConverterUInt.lower(`byteLength`),FfiConverterString.lower(`blobHash`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterByteArray.lift(it) },
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
     }
 
     
@@ -3125,6 +3215,32 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
 
     
     /**
+     * Answer a [`SessionEvent::ScreenPowerRequested`]; `error` is empty on
+     * success.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `replyScreenPower`(`replyTo`: kotlin.UInt, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_reply_screen_power(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
      * is empty when the lock screen shows the home picture.
      */
@@ -3226,6 +3342,31 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_content(
                 thisPtr,
                 FfiConverterString.lower(`text`),FfiConverterBoolean.lower(`sensitive`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Put an image on the phone clipboard and stream its encoded bytes.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendClipboardImage`(`mime`: kotlin.String, `data`: kotlin.ByteArray, `sensitive`: kotlin.Boolean) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_clipboard_image(
+                thisPtr,
+                FfiConverterString.lower(`mime`),FfiConverterByteArray.lower(`data`),FfiConverterBoolean.lower(`sensitive`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -3352,6 +3493,31 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_media_chunk(
                 thisPtr,
                 FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`transferId`),FfiConverterULong.lower(`offset`),FfiConverterString.lower(`mime`),FfiConverterByteArray.lower(`data`),FfiConverterBoolean.lower(`last`),FfiConverterString.lower(`error`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Answer a [`SessionEvent::MediaDeleteRequested`].
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendMediaDelete`(`replyTo`: kotlin.UInt, `mediaId`: kotlin.Long, `error`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_media_delete(
+                thisPtr,
+                FfiConverterUInt.lower(`replyTo`),FfiConverterLong.lower(`mediaId`),FfiConverterString.lower(`error`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -3802,6 +3968,13 @@ public interface VideoStreamInterface {
      */
     suspend fun `reconfigure`(`config`: VideoStreamConfig)
     
+    /**
+     * Mark the frames as sent while the phone display is off.
+     *
+     * The desktop dims the picture and keeps the window controls usable.
+     */
+    fun `setScreenOff`(`off`: kotlin.Boolean)
+    
     companion object
 }
 
@@ -3964,6 +4137,22 @@ open class VideoStream: Disposable, AutoCloseable, VideoStreamInterface {
         LinkException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * Mark the frames as sent while the phone display is off.
+     *
+     * The desktop dims the picture and keeps the window controls usable.
+     */override fun `setScreenOff`(`off`: kotlin.Boolean)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_videostream_set_screen_off(
+        it, FfiConverterBoolean.lower(`off`),_status)
+}
+    }
+    
+    
 
     
 
@@ -5806,6 +5995,10 @@ sealed class SessionEvent {
      */
     data class VideoAdapt(
         /**
+         * Display session the request is for.
+         */
+        val `sessionId`: kotlin.String, 
+        /**
          * New target bitrate in kbit/s; 0 keeps the current one.
          */
         val `bitrateKbps`: kotlin.UInt, 
@@ -5821,9 +6014,29 @@ sealed class SessionEvent {
     }
     
     /**
+     * The desktop turned the phone display off or on. Answer with
+     * [`SessionHandle::reply_screen_power`].
+     */
+    data class ScreenPowerRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * True to turn the display off, false to turn it back on.
+         */
+        val `off`: kotlin.Boolean) : SessionEvent() {
+        companion object
+    }
+    
+    /**
      * A touch from the mirror window, in encoder pixels.
      */
     data class Touch(
+        /**
+         * `crc16(display_session_id)`, to pick the right window.
+         */
+        val `sessionTag`: kotlin.UShort, 
         /**
          * Android `MotionEvent` action: 0 down, 1 up, 2 move, 3 cancel.
          */
@@ -5843,6 +6056,10 @@ sealed class SessionEvent {
      * A wheel step from the mirror window, in encoder pixels.
      */
     data class Scroll(
+        /**
+         * `crc16(display_session_id)`, to pick the right window.
+         */
+        val `sessionTag`: kotlin.UShort, 
         /**
          * Cursor X in encoder pixels.
          */
@@ -5867,6 +6084,10 @@ sealed class SessionEvent {
      */
     data class Key(
         /**
+         * `crc16(display_session_id)`, to pick the right window.
+         */
+        val `sessionTag`: kotlin.UShort, 
+        /**
          * Android key code.
          */
         val `keycode`: kotlin.UInt, 
@@ -5886,6 +6107,10 @@ sealed class SessionEvent {
      */
     data class Text(
         /**
+         * `crc16(display_session_id)`, to pick the right window.
+         */
+        val `sessionTag`: kotlin.UShort, 
+        /**
          * Committed text.
          */
         val `text`: kotlin.String) : SessionEvent() {
@@ -5900,6 +6125,30 @@ sealed class SessionEvent {
          * Clipboard text, UTF-8.
          */
         val `text`: kotlin.String, 
+        /**
+         * Android marked the clip sensitive; do not cache it.
+         */
+        val `sensitive`: kotlin.Boolean) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop put an image on its clipboard. Fetch its bytes once with
+     * [`SessionHandle::accept_clipboard_image`].
+     */
+    data class ClipboardImage(
+        /**
+         * Image MIME type: `image/png`, `image/jpeg` or `image/webp`.
+         */
+        val `mime`: kotlin.String, 
+        /**
+         * Encoded image length in bytes.
+         */
+        val `byteLength`: kotlin.UInt, 
+        /**
+         * BLAKE3 root of the encoded bytes, lowercase hex.
+         */
+        val `blobHash`: kotlin.String, 
         /**
          * Android marked the clip sensitive; do not cache it.
          */
@@ -6006,6 +6255,21 @@ sealed class SessionEvent {
          * Largest accepted chunk.
          */
         val `maxBytes`: kotlin.UInt) : SessionEvent() {
+        companion object
+    }
+    
+    /**
+     * The desktop wants to delete one photo from the gallery.
+     */
+    data class MediaDeleteRequested(
+        /**
+         * `msg_id` of the request envelope.
+         */
+        val `msgId`: kotlin.UInt, 
+        /**
+         * MediaStore id.
+         */
+        val `mediaId`: kotlin.Long) : SessionEvent() {
         companion object
     }
     
@@ -6381,89 +6645,108 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterString.read(buf),
                 )
             5 -> SessionEvent.VideoAdapt(
+                FfiConverterString.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            6 -> SessionEvent.Touch(
+            6 -> SessionEvent.ScreenPowerRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            7 -> SessionEvent.Touch(
+                FfiConverterUShort.read(buf),
                 FfiConverterUByte.read(buf),
                 FfiConverterSequenceTypeTouchPoint.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            7 -> SessionEvent.Scroll(
+            8 -> SessionEvent.Scroll(
+                FfiConverterUShort.read(buf),
                 FfiConverterFloat.read(buf),
                 FfiConverterFloat.read(buf),
                 FfiConverterFloat.read(buf),
                 FfiConverterFloat.read(buf),
                 )
-            8 -> SessionEvent.Key(
+            9 -> SessionEvent.Key(
+                FfiConverterUShort.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            9 -> SessionEvent.Text(
+            10 -> SessionEvent.Text(
+                FfiConverterUShort.read(buf),
                 FfiConverterString.read(buf),
                 )
-            10 -> SessionEvent.Clipboard(
+            11 -> SessionEvent.Clipboard(
                 FfiConverterString.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            11 -> SessionEvent.NotificationDismiss(
+            12 -> SessionEvent.ClipboardImage(
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            13 -> SessionEvent.NotificationDismiss(
                 FfiConverterSequenceString.read(buf),
                 )
-            12 -> SessionEvent.NotificationReply(
+            14 -> SessionEvent.NotificationReply(
                 FfiConverterString.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            13 -> SessionEvent.SmsListRequest(
+            15 -> SessionEvent.SmsListRequest(
                 FfiConverterUInt.read(buf),
                 )
-            14 -> SessionEvent.SmsThreadRequest(
+            16 -> SessionEvent.SmsThreadRequest(
                 FfiConverterLong.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            15 -> SessionEvent.MediaPageRequested(
+            17 -> SessionEvent.MediaPageRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            16 -> SessionEvent.MediaChunkRequested(
+            18 -> SessionEvent.MediaChunkRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterLong.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            17 -> SessionEvent.ThumbnailRequested(
+            19 -> SessionEvent.MediaDeleteRequested(
+                FfiConverterUInt.read(buf),
+                FfiConverterLong.read(buf),
+                )
+            20 -> SessionEvent.ThumbnailRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterLong.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            18 -> SessionEvent.FileListRequested(
+            21 -> SessionEvent.FileListRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            19 -> SessionEvent.FileChunkRequested(
+            22 -> SessionEvent.FileChunkRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            20 -> SessionEvent.FileRenameRequested(
+            23 -> SessionEvent.FileRenameRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            21 -> SessionEvent.FileDeleteRequested(
+            24 -> SessionEvent.FileDeleteRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            22 -> SessionEvent.FileChunkReceived(
+            25 -> SessionEvent.FileChunkReceived(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterUInt.read(buf),
@@ -6473,54 +6756,54 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterByteArray.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            23 -> SessionEvent.SmsSendRequest(
+            26 -> SessionEvent.SmsSendRequest(
                 FfiConverterString.read(buf),
                 FfiConverterLong.read(buf),
                 FfiConverterSequenceString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            24 -> SessionEvent.QuickControlRequested(
+            27 -> SessionEvent.QuickControlRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterTypeQuickAction.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            25 -> SessionEvent.MediaControlRequested(
+            28 -> SessionEvent.MediaControlRequested(
                 FfiConverterTypeMediaAction.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            26 -> SessionEvent.AppListRequested(
+            29 -> SessionEvent.AppListRequested(
                 FfiConverterUInt.read(buf),
                 )
-            27 -> SessionEvent.WallpaperRequested(
+            30 -> SessionEvent.WallpaperRequested(
                 FfiConverterUInt.read(buf),
                 )
-            28 -> SessionEvent.AppLaunchRequested(
+            31 -> SessionEvent.AppLaunchRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            29 -> SessionEvent.CallLogRequested(
+            32 -> SessionEvent.CallLogRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            30 -> SessionEvent.DialRequested(
+            33 -> SessionEvent.DialRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            31 -> SessionEvent.CallActionRequested(
+            34 -> SessionEvent.CallActionRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterTypeCallCommand.read(buf),
                 )
-            32 -> SessionEvent.ContactSearchRequested(
+            35 -> SessionEvent.ContactSearchRequested(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            33 -> SessionEvent.PeerClosed(
+            36 -> SessionEvent.PeerClosed(
                 FfiConverterString.read(buf),
                 )
-            34 -> SessionEvent.ControlMessage(
+            37 -> SessionEvent.ControlMessage(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -6563,15 +6846,25 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterString.allocationSize(value.`sessionId`)
                 + FfiConverterUInt.allocationSize(value.`bitrateKbps`)
                 + FfiConverterUInt.allocationSize(value.`maxFps`)
                 + FfiConverterBoolean.allocationSize(value.`requestKeyframe`)
+            )
+        }
+        is SessionEvent.ScreenPowerRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterBoolean.allocationSize(value.`off`)
             )
         }
         is SessionEvent.Touch -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterUShort.allocationSize(value.`sessionTag`)
                 + FfiConverterUByte.allocationSize(value.`action`)
                 + FfiConverterSequenceTypeTouchPoint.allocationSize(value.`pointers`)
                 + FfiConverterUInt.allocationSize(value.`eventTimeMs`)
@@ -6581,6 +6874,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterUShort.allocationSize(value.`sessionTag`)
                 + FfiConverterFloat.allocationSize(value.`x`)
                 + FfiConverterFloat.allocationSize(value.`y`)
                 + FfiConverterFloat.allocationSize(value.`dx`)
@@ -6591,6 +6885,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterUShort.allocationSize(value.`sessionTag`)
                 + FfiConverterUInt.allocationSize(value.`keycode`)
                 + FfiConverterBoolean.allocationSize(value.`down`)
                 + FfiConverterUInt.allocationSize(value.`metaState`)
@@ -6600,6 +6895,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterUShort.allocationSize(value.`sessionTag`)
                 + FfiConverterString.allocationSize(value.`text`)
             )
         }
@@ -6608,6 +6904,16 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`text`)
+                + FfiConverterBoolean.allocationSize(value.`sensitive`)
+            )
+        }
+        is SessionEvent.ClipboardImage -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`mime`)
+                + FfiConverterUInt.allocationSize(value.`byteLength`)
+                + FfiConverterString.allocationSize(value.`blobHash`)
                 + FfiConverterBoolean.allocationSize(value.`sensitive`)
             )
         }
@@ -6660,6 +6966,14 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 + FfiConverterLong.allocationSize(value.`mediaId`)
                 + FfiConverterULong.allocationSize(value.`offset`)
                 + FfiConverterUInt.allocationSize(value.`maxBytes`)
+            )
+        }
+        is SessionEvent.MediaDeleteRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`msgId`)
+                + FfiConverterLong.allocationSize(value.`mediaId`)
             )
         }
         is SessionEvent.ThumbnailRequested -> {
@@ -6851,20 +7165,29 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             }
             is SessionEvent.VideoAdapt -> {
                 buf.putInt(5)
+                FfiConverterString.write(value.`sessionId`, buf)
                 FfiConverterUInt.write(value.`bitrateKbps`, buf)
                 FfiConverterUInt.write(value.`maxFps`, buf)
                 FfiConverterBoolean.write(value.`requestKeyframe`, buf)
                 Unit
             }
-            is SessionEvent.Touch -> {
+            is SessionEvent.ScreenPowerRequested -> {
                 buf.putInt(6)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterBoolean.write(value.`off`, buf)
+                Unit
+            }
+            is SessionEvent.Touch -> {
+                buf.putInt(7)
+                FfiConverterUShort.write(value.`sessionTag`, buf)
                 FfiConverterUByte.write(value.`action`, buf)
                 FfiConverterSequenceTypeTouchPoint.write(value.`pointers`, buf)
                 FfiConverterUInt.write(value.`eventTimeMs`, buf)
                 Unit
             }
             is SessionEvent.Scroll -> {
-                buf.putInt(7)
+                buf.putInt(8)
+                FfiConverterUShort.write(value.`sessionTag`, buf)
                 FfiConverterFloat.write(value.`x`, buf)
                 FfiConverterFloat.write(value.`y`, buf)
                 FfiConverterFloat.write(value.`dx`, buf)
@@ -6872,55 +7195,65 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.Key -> {
-                buf.putInt(8)
+                buf.putInt(9)
+                FfiConverterUShort.write(value.`sessionTag`, buf)
                 FfiConverterUInt.write(value.`keycode`, buf)
                 FfiConverterBoolean.write(value.`down`, buf)
                 FfiConverterUInt.write(value.`metaState`, buf)
                 Unit
             }
             is SessionEvent.Text -> {
-                buf.putInt(9)
+                buf.putInt(10)
+                FfiConverterUShort.write(value.`sessionTag`, buf)
                 FfiConverterString.write(value.`text`, buf)
                 Unit
             }
             is SessionEvent.Clipboard -> {
-                buf.putInt(10)
+                buf.putInt(11)
                 FfiConverterString.write(value.`text`, buf)
                 FfiConverterBoolean.write(value.`sensitive`, buf)
                 Unit
             }
+            is SessionEvent.ClipboardImage -> {
+                buf.putInt(12)
+                FfiConverterString.write(value.`mime`, buf)
+                FfiConverterUInt.write(value.`byteLength`, buf)
+                FfiConverterString.write(value.`blobHash`, buf)
+                FfiConverterBoolean.write(value.`sensitive`, buf)
+                Unit
+            }
             is SessionEvent.NotificationDismiss -> {
-                buf.putInt(11)
+                buf.putInt(13)
                 FfiConverterSequenceString.write(value.`keys`, buf)
                 Unit
             }
             is SessionEvent.NotificationReply -> {
-                buf.putInt(12)
+                buf.putInt(14)
                 FfiConverterString.write(value.`key`, buf)
                 FfiConverterUInt.write(value.`actionIndex`, buf)
                 FfiConverterString.write(value.`text`, buf)
                 Unit
             }
             is SessionEvent.SmsListRequest -> {
-                buf.putInt(13)
+                buf.putInt(15)
                 FfiConverterUInt.write(value.`limit`, buf)
                 Unit
             }
             is SessionEvent.SmsThreadRequest -> {
-                buf.putInt(14)
+                buf.putInt(16)
                 FfiConverterLong.write(value.`threadId`, buf)
                 FfiConverterUInt.write(value.`pageSize`, buf)
                 Unit
             }
             is SessionEvent.MediaPageRequested -> {
-                buf.putInt(15)
+                buf.putInt(17)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterUInt.write(value.`limit`, buf)
                 FfiConverterString.write(value.`pageToken`, buf)
                 Unit
             }
             is SessionEvent.MediaChunkRequested -> {
-                buf.putInt(16)
+                buf.putInt(18)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`transferId`, buf)
                 FfiConverterLong.write(value.`mediaId`, buf)
@@ -6928,21 +7261,27 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterUInt.write(value.`maxBytes`, buf)
                 Unit
             }
+            is SessionEvent.MediaDeleteRequested -> {
+                buf.putInt(19)
+                FfiConverterUInt.write(value.`msgId`, buf)
+                FfiConverterLong.write(value.`mediaId`, buf)
+                Unit
+            }
             is SessionEvent.ThumbnailRequested -> {
-                buf.putInt(17)
+                buf.putInt(20)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterLong.write(value.`mediaId`, buf)
                 FfiConverterUInt.write(value.`maxDim`, buf)
                 Unit
             }
             is SessionEvent.FileListRequested -> {
-                buf.putInt(18)
+                buf.putInt(21)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`path`, buf)
                 Unit
             }
             is SessionEvent.FileChunkRequested -> {
-                buf.putInt(19)
+                buf.putInt(22)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`transferId`, buf)
                 FfiConverterString.write(value.`path`, buf)
@@ -6951,7 +7290,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.FileRenameRequested -> {
-                buf.putInt(20)
+                buf.putInt(23)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`opId`, buf)
                 FfiConverterString.write(value.`path`, buf)
@@ -6959,7 +7298,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.FileDeleteRequested -> {
-                buf.putInt(21)
+                buf.putInt(24)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`opId`, buf)
                 FfiConverterString.write(value.`path`, buf)
@@ -6967,7 +7306,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.FileChunkReceived -> {
-                buf.putInt(22)
+                buf.putInt(25)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`transferId`, buf)
                 FfiConverterUInt.write(value.`seq`, buf)
@@ -6979,7 +7318,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.SmsSendRequest -> {
-                buf.putInt(23)
+                buf.putInt(26)
                 FfiConverterString.write(value.`clientToken`, buf)
                 FfiConverterLong.write(value.`threadId`, buf)
                 FfiConverterSequenceString.write(value.`recipients`, buf)
@@ -6987,7 +7326,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.QuickControlRequested -> {
-                buf.putInt(24)
+                buf.putInt(27)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterTypeQuickAction.write(value.`action`, buf)
                 FfiConverterUInt.write(value.`volume`, buf)
@@ -6995,60 +7334,60 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.MediaControlRequested -> {
-                buf.putInt(25)
+                buf.putInt(28)
                 FfiConverterTypeMediaAction.write(value.`action`, buf)
                 FfiConverterULong.write(value.`seekPositionMs`, buf)
                 Unit
             }
             is SessionEvent.AppListRequested -> {
-                buf.putInt(26)
+                buf.putInt(29)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 Unit
             }
             is SessionEvent.WallpaperRequested -> {
-                buf.putInt(27)
+                buf.putInt(30)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 Unit
             }
             is SessionEvent.AppLaunchRequested -> {
-                buf.putInt(28)
+                buf.putInt(31)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`package`, buf)
                 Unit
             }
             is SessionEvent.CallLogRequested -> {
-                buf.putInt(29)
+                buf.putInt(32)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterUInt.write(value.`limit`, buf)
                 Unit
             }
             is SessionEvent.DialRequested -> {
-                buf.putInt(30)
+                buf.putInt(33)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`number`, buf)
                 Unit
             }
             is SessionEvent.CallActionRequested -> {
-                buf.putInt(31)
+                buf.putInt(34)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`callId`, buf)
                 FfiConverterTypeCallCommand.write(value.`action`, buf)
                 Unit
             }
             is SessionEvent.ContactSearchRequested -> {
-                buf.putInt(32)
+                buf.putInt(35)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`query`, buf)
                 FfiConverterUInt.write(value.`limit`, buf)
                 Unit
             }
             is SessionEvent.PeerClosed -> {
-                buf.putInt(33)
+                buf.putInt(36)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
             is SessionEvent.ControlMessage -> {
-                buf.putInt(34)
+                buf.putInt(37)
                 FfiConverterUInt.write(value.`msgId`, buf)
                 FfiConverterString.write(value.`kind`, buf)
                 Unit

@@ -49,6 +49,8 @@ pub enum InputEvent {
     Key(KeyInput),
     /// Reliable text commit, for example from an IME.
     Text(String),
+    /// Ask the phone to turn its display off or back on.
+    ScreenPower(bool),
 }
 
 /// Receives every input event from the window.

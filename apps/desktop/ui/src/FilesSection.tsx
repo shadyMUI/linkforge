@@ -23,7 +23,6 @@ export function FilesSection({
   busy,
   run,
   fail,
-  toast,
 }: SectionProps) {
   const { files, filesPath, filesWritable, filesError } = snapshot;
   const [step, setStep] = useState<Step | null>(null);
@@ -37,6 +36,28 @@ export function FilesSection({
     }
   }, [filesPath, run]);
 
+  // When an upload to this folder finishes, show the new file.
+  const doneUploads = snapshot.transfers
+    .filter(
+      (item) =>
+        item.kind === "upload" && item.state === "done" && item.detail === filesPath,
+    )
+    .map((item) => item.id)
+    .join();
+  const folder = useRef(filesPath);
+  const seenUploads = useRef(doneUploads);
+  useEffect(() => {
+    if (folder.current !== filesPath) {
+      folder.current = filesPath;
+      seenUploads.current = doneUploads;
+      return;
+    }
+    if (seenUploads.current !== doneUploads) {
+      seenUploads.current = doneUploads;
+      if (filesPath) void run("files", () => listFiles(filesPath));
+    }
+  }, [doneUploads, filesPath, run]);
+
   const parts = filesPath.split("/").filter(Boolean);
   const crumbs = parts.slice(ROOT_DEPTH).map((name, index) => ({
     name,
@@ -45,13 +66,11 @@ export function FilesSection({
   const root = `/${parts.slice(0, ROOT_DEPTH).join("/")}`;
   const go = (path: string) => void run("files", () => listFiles(path));
 
-  /** One copy at a time; the result shows as a short message. */
-  async function copy(work: () => Promise<string | null>) {
+  /** One picker or command at a time; the transfer shows in its own panel. */
+  async function copy(work: () => Promise<void>) {
     setCopying(true);
     try {
-      const text = await work();
-      if (text) toast({ text });
-      fail(null);
+      await work();
     } catch (failure) {
       fail(failure);
     } finally {
@@ -62,19 +81,25 @@ export function FilesSection({
   const save = (file: FileView, choose: boolean) => {
     setStep(null);
     void copy(async () => {
-      const target = choose ? await saveFile(file.name) : "";
-      if (target === null) return null;
-      return t.savedTo(await downloadFile(file.path, target));
+      let target = "";
+      if (choose) {
+        const picked = await saveFile(file.name);
+        if (!picked) return;
+        target = picked;
+      }
+      await run("transfer", () => downloadFile(file.path, target), {
+        text: t.transferAdded,
+      });
     });
   };
 
   const send = () =>
     void copy(async () => {
       const picked = await pickFile();
-      if (!picked) return null;
-      const saved = await uploadFile(picked, filesPath);
-      await run("files", () => listFiles(filesPath));
-      return t.fileSent(saved);
+      if (!picked) return;
+      await run("transfer", () => uploadFile(picked, filesPath), {
+        text: t.transferAdded,
+      });
     });
 
   return (

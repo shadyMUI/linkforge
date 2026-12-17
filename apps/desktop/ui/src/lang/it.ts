@@ -138,6 +138,9 @@ export const it: Texts = {
   noApps: "Nessuna app trovata",
   appOpened: (name) => `${name} è aperta sul telefono.`,
   openApp: (name) => `Apri ${name}`,
+  ownWindow: "Finestra",
+  openAppWindow: (name) => `Apri ${name} in una finestra separata`,
+  appWindowOpened: (name) => `${name} è aperta in una finestra separata.`,
   appsHint: "L’app si apre sul telefono e la vedi nella finestra dello schermo.",
 
   noPhotos: "Ancora nessuna foto",
@@ -151,6 +154,34 @@ export const it: Texts = {
   savedTo: (path) => `Salvato in ${path}`,
   photoLoading: "Carico la foto…",
   photoNoPreview: "Questa foto non ha un’anteprima.",
+  photoFull: "Piena risoluzione",
+  photoFullLoading: "Carico a piena risoluzione…",
+  zoomIn: "Ingrandisci",
+  zoomOut: "Riduci",
+  zoomReset: "Ripristina zoom",
+  zoomHint:
+    "Usa la rotellina o + e − per lo zoom. Trascina per spostarti. Doppio clic per ripristinare.",
+  selectPhoto: (name) => `Seleziona ${name}`,
+  unselectPhoto: (name) => `Deseleziona ${name}`,
+  selectAll: "Seleziona tutte",
+  deselectAll: "Deseleziona",
+  selectedCount: (count) =>
+    count === 1 ? "1 foto selezionata" : `${count} foto selezionate`,
+  saveToFolder: "Scegli cartella…",
+  openFolder: "Apri cartella",
+  photosQueued: (count) =>
+    count === 1
+      ? "1 foto aggiunta ai Trasferimenti."
+      : `${count} foto aggiunte ai Trasferimenti.`,
+  deletePhotoBody: "La foto viene tolta dal telefono. Non si può annullare.",
+  deletePhotosTitle: (count) =>
+    count === 1 ? "Eliminare questa foto?" : `Eliminare ${count} foto?`,
+  deletePhotosBody:
+    "Le foto vengono tolte dal telefono. Non si può annullare.",
+  photosDeleted: (count) =>
+    count === 1
+      ? "1 foto eliminata dal telefono."
+      : `${count} foto eliminate dal telefono.`,
 
   phoneStorage: "Memoria del telefono",
   sendFile: "Invia un file qui",
@@ -172,13 +203,26 @@ export const it: Texts = {
   fileSent: (path) => `Copiato in ${path}`,
   path: "Percorso della cartella",
 
+  transfers: "Trasferimenti",
+  transfersClear: "Togli i completati",
+  transferKindUpload: "Verso il telefono",
+  transferKindDownload: "Verso il PC",
+  transferKindPhoto: "Foto sul PC",
+  transferProgress: "Avanzamento del trasferimento",
+  transferQueued: "In coda",
+  transferRunning: "Copia in corso…",
+  transferDone: "Fatto",
+  transferFailed: "Non riuscito",
+  transferCancelled: "Annullato",
+  transferAdded: "Aggiunto ai Trasferimenti.",
+
   thisPhone: "Telefono collegato",
   disconnect: "Scollega",
   disconnectHint: "Il telefono resta nell’elenco e può ricollegarsi.",
   freeSpace: (size) => `${size} liberi sul telefono`,
-  clipboardTitle: "Condividi il testo copiato",
+  clipboardTitle: "Condividi testo e immagini copiati",
   clipboardBody:
-    "Il testo che copi sul PC arriva anche al telefono, e viceversa. Quello che un gestore di password segna come segreto non viene mai inviato.",
+    "Il testo e le immagini che copi sul PC arrivano anche al telefono, e viceversa. Quello che un gestore di password segna come segreto non viene mai inviato.",
   mutedTitle: "App silenziate",
   mutedNone: "Nessuna app silenziata. Puoi silenziarne una dalla sua notifica.",
   unmute: "Mostra di nuovo",
@@ -229,6 +273,7 @@ export const itErrors: Errors = {
   allowContacts: "Sul telefono apri LinkForge e consenti “Contatti” per cercare per nome.",
   allowSms: "Sul telefono apri LinkForge e consenti “Messaggi SMS”.",
   allowFiles: "Sul telefono apri LinkForge e consenti “File” per sfogliare le cartelle.",
+  allowPhotoDelete: "Per eliminare le foto, sul telefono apri LinkForge e consenti “File”.",
   remoteOff: "Sul telefono apri LinkForge e attiva “Controllo dal PC” per aprire le app.",
   notificationsOff: "Sul telefono apri LinkForge e attiva “Notifiche”, poi riprova.",
   appGone: "Questa app non è più sul telefono.",
@@ -240,10 +285,11 @@ export const itErrors: Errors = {
   smsUnconfirmed: "Il telefono non ha confermato l’invio. Controlla sul telefono prima di inviarlo di nuovo.",
   noNumber: "Questa conversazione non ha un numero di telefono.",
   captureDenied: "Sul telefono non è stata consentita la condivisione dello schermo.",
+  proNeeded: "Le finestre separate richiedono la modalità Pro. Collega il telefono via USB e avvia la modalità Pro sul PC.",
   captureFailed: "Android non ha avviato la condivisione dello schermo. Riprova.",
   displayRefused: "Il telefono ha rifiutato di mostrare lo schermo.",
   noThumbnail: "Questa foto non ha un’anteprima.",
-  photoTooLarge: "Questa foto è troppo grande da copiare.",
+  photoTooLarge: "Questa foto è troppo grande.",
   transferStopped: "Il telefono ha interrotto l’invio. Riprova.",
   uploadInterrupted: "Invio interrotto. Riprova.",
   nameTaken: "Esiste già un file con questo nome.",

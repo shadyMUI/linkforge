@@ -54,6 +54,7 @@ pub struct LatencyEstimate {
 /// One running mirror window and its stream pump.
 pub struct MirrorSession {
     session_id: String,
+    app_package: String,
     stop: Arc<AtomicBool>,
     player: std::thread::JoinHandle<()>,
     control: tokio::task::JoinHandle<()>,
@@ -81,6 +82,11 @@ impl MirrorSession {
     /// Display session id chosen by the phone.
     pub fn session_id(&self) -> &str {
         &self.session_id
+    }
+
+    /// App shown in this window; empty for the full-screen mirror.
+    pub fn app_package(&self) -> &str {
+        &self.app_package
     }
 
     /// The most recent latency estimate, once the phone sent its first report.
@@ -117,8 +123,11 @@ impl Drop for MirrorSession {
 
 struct WireInput {
     session: Arc<Session>,
+    tag: u16,
     seq: AtomicU32,
     control: tokio::sync::mpsc::UnboundedSender<core_proto::Envelope>,
+    notice: Arc<WindowNotice>,
+    runtime: tokio::runtime::Handle,
 }
 
 impl InputSink for WireInput {
@@ -126,6 +135,7 @@ impl InputSink for WireInput {
         match event {
             InputEvent::Packet(packet) => match send_input(&self.session.connection, &packet) {
                 Ok(()) => tracing::debug!(
+                    tag = self.tag,
                     kind = ?packet.kind,
                     action = packet.action,
                     pointers = packet.pointers.len(),
@@ -140,13 +150,66 @@ impl InputSink for WireInput {
                     KeyAction::Up
                 };
                 let seq = self.seq.fetch_add(1, Ordering::Relaxed);
-                let _ = self
-                    .control
-                    .send(key_envelope(key.keycode, action, key.meta_state, seq));
+                let _ = self.control.send(key_envelope(
+                    self.tag,
+                    key.keycode,
+                    action,
+                    key.meta_state,
+                    seq,
+                ));
             }
             InputEvent::Text(text) => {
                 let seq = self.seq.fetch_add(1, Ordering::Relaxed);
-                let _ = self.control.send(text_envelope(&text, seq));
+                let _ = self
+                    .control
+                    .send(text_envelope(self.tag, &text, seq));
+            }
+            InputEvent::ScreenPower(off) => {
+                let session = Arc::clone(&self.session);
+                let notice = Arc::clone(&self.notice);
+                self.runtime.spawn(async move {
+                    let envelope = Envelope {
+                        msg_id: 0,
+                        reply_to: 0,
+                        status: None,
+                        body: Some(envelope::Body::ScreenPowerRequest(
+                            core_proto::ScreenPowerRequest { off },
+                        )),
+                    };
+                    let error = match session
+                        .control
+                        .request_with_timeout(envelope, Duration::from_secs(5))
+                        .await
+                    {
+                        Ok(reply) => match reply.body {
+                            Some(envelope::Body::ScreenPowerResponse(response)) => response
+                                .status
+                                .and_then(|status| {
+                                    (status.code != ErrorCode::Ok as i32).then_some(status.message)
+                                })
+                                .map(|message| {
+                                    if message.is_empty() {
+                                        "The phone refused to change the screen.".to_owned()
+                                    } else {
+                                        message
+                                    }
+                                }),
+                            _ => Some("The phone sent an unexpected screen reply.".to_owned()),
+                        },
+                        Err(error) => Some(format!("The phone did not answer: {error}")),
+                    };
+                    if let Some(message) = error {
+                        tracing::warn!(%message, "screen power request failed");
+                        notice.set(Some(message));
+                        let clear = Arc::clone(&notice);
+                        tokio::spawn(async move {
+                            tokio::time::sleep(Duration::from_secs(8)).await;
+                            clear.set(None);
+                        });
+                    } else {
+                        notice.set(None);
+                    }
+                });
             }
         }
     }
@@ -156,6 +219,7 @@ impl InputSink for WireInput {
 pub async fn start(
     session: Arc<Session>,
     title: String,
+    app_package: String,
     stop: Arc<AtomicBool>,
     shell_token: Option<String>,
     drops: Arc<dyn DropSink>,
@@ -168,7 +232,7 @@ pub async fn start(
         status: None,
         body: Some(envelope::Body::DisplaySessionRequest(
             DisplaySessionRequest {
-                app_package: String::new(),
+                app_package: app_package.clone(),
                 width: 0,
                 height: 0,
                 dpi: 0,
@@ -218,16 +282,20 @@ pub async fn start(
     ));
     let (events, incoming) = channel();
     let (control_tx, mut control_rx) = tokio::sync::mpsc::unbounded_channel();
+    let display_tag = core_net::input_channel::session_tag(&display.session_id);
     let input: Arc<dyn InputSink> = Arc::new(WireInput {
         session: Arc::clone(&session),
+        tag: display_tag,
         seq: AtomicU32::new(0),
         control: control_tx,
+        notice: Arc::clone(&notice),
+        runtime: tokio::runtime::Handle::current(),
     });
     let config = PlayerConfig {
         title,
         width,
         height,
-        session_tag: session.session_tag,
+        session_tag: display_tag,
         events: incoming,
         input,
         drops: Some(drops),
@@ -288,6 +356,7 @@ pub async fn start(
 
     Ok(MirrorSession {
         session_id: display.session_id,
+        app_package,
         stop,
         player,
         control,

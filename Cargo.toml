@@ -29,7 +29,7 @@ edition = "2021"
 rust-version = "1.85.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/linkforge/linkforge"
-authors = ["LinkForge Contributors"]
+authors = ["shadyMUI"]
 keywords = ["android", "phone-link", "quic", "local-first"]
 categories = ["network-programming"]
 

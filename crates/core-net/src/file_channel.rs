@@ -10,7 +10,7 @@ use core_crypto::{IntegrityCheck, IntegrityHasher};
 use core_proto::dataplane::{
     chunk_flags, crc32c, BlobChunkHeader, FileBegin, FileChunkHeader, FrameHeader, MsgType,
 };
-use core_proto::{MAX_FILE_PAYLOAD, MAX_VIDEO_PAYLOAD};
+use core_proto::{MAX_CLIPBOARD_IMAGE_BYTES, MAX_FILE_PAYLOAD};
 use quinn::Connection;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -226,12 +226,21 @@ pub async fn accept_file(connection: &Connection) -> Result<ReceivedFile, NetErr
     })
 }
 
+/// Blob id derived from a BLAKE3 root: its first 16 bytes as a little-endian
+/// u128.
+#[must_use]
+pub fn blob_id_from_root(root_hex: &str) -> Option<u128> {
+    let bytes = hex::decode(root_hex).ok()?;
+    let first: [u8; 16] = bytes.get(..16)?.try_into().ok()?;
+    Some(u128::from_le_bytes(first))
+}
+
 /// Accept one blob of `expected_len` bytes from the next bi-stream.
 pub async fn accept_blob(
     connection: &Connection,
     expected_len: usize,
 ) -> Result<Vec<u8>, NetError> {
-    if expected_len > MAX_VIDEO_PAYLOAD {
+    if expected_len > MAX_CLIPBOARD_IMAGE_BYTES {
         return Err(NetError::InvalidField("blob length"));
     }
     let (_send, mut recv) = connection.accept_bi().await.map_err(NetError::Connection)?;

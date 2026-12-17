@@ -24,16 +24,19 @@ pub enum Button {
     Recents,
     /// Keep the window above the others.
     KeepOnTop,
+    /// Turn the phone display off and on.
+    ScreenOff,
     /// Full screen on and off.
     Fullscreen,
 }
 
 /// Every button, in drawing order.
-pub const BUTTONS: [Button; 5] = [
+pub const BUTTONS: [Button; 6] = [
     Button::Back,
     Button::Home,
     Button::Recents,
     Button::KeepOnTop,
+    Button::ScreenOff,
     Button::Fullscreen,
 ];
 
@@ -62,6 +65,11 @@ impl Button {
             (Button::KeepOnTop, German) => "Immer im Vordergrund (Strg+Umschalt+T)",
             (Button::KeepOnTop, Spanish) => "Siempre visible (Ctrl+Mayús+T)",
             (Button::KeepOnTop, French) => "Toujours visible (Ctrl+Maj+T)",
+            (Button::ScreenOff, English) => "Screen off (Ctrl+Shift+S)",
+            (Button::ScreenOff, Italian) => "Schermo spento (Ctrl+Maiusc+S)",
+            (Button::ScreenOff, German) => "Bildschirm aus (Strg+Umschalt+S)",
+            (Button::ScreenOff, Spanish) => "Pantalla apagada (Ctrl+Mayús+S)",
+            (Button::ScreenOff, French) => "Écran éteint (Ctrl+Maj+S)",
             (Button::Fullscreen, English) => "Full screen (F11)",
             (Button::Fullscreen, Italian) => "Schermo intero (F11)",
             (Button::Fullscreen, German) => "Vollbild (F11)",
@@ -196,11 +204,19 @@ fn icon(index: i32, p: vec2<f32>) -> f32 {
             let needle = segment(q, vec2<f32>(0.0, 1.5), vec2<f32>(0.0, 7.5));
             return min(min(cap, side), min(min(skirt, base), needle));
         }
-        default: {
+        case 4: {
+            let ring = abs(length(p) - 5.2);
+            let bar = segment(p, vec2<f32>(0.0, -7.5), vec2<f32>(0.0, -1.0));
+            return min(ring, bar);
+        }
+        case 5: {
             let q = abs(p);
             let down = segment(q, vec2<f32>(6.5, 6.5), vec2<f32>(6.5, 2.5));
             let across = segment(q, vec2<f32>(6.5, 6.5), vec2<f32>(2.5, 6.5));
             return min(down, across);
+        }
+        default: {
+            return 1.0;
         }
     }
 }
@@ -209,9 +225,9 @@ fn icon(index: i32, p: vec2<f32>) -> f32 {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let ground = vec3<f32>(0.082, 0.094, 0.118);
     let p = in.uv * bar.size;
-    let first = (bar.size.x - bar.button * 5.0) * 0.5;
+    let first = (bar.size.x - bar.button * 6.0) * 0.5;
     let index = i32(floor((p.x - first) / bar.button));
-    if index < 0 || index > 4 {
+    if index < 0 || index > 5 {
         return vec4<f32>(ground, 1.0);
     }
     let centre = vec2<f32>(first + (f32(index) + 0.5) * bar.button, bar.size.y * 0.5);
@@ -246,11 +262,12 @@ mod tests {
     #[test]
     fn a_click_finds_the_button_and_not_the_space_beside_it() {
         let bar = Bar::new(400.0, 800.0, 1.0);
-        assert_eq!(bar.hit(39.0, 780.0), None);
-        assert_eq!(bar.hit(41.0, 780.0), Some(Button::Back));
-        assert_eq!(bar.hit(200.0, 780.0), Some(Button::Recents));
-        assert_eq!(bar.hit(359.0, 780.0), Some(Button::Fullscreen));
-        assert_eq!(bar.hit(361.0, 780.0), None);
+        assert_eq!(bar.hit(7.0, 780.0), None);
+        assert_eq!(bar.hit(9.0, 780.0), Some(Button::Back));
+        assert_eq!(bar.hit(200.0, 780.0), Some(Button::KeepOnTop));
+        assert_eq!(bar.hit(296.0, 780.0), Some(Button::ScreenOff));
+        assert_eq!(bar.hit(360.0, 780.0), Some(Button::Fullscreen));
+        assert_eq!(bar.hit(392.0, 780.0), None);
         assert_eq!(bar.hit(200.0, 100.0), None);
     }
 

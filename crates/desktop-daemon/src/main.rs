@@ -22,6 +22,7 @@ mod phone;
 mod pro;
 mod projection;
 mod store;
+mod transfers;
 
 use anyhow::{anyhow, Context, Result};
 use core_crypto::verifier::PairingAwareClientVerifier;
@@ -46,6 +47,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use store::{PinRecord, Settings, Store};
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
+use transfers::{TransferJob, TransferQueue};
 use video_player::language::Language;
 
 /// QUIC port the daemon prefers. A phone keeps this address between runs.
@@ -227,7 +229,7 @@ struct PairingState {
 
 struct ActiveSession {
     session: Arc<Session>,
-    _clipboard: Option<clipboard::ClipboardWatcher>,
+    clipboard: Option<clipboard::ClipboardWatcher>,
     peer_name: String,
     peer_id: String,
     peer_fingerprint: String,
@@ -264,7 +266,12 @@ pub(crate) struct Daemon {
     settings: tokio::sync::RwLock<Settings>,
     /// Copy of the clipboard setting for the watcher thread.
     clipboard_enabled: Arc<AtomicBool>,
-    mirror: Mutex<Option<mirror::MirrorSession>>,
+    /// Open full-screen and app windows.
+    mirrors: Mutex<Vec<mirror::MirrorSession>>,
+    /// Waiting, running and recent file transfers.
+    transfer_queue: Arc<std::sync::Mutex<TransferQueue>>,
+    /// True while the single transfer worker runs.
+    transfer_worker: AtomicBool,
     connect_gate: Mutex<()>,
     advertiser: Mutex<Option<Advertiser>>,
     /// Wakes [`run`] when the user quits LinkForge.
@@ -361,7 +368,9 @@ impl Daemon {
             phone: tokio::sync::RwLock::new(phone::PhoneState::default()),
             clipboard_enabled: Arc::new(AtomicBool::new(settings.clipboard)),
             settings: tokio::sync::RwLock::new(settings),
-            mirror: Mutex::new(None),
+            mirrors: Mutex::new(Vec::new()),
+            transfer_queue: Arc::new(std::sync::Mutex::new(TransferQueue::default())),
+            transfer_worker: AtomicBool::new(false),
             connect_gate: Mutex::new(()),
             advertiser: Mutex::new(None),
             quit: tokio::sync::Notify::new(),
@@ -377,6 +386,16 @@ impl Daemon {
         let accept_daemon = Arc::clone(&daemon);
         tokio::spawn(async move {
             accept_daemon.accept_loop().await;
+        });
+
+        // A window the user closed ends its phone session; tell the phone and
+        // drop the slot so the next window starts cleanly.
+        let reap_daemon = Arc::clone(&daemon);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                reap_daemon.reap_mirrors().await;
+            }
         });
         Ok(daemon)
     }
@@ -534,7 +553,7 @@ impl Daemon {
         );
         let active = Arc::new(ActiveSession {
             peer_name: session.peer.name.clone(),
-            _clipboard: clipboard,
+            clipboard,
             peer_id: session.peer.device_id.clone(),
             peer_fingerprint: peer_fingerprint.clone(),
             session_id: session.session_id.clone(),
@@ -615,9 +634,56 @@ impl Daemon {
                         {
                             continue;
                         }
-                        match clipboard::set_text(&content.text) {
-                            Ok(()) => info!("phone clipboard copied to the desktop"),
-                            Err(err) => warn!(%err, "cannot write the desktop clipboard"),
+                        match active.clipboard.as_ref() {
+                            Some(watcher) => match watcher.set_text(&content.text) {
+                                Ok(()) => info!("phone clipboard copied to the desktop"),
+                                Err(err) => warn!(%err, "cannot write the desktop clipboard"),
+                            },
+                            None => warn!("desktop clipboard unavailable"),
+                        }
+                    }
+                    Some(envelope::Body::ClipboardContent(content))
+                        if content.kind == core_proto::ClipboardKind::Image as i32 =>
+                    {
+                        let length = content.byte_length as usize;
+                        if length == 0 || length > core_proto::MAX_CLIPBOARD_IMAGE_BYTES {
+                            warn!(length, "phone clipboard image has an invalid size");
+                            continue;
+                        }
+                        // Drain the stream even when sharing is off, so the
+                        // phone does not stay blocked on the transfer.
+                        let connection = active.session.connection.clone();
+                        let received = tokio::time::timeout(
+                            std::time::Duration::from_secs(10),
+                            core_net::file_channel::accept_blob(&connection, length),
+                        )
+                        .await;
+                        let bytes = match received {
+                            Ok(Ok(bytes)) => bytes,
+                            Ok(Err(err)) => {
+                                warn!(%err, "cannot receive the phone clipboard image");
+                                continue;
+                            }
+                            Err(_) => {
+                                warn!("the phone clipboard image did not arrive in time");
+                                continue;
+                            }
+                        };
+                        if !self.clipboard_enabled.load(Ordering::Relaxed) {
+                            continue;
+                        }
+                        let mut hasher = core_crypto::IntegrityHasher::new();
+                        hasher.update(&bytes);
+                        if !hasher.finalize().matches(&content.blob_hash) {
+                            warn!("the phone clipboard image failed the integrity check");
+                            continue;
+                        }
+                        match active.clipboard.as_ref() {
+                            Some(watcher) => match watcher.set_image(&bytes) {
+                                Ok(()) => info!("phone clipboard image copied to the desktop"),
+                                Err(err) => warn!(%err, "cannot write the desktop clipboard"),
+                            },
+                            None => warn!("desktop clipboard unavailable"),
                         }
                     }
                     Some(envelope::Body::NotificationSnapshot(snapshot)) => {
@@ -674,7 +740,7 @@ impl Daemon {
             }
         }
 
-        self.stop_mirror().await;
+        self.stop_all_mirrors().await;
         self.notifications.write().await.clear();
         self.history.write().await.clear();
         self.conversations.write().await.clear();
@@ -736,9 +802,9 @@ impl Daemon {
         });
         // While a display request waits for the phone's consent the slot is
         // held; report no mirror instead of blocking the status call.
-        let mirror = self.mirror.try_lock().ok().and_then(|slot| {
-            slot.as_ref()
-                .filter(|mirror| mirror.window_open())
+        let mirror = self.mirrors.try_lock().ok().and_then(|slot| {
+            slot.iter()
+                .find(|mirror| mirror.app_package().is_empty() && mirror.window_open())
                 .map(|mirror| MirrorView {
                     session_id: mirror.session_id().to_owned(),
                     latency: mirror.latency(),
@@ -786,6 +852,11 @@ impl Daemon {
         let files_path = self.files_path.read().await.clone();
         let files_writable = *self.files_writable.read().await;
         let files_error = self.files_error.read().await.clone();
+        let transfers = self
+            .transfer_queue
+            .lock()
+            .map(|queue| queue.views())
+            .unwrap_or_default();
         Snapshot {
             device: DeviceView {
                 id: self.profile.info.device_id.clone(),
@@ -811,6 +882,7 @@ impl Daemon {
             files_path,
             files_writable,
             files_error,
+            transfers,
             status,
             media,
             call,
@@ -1082,20 +1154,115 @@ impl Daemon {
         self.fetch_thumbnail(media_id, PHOTO_PREVIEW_DIM).await
     }
 
-    /// Copy the original photo file to the desktop; `save_to` is empty for
-    /// the Downloads folder, else the chosen file path.
-    pub(crate) async fn save_photo(
+    /// Load the original bytes of one photo for the zoomable viewer.
+    pub(crate) async fn fetch_photo_full(
         &self,
         media_id: i64,
-        name: String,
-        save_to: String,
+    ) -> Result<(String, Vec<u8>), String> {
+        let active = self.active_session().await?;
+        let transfer = client_token();
+        let mut offset = 0u64;
+        let mut data = Vec::new();
+        let mut mime = String::new();
+        loop {
+            let response = active
+                .session
+                .control
+                .request(Envelope {
+                    msg_id: 0,
+                    reply_to: 0,
+                    status: None,
+                    body: Some(envelope::Body::MediaChunkRequest(
+                        core_proto::MediaChunkRequest {
+                            transfer_id: transfer.clone(),
+                            media_id,
+                            offset,
+                            max_bytes: FILE_CHUNK as u32,
+                        },
+                    )),
+                })
+                .await
+                .map_err(|err| err.to_string())?;
+            if let Some(message) = reply_error(&response) {
+                return Err(message);
+            }
+            match response.body {
+                Some(envelope::Body::MediaChunk(chunk)) => {
+                    if mime.is_empty() && !chunk.mime.is_empty() {
+                        mime = chunk.mime;
+                    }
+                    if data.len() + chunk.data.len() > MAX_PHOTO_FULL_BYTES {
+                        return Err("This photo is too large.".to_owned());
+                    }
+                    data.extend_from_slice(&chunk.data);
+                    offset += chunk.data.len() as u64;
+                    if chunk.last {
+                        break;
+                    }
+                    if chunk.data.is_empty() {
+                        return Err("The phone stopped sending the photo.".to_owned());
+                    }
+                }
+                _ => return Err("phone sent an unexpected reply".to_owned()),
+            }
+        }
+        if data.is_empty() {
+            return Err("The phone has no thumbnail for this photo.".to_owned());
+        }
+        Ok((mime, data))
+    }
+
+    /// Remove one photo from the phone gallery and from the loaded page.
+    pub(crate) async fn delete_photo(&self, media_id: i64) -> Result<Snapshot, String> {
+        let active = self.active_session().await?;
+        let response = active
+            .session
+            .control
+            .request(Envelope {
+                msg_id: 0,
+                reply_to: 0,
+                status: None,
+                body: Some(envelope::Body::MediaDeleteRequest(
+                    core_proto::MediaDeleteRequest { media_id },
+                )),
+            })
+            .await
+            .map_err(|err| err.to_string())?;
+        if let Some(message) = reply_error(&response) {
+            return Err(message);
+        }
+        match response.body {
+            Some(envelope::Body::MediaDeleteResponse(deleted)) if deleted.media_id == media_id => {
+                self.photos
+                    .write()
+                    .await
+                    .retain(|photo| photo.media_id != media_id);
+                Ok(self.snapshot().await)
+            }
+            _ => Err("phone sent an unexpected reply".to_owned()),
+        }
+    }
+
+    /// Copy the original photo file to the desktop; `save_to` is empty for
+    /// the Downloads folder, else the chosen file path. Runs as one queued
+    /// transfer.
+    async fn save_photo(
+        &self,
+        media_id: i64,
+        name: &str,
+        save_to: &str,
+        progress: &(dyn Fn(u64) + Sync),
+        cancel: &AtomicBool,
     ) -> Result<String, String> {
         let active = self.active_session().await?;
-        let name = photo_name(&name)?;
-        let mut file = IncomingFile::create(&save_to, &name)?;
+        let name = photo_name(name)?;
+        let mut file = IncomingFile::create(save_to, &name)?;
         let transfer = client_token();
         let mut offset = 0u64;
         loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("Transfer cancelled.".to_owned());
+            }
             let response = active
                 .session
                 .control
@@ -1124,6 +1291,7 @@ impl Daemon {
                     if offset > MAX_PHOTO_BYTES {
                         return Err("This photo is too large to copy.".to_owned());
                     }
+                    progress(offset);
                     if chunk.last {
                         break;
                     }
@@ -1177,18 +1345,24 @@ impl Daemon {
     }
 
     /// Copy one phone file to the desktop; `save_to` is empty for the
-    /// Downloads folder, else the chosen file path.
-    pub(crate) async fn download_file(
+    /// Downloads folder, else the chosen file path. Runs as one queued
+    /// transfer.
+    async fn download_file(
         &self,
-        path: String,
-        save_to: String,
+        path: &str,
+        save_to: &str,
+        progress: &(dyn Fn(u64) + Sync),
+        cancel: &AtomicBool,
     ) -> Result<String, String> {
         let active = self.active_session().await?;
-        let name = file_name(&path)?;
-        let mut file = IncomingFile::create(&save_to, &name)?;
+        let name = file_name(path)?;
+        let mut file = IncomingFile::create(save_to, &name)?;
         let transfer = client_token();
         let mut offset = 0u64;
         loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("Transfer cancelled.".to_owned());
+            }
             let response = active
                 .session
                 .control
@@ -1199,7 +1373,7 @@ impl Daemon {
                     body: Some(envelope::Body::FileChunkRequest(
                         core_proto::FileChunkRequest {
                             transfer_id: transfer.clone(),
-                            path: path.clone(),
+                            path: path.to_owned(),
                             offset,
                             max_bytes: FILE_CHUNK as u32,
                         },
@@ -1214,6 +1388,7 @@ impl Daemon {
                 Some(envelope::Body::FileChunk(chunk)) => {
                     file.write(&chunk.data)?;
                     offset += chunk.data.len() as u64;
+                    progress(offset);
                     if chunk.last {
                         break;
                     }
@@ -1227,22 +1402,27 @@ impl Daemon {
         Ok(file.finish()?.display().to_string())
     }
 
-    /// Copy one desktop file to the open phone folder.
-    pub(crate) async fn upload_file(
+    /// Copy one desktop file to a phone folder. Runs as one queued transfer.
+    async fn upload_file(
         &self,
-        local_path: String,
-        target_dir: String,
+        local_path: &str,
+        target_dir: &str,
+        progress: &(dyn Fn(u64) + Sync),
+        cancel: &AtomicBool,
     ) -> Result<String, String> {
         let active = self.active_session().await?;
-        let name = file_name(&local_path)?;
-        let mut file = std::fs::File::open(&local_path)
-            .map_err(|err| format!("cannot open {}: {err}", local_path))?;
+        let name = file_name(local_path)?;
+        let mut file = std::fs::File::open(local_path)
+            .map_err(|err| format!("cannot open {local_path}: {err}"))?;
         let size = file.metadata().map_err(|err| err.to_string())?.len();
         let transfer = client_token();
         let mut offset = 0u64;
         let mut seq = 0u32;
         let mut buffer = vec![0u8; FILE_CHUNK];
         loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("Transfer cancelled.".to_owned());
+            }
             let read = file.read(&mut buffer).map_err(|err| err.to_string())?;
             // An empty file still needs one last chunk, or the phone never
             // creates it.
@@ -1261,7 +1441,7 @@ impl Daemon {
                         data: buffer[..read].to_vec(),
                         last,
                         file_name: name.clone(),
-                        target_dir: target_dir.clone(),
+                        target_dir: target_dir.to_owned(),
                     })),
                 })
                 .await
@@ -1281,12 +1461,209 @@ impl Daemon {
                 _ => return Err("phone sent an unexpected reply".to_owned()),
             }
             offset += read as u64;
+            progress(offset);
             seq = seq.saturating_add(1);
             if last {
                 break;
             }
         }
         Ok(format!("{}/{name}", target_dir.trim_end_matches('/')))
+    }
+
+    /// Add one desktop file to the transfer queue.
+    pub(crate) async fn enqueue_upload(
+        self: &Arc<Self>,
+        local_path: String,
+        target_dir: String,
+    ) -> Result<Snapshot, String> {
+        self.active_session().await?;
+        let meta = std::fs::metadata(&local_path)
+            .map_err(|err| format!("Cannot open {local_path}: {err}"))?;
+        if !meta.is_file() {
+            return Err("Choose a file, not a folder.".to_owned());
+        }
+        let name = file_name(&local_path)?;
+        let detail = target_dir.clone();
+        let job = TransferJob::Upload {
+            local_path,
+            target_dir,
+        };
+        self.start_transfer(job, "upload", name, detail, meta.len())?;
+        Ok(self.snapshot().await)
+    }
+
+    /// Add one phone file to the transfer queue.
+    pub(crate) async fn enqueue_download(
+        self: &Arc<Self>,
+        path: String,
+        save_to: String,
+    ) -> Result<Snapshot, String> {
+        self.active_session().await?;
+        let name = file_name(&path)?;
+        let total_bytes = self
+            .files
+            .read()
+            .await
+            .iter()
+            .find(|file| file.path == path)
+            .map_or(0, |file| file.size_bytes);
+        let detail = destination_folder(&save_to);
+        let job = TransferJob::Download { path, save_to };
+        self.start_transfer(job, "download", name, detail, total_bytes)?;
+        Ok(self.snapshot().await)
+    }
+
+    /// Add one original photo to the transfer queue.
+    pub(crate) async fn enqueue_photo(
+        self: &Arc<Self>,
+        media_id: i64,
+        name: String,
+        save_to: String,
+    ) -> Result<Snapshot, String> {
+        self.active_session().await?;
+        let name = photo_name(&name)?;
+        let total_bytes = self
+            .photos
+            .read()
+            .await
+            .iter()
+            .find(|photo| photo.media_id == media_id)
+            .map_or(0, |photo| photo.size_bytes);
+        let detail = destination_folder(&save_to);
+        let job = TransferJob::Photo {
+            media_id,
+            name: name.clone(),
+            save_to,
+        };
+        self.start_transfer(job, "photo", name, detail, total_bytes)?;
+        Ok(self.snapshot().await)
+    }
+
+    /// Stop one waiting or running transfer.
+    pub(crate) async fn cancel_transfer(&self, id: String) -> Result<Snapshot, String> {
+        if let Ok(mut queue) = self.transfer_queue.lock() {
+            queue.cancel(&id);
+        }
+        Ok(self.snapshot().await)
+    }
+
+    /// Put a failed or cancelled transfer back at the end of the queue.
+    pub(crate) async fn retry_transfer(self: &Arc<Self>, id: String) -> Result<Snapshot, String> {
+        self.active_session().await?;
+        let retried = {
+            let mut queue = self
+                .transfer_queue
+                .lock()
+                .map_err(|_| "The transfer list is unavailable.".to_owned())?;
+            queue.retry(&id, unix_now_ms())
+        };
+        if retried.is_none() {
+            return Err("This transfer cannot be tried again.".to_owned());
+        }
+        self.ensure_transfer_worker();
+        Ok(self.snapshot().await)
+    }
+
+    /// Remove the finished transfers from the list.
+    pub(crate) async fn clear_transfers(&self) -> Result<Snapshot, String> {
+        if let Ok(mut queue) = self.transfer_queue.lock() {
+            queue.clear_finished();
+        }
+        Ok(self.snapshot().await)
+    }
+
+    fn start_transfer(
+        self: &Arc<Self>,
+        job: TransferJob,
+        kind: &str,
+        name: String,
+        detail: String,
+        total_bytes: u64,
+    ) -> Result<(), String> {
+        {
+            let mut queue = self
+                .transfer_queue
+                .lock()
+                .map_err(|_| "The transfer list is unavailable.".to_owned())?;
+            queue.push(job, kind, name, detail, total_bytes, unix_now_ms());
+        }
+        self.ensure_transfer_worker();
+        Ok(())
+    }
+
+    /// Start the single worker unless it is already running.
+    fn ensure_transfer_worker(self: &Arc<Self>) {
+        if self.transfer_worker.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let daemon = Arc::clone(self);
+        tokio::spawn(async move {
+            loop {
+                let next = daemon
+                    .transfer_queue
+                    .lock()
+                    .ok()
+                    .and_then(|mut queue| queue.next());
+                let Some((id, job, cancel)) = next else {
+                    daemon.transfer_worker.store(false, Ordering::Release);
+                    let waiting = daemon
+                        .transfer_queue
+                        .lock()
+                        .map(|queue| queue.has_queued())
+                        .unwrap_or(false);
+                    if waiting {
+                        daemon.ensure_transfer_worker();
+                    }
+                    break;
+                };
+                let queue = Arc::clone(&daemon.transfer_queue);
+                let progress = {
+                    let queue = Arc::clone(&queue);
+                    let id = id.clone();
+                    move |done: u64| {
+                        if let Ok(mut queue) = queue.lock() {
+                            queue.set_progress(&id, done);
+                        }
+                    }
+                };
+                let outcome = match &job {
+                    TransferJob::Upload {
+                        local_path,
+                        target_dir,
+                    } => {
+                        daemon
+                            .upload_file(local_path, target_dir, &progress, &cancel)
+                            .await
+                    }
+                    TransferJob::Download { path, save_to } => {
+                        daemon
+                            .download_file(path, save_to, &progress, &cancel)
+                            .await
+                    }
+                    TransferJob::Photo {
+                        media_id,
+                        name,
+                        save_to,
+                    } => {
+                        daemon
+                            .save_photo(*media_id, name, save_to, &progress, &cancel)
+                            .await
+                    }
+                };
+                if let Ok(mut queue) = queue.lock() {
+                    match outcome {
+                        Ok(path) => queue.finish_done(&id, path),
+                        Err(error) => {
+                            if cancel.load(Ordering::Relaxed) {
+                                queue.finish_cancelled(&id);
+                            } else {
+                                queue.finish_failed(&id, error);
+                            }
+                        }
+                    }
+                };
+            }
+        });
     }
 
     /// Rename one file or folder on the phone.
@@ -1448,7 +1825,7 @@ impl Daemon {
         }
     }
 
-    /// Open the mirror window and start the video stream.
+    /// Open the full-screen mirror window and start the video stream.
     pub(crate) async fn start_mirror(self: &Arc<Self>) -> Result<Snapshot, String> {
         let active = self
             .session
@@ -1456,17 +1833,73 @@ impl Daemon {
             .await
             .clone()
             .ok_or_else(|| "No phone is connected.".to_owned())?;
-        let mut slot = self.mirror.lock().await;
-        if let Some(previous) = slot.as_ref() {
-            if !previous.is_finished() {
-                return Ok(self.snapshot().await);
-            }
-            // The user closed the window; release the old session first.
-            mirror::send_end(&active.session, previous.session_id(), "window closed").await;
-            slot.take();
+        self.open_window(active, String::new(), String::new(), None)
+            .await?;
+        Ok(self.snapshot().await)
+    }
+
+    /// Open one app in its own Pro Mode window.
+    pub(crate) async fn start_app_window(
+        self: &Arc<Self>,
+        package: String,
+        label: String,
+    ) -> Result<Snapshot, String> {
+        let package = package.trim().to_owned();
+        if package.is_empty()
+            || package.len() > 255
+            || !package.bytes().all(|byte| byte.is_ascii_graphic())
+        {
+            return Err("This app name is not valid.".to_owned());
         }
-        let stop = Arc::new(AtomicBool::new(false));
-        let token = pro::load_token();
+        let token = pro::load_token().ok_or_else(|| {
+            "App windows need Pro Mode. Connect the phone over USB and start Pro Mode on the PC."
+                .to_owned()
+        })?;
+        let active = self
+            .session
+            .lock()
+            .await
+            .clone()
+            .ok_or_else(|| "No phone is connected.".to_owned())?;
+        self.open_window(active, package, label, Some(token))
+            .await?;
+        Ok(self.snapshot().await)
+    }
+
+    /// Start one window unless the same display already has an open window.
+    async fn open_window(
+        self: &Arc<Self>,
+        active: Arc<ActiveSession>,
+        app_package: String,
+        label: String,
+        pro_token: Option<String>,
+    ) -> Result<(), String> {
+        let mut mirrors = self.mirrors.lock().await;
+        let ended = Self::take_finished(&mut mirrors);
+        if mirrors
+            .iter()
+            .any(|mirror| mirror.app_package() == app_package && !mirror.is_finished())
+        {
+            drop(mirrors);
+            for session in ended {
+                mirror::send_end(&active.session, session.session_id(), "window closed").await;
+            }
+            return Ok(());
+        }
+        for session in ended {
+            mirror::send_end(&active.session, session.session_id(), "window closed").await;
+        }
+        let token = match app_package.is_empty() {
+            true => pro_token,
+            false => pro_token.or_else(pro::load_token),
+        };
+        let title = if app_package.is_empty() {
+            active.peer_name.clone()
+        } else if label.trim().is_empty() {
+            format!("{} · {}", app_package, active.peer_name)
+        } else {
+            format!("{} · {}", label.trim(), active.peer_name)
+        };
         let notice = Arc::new(video_player::WindowNotice::default());
         let drops = Arc::new(DropUploader {
             daemon: Arc::downgrade(self),
@@ -1475,35 +1908,97 @@ impl Daemon {
         });
         let session = mirror::start(
             Arc::clone(&active.session),
-            active.peer_name.clone(),
-            Arc::clone(&stop),
+            title,
+            app_package,
+            Arc::new(AtomicBool::new(false)),
             token,
             drops,
             notice,
         )
         .await?;
-        *slot = Some(session);
-        Ok(self.snapshot().await)
+        mirrors.push(session);
+        Ok(())
     }
 
-    /// Close the mirror window, if one is open.
+    fn take_finished(mirrors: &mut Vec<mirror::MirrorSession>) -> Vec<mirror::MirrorSession> {
+        let mut kept = Vec::with_capacity(mirrors.len());
+        let mut ended = Vec::new();
+        for session in mirrors.drain(..) {
+            if session.is_finished() {
+                ended.push(session);
+            } else {
+                kept.push(session);
+            }
+        }
+        *mirrors = kept;
+        ended
+    }
+
+    /// Close the windows whose session ended and tell the phone.
+    pub(crate) async fn reap_mirrors(self: &Arc<Self>) {
+        let active = self.session.lock().await.clone();
+        let (ended, now_empty) = {
+            let mut mirrors = self.mirrors.lock().await;
+            let ended = Self::take_finished(&mut mirrors);
+            (ended, mirrors.is_empty())
+        };
+        if ended.is_empty() {
+            return;
+        }
+        if let Some(active) = &active {
+            for session in &ended {
+                mirror::send_end(&active.session, session.session_id(), "window closed").await;
+            }
+        }
+        drop(ended);
+        if now_empty {
+            schedule_trim();
+        }
+    }
+
+    /// Close the full-screen mirror window, if one is open.
     pub(crate) async fn stop_mirror(&self) {
-        let session = self.mirror.lock().await.take();
-        if let Some(session) = session {
+        let removed: Vec<mirror::MirrorSession> = {
+            let mut mirrors = self.mirrors.lock().await;
+            let (main, rest): (Vec<_>, Vec<_>) = mirrors
+                .drain(..)
+                .partition(|mirror| mirror.app_package().is_empty());
+            *mirrors = rest;
+            main
+        };
+        if removed.is_empty() {
+            return;
+        }
+        let active = self.session.lock().await.clone();
+        for session in removed {
             session.stop();
-            let active = self.session.lock().await.clone();
-            if let Some(active) = active {
+            if let Some(active) = &active {
                 mirror::send_end(&active.session, session.session_id(), "mirror stopped").await;
             }
-            // The window thread drops the GPU resources a moment after the
-            // stop flag. Trim the working set then, so an idle daemon returns
-            // to its small resident size even though the graphics driver keeps
-            // the committed pages.
-            tokio::spawn(async {
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                trim_working_set();
-            });
         }
+        let empty = self.mirrors.lock().await.is_empty();
+        if empty {
+            schedule_trim();
+        }
+    }
+
+    /// Close every mirror and app window.
+    pub(crate) async fn stop_all_mirrors(&self) {
+        let removed: Vec<mirror::MirrorSession> = {
+            let mut mirrors = self.mirrors.lock().await;
+            mirrors.drain(..).collect()
+        };
+        if removed.is_empty() {
+            return;
+        }
+        let active = self.session.lock().await.clone();
+        for session in removed {
+            session.stop();
+            if let Some(active) = &active {
+                mirror::send_end(&active.session, session.session_id(), "mirror stopped").await;
+            }
+        }
+        schedule_trim();
     }
 
     /// URI of the open pairing window, for the CLI.
@@ -1516,7 +2011,7 @@ impl Daemon {
     }
 
     async fn shutdown(&self) {
-        self.stop_mirror().await;
+        self.stop_all_mirrors().await;
         self.disconnect("daemon stopped").await;
         self.endpoint.close(0u32.into(), b"daemon stopped");
     }
@@ -1608,6 +2103,10 @@ const PHOTO_PREVIEW_DIM: u32 = 1600;
 
 /// Largest photo the daemon copies to the desktop.
 const MAX_PHOTO_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Largest photo the daemon loads into the full-size viewer. The bytes travel
+/// as JSON numbers through the local IPC pipe, which accepts 64 MiB per line.
+const MAX_PHOTO_FULL_BYTES: usize = 16 * 1024 * 1024;
 
 /// Bytes sent in one file chunk.
 const FILE_CHUNK: usize = 256 * 1024;
@@ -1710,6 +2209,23 @@ fn local_target(save_to: &str, name: &str) -> Result<PathBuf, String> {
             .map_err(|err| format!("cannot create {}: {err}", parent.display()))?;
     }
     Ok(target)
+}
+
+/// Folder shown in the transfer list where a file will land.
+fn destination_folder(save_to: &str) -> String {
+    if save_to.trim().is_empty() {
+        return download_dir()
+            .map(|dir| dir.display().to_string())
+            .unwrap_or_default();
+    }
+    let path = std::path::Path::new(save_to);
+    if path.is_dir() {
+        return save_to.to_owned();
+    }
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(|parent| parent.display().to_string())
+        .unwrap_or_else(|| save_to.to_owned())
 }
 
 /// One file on its way from the phone.
@@ -2028,26 +2544,21 @@ impl video_player::DropSink for DropUploader {
         let notice = Arc::clone(&self.notice);
         self.runtime.spawn(async move {
             let total = files.len();
-            let mut copied = 0usize;
+            let mut queued = 0usize;
             let mut failure = None;
-            for (index, path) in files.into_iter().enumerate() {
+            for path in files {
                 let Some(daemon) = daemon.upgrade() else {
                     return;
                 };
-                notice.set(Some(notices::copying(
-                    Language::current(),
-                    index + 1,
-                    total,
-                )));
                 let local = path.to_string_lossy().into_owned();
-                match daemon.upload_file(local, DROP_FOLDER.to_owned()).await {
-                    Ok(_) => copied += 1,
+                match daemon.enqueue_upload(local, DROP_FOLDER.to_owned()).await {
+                    Ok(_) => queued += 1,
                     Err(err) => failure = Some(err),
                 }
             }
-            notice.set(Some(notices::summary(
+            notice.set(Some(notices::queued(
                 Language::current(),
-                copied,
+                queued,
                 total,
                 failure.as_deref(),
             )));
@@ -2092,6 +2603,14 @@ fn trim_working_set() {
 
 #[cfg(not(windows))]
 fn trim_working_set() {}
+
+/// Trim the working set after the last window thread drops its GPU state.
+fn schedule_trim() {
+    tokio::spawn(async {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        trim_working_set();
+    });
+}
 
 fn base_capabilities() -> core_proto::DeviceCapabilities {
     let mut capabilities = core_proto::default_base_capabilities();

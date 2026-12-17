@@ -256,6 +256,7 @@ from this pin. `uniffi = "0.28"` resolves to the newest `0.28.x` patch.
 | Photo thumbnails | WebP (quality 80), 320 px max edge | ~3× smaller than JPEG at this size |
 | Full photos | Original bytes, unmodified | Integrity + EXIF preserved |
 | Clipboard text | UTF-8, ≤ 1 MiB | Datagram/chunk limit guard |
+| Clipboard images | PNG, JPEG or WebP, ≤ 8 MiB, ≤ 25 MP | Encoded bytes travel on a `BLOB_CHUNK` stream |
 
 ### 3.4 Android build pins
 
@@ -1019,6 +1020,16 @@ message ThumbnailResponse {
   bool already_cached = 7;       // desktop may skip the read
 }
 
+// Delete one photo from the phone gallery.
+message MediaDeleteRequest {
+  int64 media_id = 1;
+}
+
+// Reply to MediaDeleteRequest; the envelope status says whether it worked.
+message MediaDeleteResponse {
+  int64 media_id = 1;
+}
+
 message MediaFetchRequest {
   int64 media_id = 1;
 }
@@ -1269,6 +1280,7 @@ message ClipboardContent {
   string blob_hash = 4;
   bool sensitive = 5;
   uint64 captured_at_unix_ms = 6;
+  uint32 byte_length = 7;        // image bytes on a blob stream
 }
 
 // Desktop asks the phone for a one-shot capture (assisted pull reverse path).
@@ -1510,6 +1522,8 @@ message Envelope {
     MediaFetchResponse media_fetch_response = 55;
     MediaChunkRequest media_chunk_request = 76;
     MediaChunk media_chunk = 77;
+    MediaDeleteRequest media_delete_request = 78;
+    MediaDeleteResponse media_delete_response = 79;
 
     // files
     FileListRequest file_list_request = 60;
@@ -1658,9 +1672,20 @@ message ShellMessage {
     ShellPong pong = 9;
     ShellError error = 10;
     VideoStats video_stats = 11;
+    KeyInput key_input = 12;             // companion → shell key press/release
+    TextInput text_input = 13;           // companion → shell IME commit
+    ScreenPowerRequest screen_power = 14; // companion → shell display sleep/wake
   }
 }
 ```
+
+Each shell socket connection serves one display session. A second Pro window
+opens a second connection, so the shell runs several display sessions at once.
+Touch and scroll arrive on that connection as `INPUT_PACKET` frames (`0x04`),
+not inside `ShellMessage`; keys, text and screen power use fields 12–14.
+`ScreenPower` is global across the shell process: the first display session
+that asks to turn the screen off sends `KEYCODE_SLEEP` on the default display,
+and closing the last display session sends `KEYCODE_WAKEUP`.
 
 ---
 
@@ -1849,13 +1874,16 @@ offset size field
 
 Rules enforced by the receiver:
 
-1. `session_tag` mismatch → drop silently (stale session).
-2. `seq` older than the last accepted `seq` for the same pointer set → drop
-   (a newer position supersedes it).
+1. `session_tag` selects the display session on the phone: `crc16(display_session_id)`
+   for both Base and Pro Mode windows. A tag that matches no open session is
+   dropped silently.
+2. `seq` older than the last accepted `seq` for the same `session_tag` → drop
+   (a newer position supersedes it). Each display has its own sequence space.
 3. `kind = 3 (ROTATE)` uses `action` as the target rotation (0..3) and
    `pointer_count = 0`.
 4. Key events and text input are **never** sent as datagrams; they travel as
-   `ReliableInput` on the control plane so an IME commit cannot be lost.
+   `ReliableInput` (field 5 `session_tag`, same CRC16 tag) on the control plane
+   so an IME commit cannot be lost and several windows can route them.
 5. A datagram is at most 1200 bytes, so `pointer_count ≤ 10` always fits.
 
 ### 7.5 UID 2000 shell socket framing
@@ -1885,7 +1913,10 @@ The companion app connects to `localabstract:linkforge_shell` and speaks:
 
 The shell writes at most 8 MB/s of video frames to the socket and drops frames
 when the companion reads slower than it encodes (the socket is a single producer,
-single consumer ring).
+single consumer ring). The companion writes `INPUT_PACKET` (`0x04`) with the §7.4
+payload for touch and scroll in that display's pixels, and `SHELL_MESSAGE`
+fields 12–14 for keys, text and screen power. The shell loop accepts these
+frames after `hello_ack` on every TCP connection.
 
 ---
 
@@ -2050,8 +2081,9 @@ device card updates without a second round trip.
 |---|---|---|---|---|
 | 1-click elevation (USB ADB, RSA auth, push dex, spawn UID 2000) | `PRO` / `CAPABILITY_MIRROR_PRO` | none (local USB) + `CapabilityUpdate` | ADB USB bulk + shell socket | `adb-client` |
 | Prompt-free full screen mirroring | `PRO` / `CAPABILITY_MIRROR_PRO` | `DisplaySessionRequest(prefer_prompt_free)`, `CreateDisplayRequest` | `VIDEO_CONFIG`/`VIDEO_NAL` | android-shell-server `DisplayFactory`, `video-player` |
-| Single-app virtual display | `PRO` / `CAPABILITY_SINGLE_APP_STREAM` | `LaunchAppRequest(virtual_display)`, `CreateDisplayRequest(launch_app)` | video uni-stream | shell `AppLauncher`, `video-player` window |
-| Native input injection (< 5 ms) | `PRO` / `CAPABILITY_INJECT_EVENTS` | `ReliableInput` for keys/text | `INPUT_PACKET` datagrams (+ `SHELL_INPUT` to shell) | shell `InputInjector`, `video-player::input` |
+| Single-app virtual display / separate app windows | `PRO` / `CAPABILITY_SINGLE_APP_STREAM` | `DisplaySessionRequest(app_package)`, `CreateDisplayRequest(app_package, launch_app)` | one video uni-stream per window, separate shell TCP connection per window | shell `AppLauncher`, `VirtualDisplaySpec`, `video-player` host window, UI `Apps` |
+| Native input injection (< 5 ms) | `PRO` / `CAPABILITY_INJECT_EVENTS` | `ReliableInput` (key/text with `session_tag`) for keys/text | `INPUT_PACKET` datagrams; shell `INPUT_PACKET` frames and `ShellMessage` 12–13 | shell `InputInjector`, `video-player::input`, `RemoteControl` |
+| Screen off in the mirror window | `BASE` overlay / `PRO` shell display sleep | `ScreenPowerRequest` → `ScreenPowerResponse` (fields 126/127); shell `ShellMessage.screen_power` (14) | `VIDEO_NAL` flag `SCREEN_OFF` dims the window picture | Android accessibility overlay (Base), shell `ScreenPower` `KEYCODE_SLEEP`/`KEYCODE_WAKEUP` (Pro), `video-player` toolbar |
 | Clipboard push; phone → PC assisted (Android 10+ blocks background reads) | `PRO` / `CAPABILITY_CLIPBOARD_PUSH` (+`CAPABILITY_CLIPBOARD_ASSISTED_PULL`) | `ClipboardPush`, `ClipboardContent` | `BLOB_CHUNK` for images | shell `ClipboardBridge` (write), app `ClipboardBridge` (foreground read), daemon watcher |
 | Encoder tuning / adaptive bitrate | `PRO` / `CAPABILITY_SHELL_ENCODER_TUNING` | `VideoAdaptRequest`, `SetBitrate` | — | shell `BitrateController` |
 | Graceful reboot fallback | `PRO` → `BASE` | `CapabilityUpdate(reason="reboot")` | — | companion `ProModeManager`, daemon tier badge |
@@ -2088,6 +2120,7 @@ lowest free number in its own block, never a reused one.
 | QUIC datagram | 1200 B total (17-byte header + 16-byte packet + ≤ 200 B pointers) |
 | Shell socket body | 4 MiB |
 | Clipboard text | 1 MiB UTF-8 |
+| Clipboard image | 8 MiB encoded (PNG, JPEG or WebP; ≤ 25 MP after decode) |
 | Inline notification image | 96 KiB (larger images use blob streams) |
 | Pending notifications in memory | 512 |
 | Concurrent transfers | 4 (desktop initiated) / 2 (phone initiated) |

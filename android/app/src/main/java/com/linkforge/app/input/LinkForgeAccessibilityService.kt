@@ -6,8 +6,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.graphics.PixelFormat
 import android.util.Log
 import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
@@ -30,6 +33,7 @@ class LinkForgeAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var injector: GestureInjector
+    private var dimView: View? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -40,10 +44,16 @@ class LinkForgeAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        removeScreenOff()
         (application as LinkForgeApp).graph.remote.detach(this)
         // A clean unbind means the user turned the service off.
         ServiceRepair.onRemoteUnbound(this)
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        removeScreenOff()
+        super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -76,6 +86,54 @@ class LinkForgeAccessibilityService : AccessibilityService() {
             sendEditorKey(keycode, down, metaState)
         } else if (down) {
             legacyEditorKey(keycode, metaState)
+        }
+    }
+
+    /**
+     * Main thread only. Turns the panel off while Base screen capture keeps
+     * running: a fully transparent accessibility overlay asks the window
+     * manager to dim the display to its minimum brightness. Capture still
+     * sees the real screen, not a black frame.
+     *
+     * Returns an empty string on success, or a message for the desktop.
+     */
+    fun setScreenOff(off: Boolean): String {
+        if (!off) {
+            removeScreenOff()
+            return ""
+        }
+        if (dimView != null) {
+            return ""
+        }
+        return try {
+            val view = View(this)
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSPARENT,
+            )
+            params.screenBrightness = 0f
+            getSystemService(WindowManager::class.java).addView(view, params)
+            dimView = view
+            ""
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "screen dim overlay failed", error)
+            "The phone could not turn the screen off."
+        }
+    }
+
+    private fun removeScreenOff() {
+        val view = dimView ?: return
+        dimView = null
+        try {
+            getSystemService(WindowManager::class.java).removeView(view)
+        } catch (error: RuntimeException) {
+            Log.d(TAG, "screen dim overlay was already gone", error)
         }
     }
 

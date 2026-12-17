@@ -37,9 +37,9 @@
     <string name="mirror_active">Compartiendo la pantalla con %1$s</string>
     <string name="mirror_active_short">Compartiendo la pantalla con el PC</string>
     <string name="mirror_stop">Dejar de compartir</string>
-    <string name="clipboard_title">Texto copiado</string>
-    <string name="clipboard_body">Android no permite leer el texto copiado en segundo plano: toca aquí para enviarlo al PC.</string>
-    <string name="clipboard_send">Enviar el texto copiado al PC</string>
+    <string name="clipboard_title">Texto o imagen copiados</string>
+    <string name="clipboard_body">Android no permite leer el contenido copiado en segundo plano: toca aquí para enviarlo al PC.</string>
+    <string name="clipboard_send">Enviar el contenido copiado al PC</string>
     <string name="remote_service_label">Control remoto de LinkForge</string>
     <string name="remote_service_description">Permite al PC conectado tocar, desplazarse y escribir en este teléfono mientras compartes la pantalla, y abrir apps. En Android 13 y posteriores no lee el contenido de la pantalla.</string>
     <string name="remote_off_title">Control desde el PC</string>

@@ -37,9 +37,9 @@
     <string name="mirror_active">Bildschirm wird für %1$s freigegeben</string>
     <string name="mirror_active_short">Bildschirm wird für den PC freigegeben</string>
     <string name="mirror_stop">Freigabe beenden</string>
-    <string name="clipboard_title">Kopierter Text</string>
-    <string name="clipboard_body">Android lässt Apps kopierten Text nicht im Hintergrund lesen: Tippe hier, um ihn an den PC zu senden.</string>
-    <string name="clipboard_send">Kopierten Text an den PC senden</string>
+    <string name="clipboard_title">Kopierter Text oder kopiertes Bild</string>
+    <string name="clipboard_body">Android lässt Apps kopierte Inhalte nicht im Hintergrund lesen: Tippe hier, um sie an den PC zu senden.</string>
+    <string name="clipboard_send">Kopierte Inhalte an den PC senden</string>
     <string name="remote_service_label">LinkForge-Fernsteuerung</string>
     <string name="remote_service_description">Damit kann der verbundene PC auf diesem Telefon tippen, scrollen und schreiben, während du den Bildschirm freigibst, und Apps öffnen. Ab Android 13 wird der Bildschirminhalt nicht gelesen.</string>
     <string name="remote_off_title">Steuerung vom PC</string>

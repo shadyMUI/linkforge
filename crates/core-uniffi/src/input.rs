@@ -1,14 +1,16 @@
 //! Remote input from the desktop mirror window (ARCHITECTURE §7.4).
 //!
 //! Touch and wheel events arrive as unreliable QUIC datagrams. This module
-//! reads them, drops packets for another display session or packets that
-//! arrive after a newer one, and turns the rest into [`SessionEvent`]s for
-//! Kotlin. Keys and text travel on the reliable control channel and are mapped
-//! in `session_event`.
+//! reads them, drops packets that arrive after a newer one for the same
+//! display, and turns the rest into [`SessionEvent`]s for Kotlin. Keys and
+//! text travel on the reliable control channel and are mapped in
+//! `session_event`. Every event carries the display session tag so several
+//! Pro Mode windows can share one phone session.
 
 use core_net::input_channel::recv_input;
 use core_net::Session;
 use core_proto::dataplane::{InputKind, InputPacket};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{SessionEvent, SessionListener};
@@ -16,24 +18,25 @@ use crate::{SessionEvent, SessionListener};
 /// Rejects datagrams that arrive after a newer one.
 ///
 /// Sequence numbers are 16-bit and wrap, so "newer" means "less than half the
-/// number space ahead".
+/// number space ahead". Each display session has its own sequence space.
 #[derive(Debug, Default)]
 pub(crate) struct SeqGate {
-    last: Option<u16>,
+    last: HashMap<u16, u16>,
 }
 
 impl SeqGate {
-    /// True when `seq` is newer than every sequence number seen so far.
-    pub(crate) fn accept(&mut self, seq: u16) -> bool {
-        let newer = match self.last {
+    /// True when `seq` is newer than every sequence number seen so far for
+    /// `tag`.
+    pub(crate) fn accept(&mut self, tag: u16, seq: u16) -> bool {
+        let newer = match self.last.get(&tag) {
             None => true,
-            Some(last) => {
+            Some(&last) => {
                 let ahead = seq.wrapping_sub(last);
                 ahead != 0 && ahead < 0x8000
             }
         };
         if newer {
-            self.last = Some(seq);
+            self.last.insert(tag, seq);
         }
         newer
     }
@@ -48,6 +51,7 @@ pub(crate) fn packet_event(packet: &InputPacket) -> Option<SessionEvent> {
                 return None;
             }
             Some(SessionEvent::Touch {
+                session_tag: packet.session_tag,
                 action: packet.action,
                 pointers: packet
                     .pointers
@@ -64,6 +68,7 @@ pub(crate) fn packet_event(packet: &InputPacket) -> Option<SessionEvent> {
         InputKind::Scroll => {
             let pointer = pointer?;
             Some(SessionEvent::Scroll {
+                session_tag: packet.session_tag,
                 x: pointer.x,
                 y: pointer.y,
                 dx: pointer.a,
@@ -92,7 +97,7 @@ pub(crate) async fn pump(session: Arc<Session>, listener: Arc<dyn SessionListene
                 continue;
             }
         };
-        if packet.session_tag != session.session_tag || !gate.accept(packet.seq) {
+        if !gate.accept(packet.session_tag, packet.seq) {
             continue;
         }
         if let Some(event) = packet_event(&packet) {
@@ -109,21 +114,30 @@ mod tests {
     #[test]
     fn gate_drops_late_and_duplicate_packets() {
         let mut gate = SeqGate::default();
-        assert!(gate.accept(10));
-        assert!(gate.accept(11));
-        assert!(!gate.accept(11));
-        assert!(!gate.accept(9));
-        assert!(gate.accept(20));
+        assert!(gate.accept(1, 10));
+        assert!(gate.accept(1, 11));
+        assert!(!gate.accept(1, 11));
+        assert!(!gate.accept(1, 9));
+        assert!(gate.accept(1, 20));
+    }
+
+    #[test]
+    fn gate_keeps_one_sequence_space_per_display() {
+        let mut gate = SeqGate::default();
+        assert!(gate.accept(1, 10));
+        assert!(gate.accept(2, 1));
+        assert!(!gate.accept(2, 0));
+        assert!(gate.accept(1, 11));
     }
 
     #[test]
     fn gate_accepts_wrap_around() {
         let mut gate = SeqGate::default();
-        assert!(gate.accept(u16::MAX - 1));
-        assert!(gate.accept(u16::MAX));
-        assert!(gate.accept(0));
-        assert!(gate.accept(1));
-        assert!(!gate.accept(u16::MAX));
+        assert!(gate.accept(7, u16::MAX - 1));
+        assert!(gate.accept(7, u16::MAX));
+        assert!(gate.accept(7, 0));
+        assert!(gate.accept(7, 1));
+        assert!(!gate.accept(7, u16::MAX));
     }
 
     #[test]
@@ -147,11 +161,12 @@ mod tests {
         };
         match packet_event(&touch) {
             Some(SessionEvent::Touch {
+                session_tag,
                 action,
                 pointers,
                 event_time_ms,
             }) => {
-                assert_eq!((action, event_time_ms), (2, 9));
+                assert_eq!((session_tag, action, event_time_ms), (7, 2, 9));
                 assert_eq!(pointers.len(), 1);
                 assert_eq!(pointers[0].id, 0);
                 assert!(
@@ -166,7 +181,13 @@ mod tests {
             ..touch.clone()
         };
         match packet_event(&scroll) {
-            Some(SessionEvent::Scroll { dx, dy, .. }) => {
+            Some(SessionEvent::Scroll {
+                session_tag,
+                dx,
+                dy,
+                ..
+            }) => {
+                assert_eq!(session_tag, 7);
                 assert!((dx + 3.0).abs() < f32::EPSILON && (dy - 48.0).abs() < f32::EPSILON);
             }
             other => panic!("unexpected {other:?}"),

@@ -1,41 +1,45 @@
-//! Short texts the mirror window shows while files are copied to the phone.
+//! Short texts the mirror window shows when dropped files join the transfer
+//! queue.
 
 use video_player::language::Language;
 
-/// Shown while file number `index` of `total` is on its way.
-pub(crate) fn copying(language: Language, index: usize, total: usize) -> String {
-    match language {
-        Language::English => format!("Copying file {index} of {total}"),
-        Language::Italian => format!("Copio il file {index} di {total}"),
-        Language::German => format!("Datei {index} von {total} wird kopiert"),
-        Language::Spanish => format!("Copiando el archivo {index} de {total}"),
-        Language::French => format!("Copie du fichier {index} sur {total}"),
-    }
-}
-
-/// Shown when the last file is done or the copy stopped.
-pub(crate) fn summary(
+/// Shown after files dropped on the mirror window were added to the queue.
+pub(crate) fn queued(
     language: Language,
-    copied: usize,
+    queued: usize,
     total: usize,
     failure: Option<&str>,
 ) -> String {
-    if let Some(reason) = failure {
-        let reason = reason_text(language, reason);
-        return match language {
-            Language::English => format!("{copied} of {total} copied. {reason}"),
-            Language::Italian => format!("Copiati {copied} di {total}. {reason}"),
-            Language::German => format!("{copied} von {total} kopiert. {reason}"),
-            Language::Spanish => format!("Copiados {copied} de {total}. {reason}"),
-            Language::French => format!("{copied} sur {total} copiés. {reason}"),
-        };
-    }
-    match language {
-        Language::English => format!("{copied} of {total} copied to Download on the phone"),
-        Language::Italian => format!("Copiati {copied} di {total} in Download sul telefono"),
-        Language::German => format!("{copied} von {total} nach Download auf dem Telefon kopiert"),
-        Language::Spanish => format!("Copiados {copied} de {total} en Download del teléfono"),
-        Language::French => format!("{copied} sur {total} copiés dans Download sur le téléphone"),
+    let added = if total == 1 {
+        match (language, queued) {
+            (Language::English, 1) => "1 file added to Transfers",
+            (Language::English, _) => "File not added to Transfers",
+            (Language::Italian, 1) => "1 file aggiunto ai Trasferimenti",
+            (Language::Italian, _) => "File non aggiunto ai Trasferimenti",
+            (Language::German, 1) => "1 Datei zu den Übertragungen hinzugefügt",
+            (Language::German, _) => "Datei nicht zu den Übertragungen hinzugefügt",
+            (Language::Spanish, 1) => "1 archivo añadido a Transferencias",
+            (Language::Spanish, _) => "Archivo no añadido a Transferencias",
+            (Language::French, 1) => "1 fichier ajouté aux transferts",
+            (Language::French, _) => "Fichier non ajouté aux transferts",
+        }
+        .to_owned()
+    } else {
+        match language {
+            Language::English => format!("{queued} of {total} files added to Transfers"),
+            Language::Italian => format!("{queued} file su {total} aggiunti ai Trasferimenti"),
+            Language::German => {
+                format!("{queued} von {total} Dateien zu den Übertragungen hinzugefügt")
+            }
+            Language::Spanish => {
+                format!("{queued} de {total} archivos añadidos a Transferencias")
+            }
+            Language::French => format!("{queued} fichiers sur {total} ajoutés aux transferts"),
+        }
+    };
+    match failure {
+        Some(reason) => format!("{added}. {}", reason_text(language, reason)),
+        None => added,
     }
 }
 
@@ -60,7 +64,7 @@ mod tests {
 
     #[test]
     fn a_missing_permission_is_explained_in_the_chosen_language() {
-        let text = summary(
+        let text = queued(
             Language::German,
             1,
             3,
@@ -68,13 +72,13 @@ mod tests {
         );
         assert_eq!(
             text,
-            "1 von 3 kopiert. Erlaube „Dateien“ in LinkForge auf dem Telefon."
+            "1 von 3 Dateien zu den Übertragungen hinzugefügt. Erlaube „Dateien“ in LinkForge auf dem Telefon."
         );
     }
 
     #[test]
     fn an_unknown_reason_stays_as_it_is() {
-        let text = summary(Language::Italian, 0, 1, Some("no space left"));
-        assert_eq!(text, "Copiati 0 di 1. no space left");
+        let text = queued(Language::Italian, 0, 1, Some("no space left"));
+        assert_eq!(text, "File non aggiunto ai Trasferimenti. no space left");
     }
 }

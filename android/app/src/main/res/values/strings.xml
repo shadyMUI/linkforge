@@ -38,9 +38,9 @@
     <string name="mirror_active">Sharing the screen with %1$s</string>
     <string name="mirror_active_short">Sharing the screen with the PC</string>
     <string name="mirror_stop">Stop sharing</string>
-    <string name="clipboard_title">Copied text</string>
-    <string name="clipboard_body">Android does not let apps read copied text in the background: tap here to send it to the PC.</string>
-    <string name="clipboard_send">Send copied text to the PC</string>
+    <string name="clipboard_title">Copied text or image</string>
+    <string name="clipboard_body">Android does not let apps read copied content in the background: tap here to send it to the PC.</string>
+    <string name="clipboard_send">Send copied content to the PC</string>
     <string name="remote_service_label">LinkForge remote control</string>
     <string name="remote_service_description">Lets the connected PC tap, scroll and type on this phone while you share the screen, and open apps. On Android 13 and later it does not read the screen.</string>
     <string name="remote_off_title">Control from the PC</string>

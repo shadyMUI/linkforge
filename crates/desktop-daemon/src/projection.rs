@@ -216,6 +216,9 @@ pub struct Snapshot {
     /// Last Files panel error, cleared by the next list.
     #[serde(default)]
     pub files_error: Option<String>,
+    /// Queued, running and recent file transfers, oldest first.
+    #[serde(default)]
+    pub transfers: Vec<crate::transfers::TransferView>,
     /// Battery, network and sound state, after the phone sent it.
     #[serde(default)]
     pub status: Option<crate::phone::StatusView>,
@@ -298,6 +301,7 @@ mod tests {
             files: Vec::new(),
             files_writable: false,
             files_error: None,
+            transfers: Vec::new(),
             status: None,
             media: None,
             call: None,
@@ -311,5 +315,6 @@ mod tests {
         assert!(json["history"].as_array().is_some_and(Vec::is_empty));
         assert!(json["conversations"].as_array().is_some_and(Vec::is_empty));
         assert!(json["threadId"].is_null());
+        assert!(json["transfers"].as_array().is_some_and(Vec::is_empty));
     }
 }

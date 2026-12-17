@@ -201,17 +201,23 @@ class SessionController(
     }
 
     /**
-     * Read this phone's clipboard and send it to the desktop. The user started
-     * this from the foreground app, which is the only moment Android lets an
-     * app read the clipboard without being the default input method.
+     * Read this phone's clipboard and send it to the desktop: an image when
+     * one is copied, otherwise text. The user started this from the foreground
+     * app, which is the only moment Android lets an app read the clipboard
+     * without being the default input method.
      */
     fun sendClipboard() {
         val session = handle ?: return
-        val text = clipboard.readText() ?: return
-        val sensitive = clipboard.isSensitive()
         scope.launch {
             try {
-                session.sendClipboardContent(text, sensitive)
+                val sensitive = clipboard.isSensitive()
+                val image = clipboard.readImage()
+                if (image != null) {
+                    session.sendClipboardImage(image.mime, image.bytes, sensitive)
+                } else {
+                    val text = clipboard.readText() ?: return@launch
+                    session.sendClipboardContent(text, sensitive)
+                }
             } catch (error: Exception) {
                 AndroidLog.w(TAG, "clipboard send failed", error)
             }
@@ -275,23 +281,64 @@ class SessionController(
             }
             is SessionEvent.DisplayEnded -> mirror.onDisplayEnded(event.sessionId, event.reason)
             is SessionEvent.VideoAdapt -> {
-                mirror.onVideoAdapt(event.bitrateKbps, event.requestKeyframe)
+                mirror.onVideoAdapt(event.sessionId, event.bitrateKbps, event.requestKeyframe)
+            }
+            is SessionEvent.ScreenPowerRequested -> {
+                scope.launch {
+                    val error = when {
+                        // Pro writes to the shell socket: keep it off the main thread.
+                        mirror.hasProWindows() -> mirror.setProScreenPower(event.off)
+                        // Base adds or removes an accessibility overlay on the main thread.
+                        mirror.hasBaseWindow() -> withContext(Dispatchers.Main) {
+                            val overlay = remote.setScreenOff(event.off)
+                            if (overlay.isEmpty()) {
+                                mirror.setBaseScreenOff(event.off)
+                            }
+                            overlay
+                        }
+                        event.off -> "No screen is being shared."
+                        else -> ""
+                    }
+                    try {
+                        session.replyScreenPower(event.msgId, error)
+                    } catch (failure: Exception) {
+                        AndroidLog.d(TAG, "screen power reply failed", failure)
+                    }
+                }
             }
             is SessionEvent.Touch -> remote.onTouch(
+                event.sessionTag.toInt(),
                 event.action.toInt(),
                 event.pointers.map { pointer ->
                     TouchPoint(pointer.id.toInt(), pointer.x, pointer.y)
                 },
                 event.eventTimeMs.toLong(),
             )
-            is SessionEvent.Scroll -> remote.onScroll(event.x, event.y, event.dx, event.dy)
+            is SessionEvent.Scroll -> remote.onScroll(
+                event.sessionTag.toInt(),
+                event.x,
+                event.y,
+                event.dx,
+                event.dy,
+            )
             is SessionEvent.Key -> remote.onKey(
+                event.sessionTag.toInt(),
                 event.keycode.toInt(),
                 event.down,
                 event.metaState.toInt(),
             )
-            is SessionEvent.Text -> remote.onText(event.text)
+            is SessionEvent.Text -> remote.onText(event.sessionTag.toInt(), event.text)
             is SessionEvent.Clipboard -> clipboard.setText(event.text, event.sensitive)
+            is SessionEvent.ClipboardImage -> {
+                scope.launch {
+                    try {
+                        val bytes = session.acceptClipboardImage(event.byteLength, event.blobHash)
+                        clipboard.setImage(event.mime, bytes, event.sensitive)
+                    } catch (error: Exception) {
+                        AndroidLog.w(TAG, "clipboard image receive failed", error)
+                    }
+                }
+            }
             is SessionEvent.NotificationDismiss -> {
                 for (key in event.keys) {
                     val dismissed = NotificationRelay.dismiss(key)
@@ -408,6 +455,16 @@ class SessionController(
                         }
                     } catch (error: Exception) {
                         AndroidLog.w(TAG, "photo chunk send failed", error)
+                    }
+                }
+            }
+            is SessionEvent.MediaDeleteRequested -> {
+                scope.launch {
+                    val error = PhotoStore.delete(event.mediaId)
+                    try {
+                        session.sendMediaDelete(event.msgId, event.mediaId, error)
+                    } catch (failure: Exception) {
+                        AndroidLog.w(TAG, "photo delete reply failed", failure)
                     }
                 }
             }

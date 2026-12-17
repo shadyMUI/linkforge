@@ -531,6 +531,16 @@ message MediaChunk {
   string mime = 5;
 }
 
+// Delete one photo from the phone gallery.
+message MediaDeleteRequest {
+  int64 media_id = 1;
+}
+
+// Reply to MediaDeleteRequest; the envelope status says whether it worked.
+message MediaDeleteResponse {
+  int64 media_id = 1;
+}
+
 message MediaFetchRequest {
   int64 media_id = 1;
 }
@@ -800,6 +810,7 @@ message ClipboardContent {
   string blob_hash = 4;
   bool sensitive = 5;
   uint64 captured_at_unix_ms = 6;
+  uint32 byte_length = 7;        // image bytes on a blob stream
 }
 
 // Desktop asks the phone for a one-shot capture (assisted pull reverse path).
@@ -901,6 +912,14 @@ message VideoAdaptRequest {
   bool request_keyframe = 4;
 }
 
+message ScreenPowerRequest {
+  bool off = 1;
+}
+
+message ScreenPowerResponse {
+  Status status = 1;
+}
+
 message MediaSessionState {
   string package = 1;
   string title = 2;
@@ -987,6 +1006,7 @@ message ReliableInput {
     ScrollInput scroll = 3;
   }
   uint32 seq = 4;
+  uint32 session_tag = 5;        // crc16(display session_id); 0 = full screen
 }
 
 message WallpaperRequest {}
@@ -1044,6 +1064,8 @@ message Envelope {
     MediaFetchResponse media_fetch_response = 55;
     MediaChunkRequest media_chunk_request = 76;
     MediaChunk media_chunk = 77;
+    MediaDeleteRequest media_delete_request = 78;
+    MediaDeleteResponse media_delete_response = 79;
 
     // files
     FileListRequest file_list_request = 60;
@@ -1100,6 +1122,10 @@ message Envelope {
     // wallpapers; TelemetrySnapshot.wallpaper_hash says when to ask again
     WallpaperRequest wallpaper_request = 124;
     WallpaperResponse wallpaper_response = 125;
+
+    // phone display power from the mirror window
+    ScreenPowerRequest screen_power_request = 126;
+    ScreenPowerResponse screen_power_response = 127;
 
     // discrete input fallback
     ReliableInput reliable_input = 130;
@@ -1189,5 +1215,8 @@ message ShellMessage {
     ShellPong pong = 9;
     ShellError error = 10;
     VideoStats video_stats = 11;
+    KeyInput key_input = 12;
+    TextInput text_input = 13;
+    ScreenPowerRequest screen_power = 14;
   }
 }

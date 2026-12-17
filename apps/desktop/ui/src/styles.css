@@ -845,6 +845,124 @@ summary {
   color: var(--good);
 }
 
+.transfers {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  margin: 4px 24px 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.transfers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transfers-head h2 {
+  font-size: 15px;
+}
+
+.transfer-list {
+  display: grid;
+  gap: 12px;
+}
+
+.transfer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 12px;
+}
+
+.transfer-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.transfer.failed .transfer-icon {
+  color: var(--bad);
+  background: var(--bad-wash);
+}
+
+.transfer-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.transfer-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.transfer-title strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.transfer-state {
+  flex: none;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.transfer.failed .transfer-state {
+  color: var(--bad);
+}
+
+.transfer progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+}
+
+.transfer progress::-webkit-progress-bar {
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.transfer progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--accent-fill);
+}
+
+.transfer.done progress::-webkit-progress-value {
+  background: var(--good-fill);
+}
+
+.transfer-meta {
+  font-size: 13px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.transfer.failed .transfer-meta {
+  color: var(--bad);
+}
+
+.transfer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.transfer-actions .button {
+  min-height: 32px;
+  padding: 0 10px;
+}
+
 .toast-area {
   position: fixed;
   right: 24px;
@@ -1177,6 +1295,12 @@ summary {
   gap: 8px;
 }
 
+.app-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .app-tile {
   display: flex;
   flex-direction: column;
@@ -1188,6 +1312,23 @@ summary {
   font-size: 13px;
   line-height: 1.3;
   text-align: center;
+}
+
+.app-window {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-window:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
 }
 
 .app-tile:hover:not(:disabled) {
@@ -1234,18 +1375,103 @@ summary {
   filter: brightness(1.08);
 }
 
+.photo-cell {
+  position: relative;
+}
+
+.photo-check {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(20, 24, 32, 0.45);
+}
+
+.photo-check:hover {
+  background: rgba(20, 24, 32, 0.68);
+}
+
+.photo-check.selected {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 10px 12px;
+}
+
+.selection-count {
+  font-weight: 600;
+}
+
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .viewer {
   display: grid;
   place-items: center;
-  height: min(62vh, 640px);
+  height: min(48vh, 560px);
+  max-height: calc(100dvh - 340px);
   border-radius: 12px;
   background: var(--ground);
   overflow: hidden;
 }
 
+.viewer.zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.viewer.zoomed:active {
+  cursor: grabbing;
+}
+
 .viewer img {
   max-width: 100%;
-  max-height: min(62vh, 640px);
+  max-height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.viewer-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.viewer-zoom .button {
+  min-width: 36px;
+  padding: 0 10px;
+}
+
+.viewer-quality {
+  font-size: 12px;
+}
+
+.viewer-hint {
+  font-size: 12.5px;
 }
 
 .crumbs {

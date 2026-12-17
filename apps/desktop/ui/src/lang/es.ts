@@ -138,6 +138,9 @@ export const es: Texts = {
   noApps: "No se han encontrado apps",
   appOpened: (name) => `${name} está abierta en el teléfono.`,
   openApp: (name) => `Abrir ${name}`,
+  ownWindow: "Ventana",
+  openAppWindow: (name) => `Abrir ${name} en una ventana propia`,
+  appWindowOpened: (name) => `${name} está abierta en una ventana propia.`,
   appsHint: "La app se abre en el teléfono y la ves en la ventana de la pantalla.",
 
   noPhotos: "Aún no hay fotos",
@@ -151,6 +154,34 @@ export const es: Texts = {
   savedTo: (path) => `Guardado en ${path}`,
   photoLoading: "Cargando la foto…",
   photoNoPreview: "Esta foto no tiene vista previa.",
+  photoFull: "Resolución completa",
+  photoFullLoading: "Cargando a resolución completa…",
+  zoomIn: "Acercar",
+  zoomOut: "Alejar",
+  zoomReset: "Restablecer zoom",
+  zoomHint:
+    "Usa la rueda o + y − para el zoom. Arrastra para moverte. Doble clic para restablecer.",
+  selectPhoto: (name) => `Seleccionar ${name}`,
+  unselectPhoto: (name) => `Deseleccionar ${name}`,
+  selectAll: "Seleccionar todas",
+  deselectAll: "Quitar selección",
+  selectedCount: (count) =>
+    count === 1 ? "1 foto seleccionada" : `${count} fotos seleccionadas`,
+  saveToFolder: "Elegir carpeta…",
+  openFolder: "Abrir carpeta",
+  photosQueued: (count) =>
+    count === 1
+      ? "1 foto añadida a Transferencias."
+      : `${count} fotos añadidas a Transferencias.`,
+  deletePhotoBody: "La foto se elimina del teléfono. No se puede deshacer.",
+  deletePhotosTitle: (count) =>
+    count === 1 ? "¿Eliminar esta foto?" : `¿Eliminar ${count} fotos?`,
+  deletePhotosBody:
+    "Las fotos se eliminan del teléfono. No se puede deshacer.",
+  photosDeleted: (count) =>
+    count === 1
+      ? "1 foto eliminada del teléfono."
+      : `${count} fotos eliminadas del teléfono.`,
 
   phoneStorage: "Almacenamiento del teléfono",
   sendFile: "Enviar un archivo aquí",
@@ -172,13 +203,26 @@ export const es: Texts = {
   fileSent: (path) => `Copiado en ${path}`,
   path: "Ruta de la carpeta",
 
+  transfers: "Transferencias",
+  transfersClear: "Quitar terminadas",
+  transferKindUpload: "Al teléfono",
+  transferKindDownload: "Al PC",
+  transferKindPhoto: "Foto al PC",
+  transferProgress: "Progreso de la transferencia",
+  transferQueued: "En espera",
+  transferRunning: "Copiando…",
+  transferDone: "Hecho",
+  transferFailed: "No se hizo",
+  transferCancelled: "Cancelada",
+  transferAdded: "Añadido a Transferencias.",
+
   thisPhone: "Teléfono conectado",
   disconnect: "Desconectar",
   disconnectHint: "El teléfono sigue en la lista y puede volver a conectarse.",
   freeSpace: (size) => `${size} libres en el teléfono`,
-  clipboardTitle: "Compartir el texto copiado",
+  clipboardTitle: "Compartir texto e imágenes copiados",
   clipboardBody:
-    "El texto que copias en el PC llega también al teléfono, y al revés. El que un gestor de contraseñas marca como secreto nunca se envía.",
+    "El texto y las imágenes que copias en el PC llegan también al teléfono, y al revés. Lo que un gestor de contraseñas marca como secreto nunca se envía.",
   mutedTitle: "Apps silenciadas",
   mutedNone: "No hay apps silenciadas. Puedes silenciar una desde su notificación.",
   unmute: "Volver a mostrar",
@@ -229,6 +273,7 @@ export const esErrors: Errors = {
   allowContacts: "Abre LinkForge en el teléfono y permite «Contactos» para buscar por nombre.",
   allowSms: "Abre LinkForge en el teléfono y permite «Mensajes SMS».",
   allowFiles: "Abre LinkForge en el teléfono y permite «Archivos» para ver las carpetas.",
+  allowPhotoDelete: "Para eliminar fotos, abre LinkForge en el teléfono y permite «Archivos».",
   remoteOff: "Abre LinkForge en el teléfono y activa «Control desde el PC» para abrir apps.",
   notificationsOff: "Abre LinkForge en el teléfono, activa «Notificaciones» e inténtalo de nuevo.",
   appGone: "Esta app ya no está en el teléfono.",
@@ -240,10 +285,11 @@ export const esErrors: Errors = {
   smsUnconfirmed: "El teléfono no ha confirmado el envío. Compruébalo en el teléfono antes de enviarlo otra vez.",
   noNumber: "Esta conversación no tiene número de teléfono.",
   captureDenied: "No se ha permitido compartir la pantalla en el teléfono.",
+  proNeeded: "Las ventanas propias necesitan el modo Pro. Conecta el teléfono por USB e inicia el modo Pro en el PC.",
   captureFailed: "Android no ha empezado a compartir la pantalla. Inténtalo de nuevo.",
   displayRefused: "El teléfono ha rechazado mostrar la pantalla.",
   noThumbnail: "Esta foto no tiene vista previa.",
-  photoTooLarge: "Esta foto es demasiado grande para copiarla.",
+  photoTooLarge: "Esta foto es demasiado grande.",
   transferStopped: "El teléfono ha interrumpido el envío. Inténtalo de nuevo.",
   uploadInterrupted: "Envío interrumpido. Inténtalo de nuevo.",
   nameTaken: "Ya existe un archivo con este nombre.",

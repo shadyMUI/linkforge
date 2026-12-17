@@ -23,6 +23,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -151,6 +152,7 @@ public final class Main {
 
         // The clipboard service also checks the package owner uid.
         Context displayContext = context.createPackageContext("com.android.shell", 0);
+        forcePackageName(displayContext, "com.android.shell");
         ClipboardBridge clipboard = new ClipboardBridge(displayContext);
         InputManager inputManager = (InputManager) context.getSystemService("input");
         if (inputManager == null) {
@@ -168,6 +170,13 @@ public final class Main {
         try {
             while (true) {
                 Wire.Frame frame = wire.read();
+                if (frame.type == Wire.INPUT_PACKET) {
+                    InputPacket packet = InputPacket.parse(frame.body);
+                    if (packet != null && session != null) {
+                        session.inject(packet);
+                    }
+                    continue;
+                }
                 if (frame.type != Wire.SHELL_MESSAGE) {
                     continue;
                 }
@@ -177,6 +186,25 @@ public final class Main {
                     switch (field) {
                         case Proto.Fields.HELLO:
                             reader.skip();
+                            break;
+                        case Proto.Fields.KEY_INPUT:
+                            KeyInput key = parseKey(reader.readBytes());
+                            if (session != null && key != null) {
+                                injector.injectKey(key.keycode, key.down, session.displayId());
+                            }
+                            break;
+                        case Proto.Fields.TEXT_INPUT:
+                            TextInput text = parseText(reader.readBytes());
+                            if (session != null && text != null) {
+                                injector.injectText(text.text, session.displayId());
+                            }
+                            break;
+                        case Proto.Fields.SCREEN_POWER:
+                            boolean off = parseScreenPower(reader.readBytes());
+                            String problem = ScreenPower.set(injector, off);
+                            if (!problem.isEmpty()) {
+                                Logs.warn("screen power: " + problem);
+                            }
                             break;
                         case Proto.Fields.CREATE_DISPLAY:
                             CreateRequest request = parseCreate(reader.readBytes());
@@ -195,8 +223,10 @@ public final class Main {
                                     request.sessionId, request.appPackage, width, height,
                                     request.dpi, request.maxFps, request.bitrateKbps,
                                     request.codec == 2, request.launchApp);
+                            // The shell package owns uid 2000: Android 14+
+                            // checks this for startActivity on a display.
                             session = new DisplaySession(
-                                    context, config, wire, displayManager, injector);
+                                    displayContext, config, wire, displayManager, injector);
                             try {
                                 session.start();
                                 wire.writeShellMessage(createDisplayResponse(request.sessionId,
@@ -331,6 +361,26 @@ public final class Main {
         return null;
     }
 
+    /**
+     * Android 14+ checks that the package that starts an activity on a display
+     * owns the caller uid. A context made with createPackageContext keeps the
+     * system context's base package ("android"), so set the package fields to
+     * `com.android.shell` (uid 2000 calls it).
+     */
+    private static void forcePackageName(Context context, String packageName) {
+        try {
+            for (String name : new String[]{"mBasePackageName", "mOpPackageName"}) {
+                Field field = context.getClass().getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(context, packageName);
+            }
+            Logs.info("display context package=" + context.getPackageName()
+                    + " op=" + context.getOpPackageName());
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            Logs.warn("cannot set the display context package: " + error.getMessage());
+        }
+    }
+
     private static Context systemContext() throws Exception {
         Class<?> activityThread = Class.forName("android.app.ActivityThread");
         Method systemMain = activityThread.getMethod("systemMain");
@@ -452,8 +502,67 @@ public final class Main {
         return request.sessionId == null || request.sessionId.isEmpty() ? null : request;
     }
 
-    private static SetBitrate parseSetBitrate(byte[] body) {
-        SetBitrate bitrate = new SetBitrate();
+    private static KeyInput parseKey(byte[] body) {
+        KeyInput key = new KeyInput();
+        Proto.Reader reader = new Proto.Reader(body);
+        while (reader.hasMore()) {
+            int field = reader.nextTag();
+            if (field == 0) {
+                break;
+            }
+            switch (field) {
+                case 1:
+                    key.keycode = (int) reader.readVarint();
+                    break;
+                case 2:
+                    key.down = reader.readVarint() == 1;
+                    break;
+                case 3:
+                    key.metaState = (int) reader.readVarint();
+                    break;
+                default:
+                    reader.skip();
+                    break;
+            }
+        }
+        return key.keycode > 0 ? key : null;
+    }
+
+    private static TextInput parseText(byte[] body) {
+        TextInput text = new TextInput();
+        Proto.Reader reader = new Proto.Reader(body);
+        while (reader.hasMore()) {
+            int field = reader.nextTag();
+            if (field == 0) {
+                break;
+            }
+            if (field == 1) {
+                text.text = reader.readString();
+            } else {
+                reader.skip();
+            }
+        }
+        return text;
+    }
+
+    private static boolean parseScreenPower(byte[] body) {
+        boolean off = false;
+        Proto.Reader reader = new Proto.Reader(body);
+        while (reader.hasMore()) {
+            int field = reader.nextTag();
+            if (field == 0) {
+                break;
+            }
+            if (field == 1) {
+                off = reader.readVarint() != 0;
+            } else {
+                reader.skip();
+            }
+        }
+        return off;
+    }
+
+    private static SetBitrate parseSetBitrate(byte[] body) {        SetBitrate bitrate = new SetBitrate();
         Proto.Reader reader = new Proto.Reader(body);
         while (reader.hasMore()) {
             int field = reader.nextTag();
@@ -529,6 +638,16 @@ public final class Main {
         int bitrateKbps = 12_000;
         int maxFps = 60;
         boolean keyframeNow;
+    }
+
+    private static final class KeyInput {
+        int keycode;
+        boolean down;
+        int metaState;
+    }
+
+    private static final class TextInput {
+        String text = "";
     }
 
     private static final class ClipboardEvent {

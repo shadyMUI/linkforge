@@ -75,6 +75,12 @@ class ScreenEncoder(
     @Volatile
     private var currentBitrateKbps = bitrateKbps
 
+    @Volatile
+    private var streamRef: VideoStream? = null
+
+    @Volatile
+    private var screenOff = false
+
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
             stop("screen capture stopped on the phone")
@@ -144,6 +150,12 @@ class ScreenEncoder(
         } catch (error: IllegalStateException) {
             Log.d(TAG, "keyframe request ignored", error)
         }
+    }
+
+    /** Mark outgoing frames as sent with the phone display off. */
+    fun setScreenOff(off: Boolean) {
+        screenOff = off
+        streamRef?.setScreenOff(off)
     }
 
     /** Change the target bitrate while running. */
@@ -298,6 +310,7 @@ class ScreenEncoder(
             stopReason = error.message ?: "encoder failed"
         } finally {
             running = false
+            streamRef = null
             stream?.let {
                 it.finish()
                 it.close()
@@ -318,6 +331,10 @@ class ScreenEncoder(
 
     private fun openStream(csd: ByteArray): VideoStream {
         val stream = runBlocking { session.openVideo(streamConfig(csd)) }
+        if (screenOff) {
+            stream.setScreenOff(true)
+        }
+        streamRef = stream
         Log.i(TAG, "video stream open ${size.width}x${size.height} @ $fps fps, $currentBitrateKbps kbit/s")
         return stream
     }

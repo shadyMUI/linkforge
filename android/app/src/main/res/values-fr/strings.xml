@@ -37,9 +37,9 @@
     <string name="mirror_active">Écran partagé avec %1$s</string>
     <string name="mirror_active_short">Écran partagé avec le PC</string>
     <string name="mirror_stop">Arrêter le partage</string>
-    <string name="clipboard_title">Texte copié</string>
-    <string name="clipboard_body">Android ne permet pas de lire le texte copié en arrière-plan : touchez ici pour l’envoyer au PC.</string>
-    <string name="clipboard_send">Envoyer le texte copié au PC</string>
+    <string name="clipboard_title">Texte ou image copiés</string>
+    <string name="clipboard_body">Android ne permet pas de lire le contenu copié en arrière-plan : touchez ici pour l’envoyer au PC.</string>
+    <string name="clipboard_send">Envoyer le contenu copié au PC</string>
     <string name="remote_service_label">Contrôle à distance LinkForge</string>
     <string name="remote_service_description">Permet au PC connecté de toucher, faire défiler et écrire sur ce téléphone pendant le partage d’écran, et d’ouvrir des applis. À partir d’Android 13, il ne lit pas le contenu de l’écran.</string>
     <string name="remote_off_title">Contrôle depuis le PC</string>

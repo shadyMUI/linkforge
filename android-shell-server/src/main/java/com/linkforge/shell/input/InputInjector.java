@@ -53,6 +53,38 @@ public final class InputInjector {
         return deliver(event);
     }
 
+    /**
+     * Type committed text into one display through key-character events.
+     * Characters that a virtual keyboard cannot map are skipped.
+     */
+    public boolean injectText(String text, int displayId) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        KeyEvent[] events = android.view.KeyCharacterMap
+                .load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD)
+                .getEvents(text.toCharArray());
+        if (events == null) {
+            return false;
+        }
+        boolean delivered = false;
+        for (KeyEvent source : events) {
+            KeyEvent event = new KeyEvent(
+                    source.getDownTime(),
+                    source.getEventTime(),
+                    source.getAction(),
+                    source.getKeyCode(),
+                    source.getRepeatCount(),
+                    source.getMetaState(),
+                    source.getDeviceId(),
+                    source.getScanCode(),
+                    source.getFlags());
+            InputEvents.setDisplayId(event, displayId);
+            delivered |= deliver(event);
+        }
+        return delivered;
+    }
+
     private boolean injectTouch(InputPacket packet, int displayId) {
         int count = packet.pointers.length;
         if (count == 0) {

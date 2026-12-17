@@ -38,6 +38,7 @@ keyring.workspace = true
 qrcode.workspace = true
 hex.workspace = true
 arboard.workspace = true
+image.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [

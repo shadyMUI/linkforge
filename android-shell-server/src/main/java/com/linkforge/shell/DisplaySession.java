@@ -57,6 +57,7 @@ public final class DisplaySession implements AutoCloseable {
     private byte[] csd;
     private int profileIdc;
     private int lastTargetKbps;
+    private boolean powerHeld;
 
     public DisplaySession(Context context, EncoderConfig config, Wire wire,
                           DisplayManager displayManager, InputInjector injector) {
@@ -81,6 +82,8 @@ public final class DisplaySession implements AutoCloseable {
             throw new IOException("cannot create the virtual display");
         }
         running = true;
+        ScreenPower.acquire();
+        powerHeld = true;
         if (config.launchApp && !config.appPackage.isEmpty()) {
             if (!AppLauncher.launch(context, config.appPackage, displayId())) {
                 Logs.warn("cannot launch " + config.appPackage);
@@ -139,6 +142,10 @@ public final class DisplaySession implements AutoCloseable {
         if (encoder != null) {
             encoder.stop();
             encoder = null;
+        }
+        if (powerHeld) {
+            powerHeld = false;
+            ScreenPower.release(injector);
         }
         Logs.info("display closed");
     }

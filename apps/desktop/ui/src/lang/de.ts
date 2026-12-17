@@ -138,6 +138,9 @@ export const de: Texts = {
   noApps: "Keine Apps gefunden",
   appOpened: (name) => `${name} ist auf dem Telefon geöffnet.`,
   openApp: (name) => `${name} öffnen`,
+  ownWindow: "Fenster",
+  openAppWindow: (name) => `${name} in einem eigenen Fenster öffnen`,
+  appWindowOpened: (name) => `${name} ist in einem eigenen Fenster geöffnet.`,
   appsHint: "Eine App öffnet sich auf dem Telefon und ist im Fenster des Telefonbildschirms zu sehen.",
 
   noPhotos: "Noch keine Fotos",
@@ -151,6 +154,35 @@ export const de: Texts = {
   savedTo: (path) => `Gespeichert unter ${path}`,
   photoLoading: "Foto wird geladen…",
   photoNoPreview: "Für dieses Foto gibt es keine Vorschau.",
+  photoFull: "Volle Auflösung",
+  photoFullLoading: "Volle Auflösung wird geladen…",
+  zoomIn: "Vergrößern",
+  zoomOut: "Verkleinern",
+  zoomReset: "Zoom zurücksetzen",
+  zoomHint:
+    "Mit Mausrad oder + und − zoomen. Ziehen zum Verschieben. Doppelklick zum Zurücksetzen.",
+  selectPhoto: (name) => `${name} auswählen`,
+  unselectPhoto: (name) => `${name} abwählen`,
+  selectAll: "Alle auswählen",
+  deselectAll: "Auswahl aufheben",
+  selectedCount: (count) =>
+    count === 1 ? "1 Foto ausgewählt" : `${count} Fotos ausgewählt`,
+  saveToFolder: "Ordner wählen…",
+  openFolder: "Ordner öffnen",
+  photosQueued: (count) =>
+    count === 1
+      ? "1 Foto zu den Übertragungen hinzugefügt."
+      : `${count} Fotos zu den Übertragungen hinzugefügt.`,
+  deletePhotoBody:
+    "Das Foto wird vom Telefon gelöscht. Das lässt sich nicht rückgängig machen.",
+  deletePhotosTitle: (count) =>
+    count === 1 ? "Dieses Foto löschen?" : `${count} Fotos löschen?`,
+  deletePhotosBody:
+    "Die Fotos werden vom Telefon gelöscht. Das lässt sich nicht rückgängig machen.",
+  photosDeleted: (count) =>
+    count === 1
+      ? "1 Foto vom Telefon gelöscht."
+      : `${count} Fotos vom Telefon gelöscht.`,
 
   phoneStorage: "Telefonspeicher",
   sendFile: "Datei hierher senden",
@@ -172,13 +204,26 @@ export const de: Texts = {
   fileSent: (path) => `Nach ${path} kopiert`,
   path: "Ordnerpfad",
 
+  transfers: "Übertragungen",
+  transfersClear: "Fertige entfernen",
+  transferKindUpload: "Zum Telefon",
+  transferKindDownload: "Zum PC",
+  transferKindPhoto: "Foto auf den PC",
+  transferProgress: "Fortschritt der Übertragung",
+  transferQueued: "Wartet",
+  transferRunning: "Wird kopiert…",
+  transferDone: "Fertig",
+  transferFailed: "Fehlgeschlagen",
+  transferCancelled: "Abgebrochen",
+  transferAdded: "Zu den Übertragungen hinzugefügt.",
+
   thisPhone: "Verbundenes Telefon",
   disconnect: "Trennen",
   disconnectHint: "Das Telefon bleibt in der Liste und kann sich wieder verbinden.",
   freeSpace: (size) => `${size} auf dem Telefon frei`,
-  clipboardTitle: "Kopierten Text teilen",
+  clipboardTitle: "Kopierten Text und Bilder teilen",
   clipboardBody:
-    "Text, den du auf dem PC kopierst, kommt auch auf dem Telefon an und umgekehrt. Text, den ein Passwortmanager als geheim markiert, wird nie gesendet.",
+    "Text und Bilder, die du auf dem PC kopierst, kommen auch auf dem Telefon an und umgekehrt. Inhalte, die ein Passwortmanager als geheim markiert, werden nie gesendet.",
   mutedTitle: "Stummgeschaltete Apps",
   mutedNone: "Keine stummgeschalteten Apps. Du kannst eine App über ihre Benachrichtigung stummschalten.",
   unmute: "Wieder anzeigen",
@@ -229,6 +274,7 @@ export const deErrors: Errors = {
   allowContacts: "Öffne LinkForge auf dem Telefon und erlaube „Kontakte“, um nach Namen zu suchen.",
   allowSms: "Öffne LinkForge auf dem Telefon und erlaube „SMS-Nachrichten“.",
   allowFiles: "Öffne LinkForge auf dem Telefon und erlaube „Dateien“, um die Ordner zu durchsuchen.",
+  allowPhotoDelete: "Öffne LinkForge auf dem Telefon und erlaube „Dateien“, um Fotos zu löschen.",
   remoteOff: "Öffne LinkForge auf dem Telefon und aktiviere „Steuerung vom PC“, um Apps zu öffnen.",
   notificationsOff: "Öffne LinkForge auf dem Telefon, aktiviere „Benachrichtigungen“ und versuche es erneut.",
   appGone: "Diese App ist nicht mehr auf dem Telefon.",
@@ -240,10 +286,11 @@ export const deErrors: Errors = {
   smsUnconfirmed: "Das Telefon hat den Versand nicht bestätigt. Prüfe es auf dem Telefon, bevor du erneut sendest.",
   noNumber: "Diese Unterhaltung hat keine Telefonnummer.",
   captureDenied: "Die Bildschirmfreigabe wurde auf dem Telefon nicht erlaubt.",
+  proNeeded: "Eigene Fenster brauchen den Pro-Modus. Verbinde das Telefon per USB und starte den Pro-Modus auf dem PC.",
   captureFailed: "Android hat die Bildschirmfreigabe nicht gestartet. Versuche es erneut.",
   displayRefused: "Das Telefon hat die Anzeige des Bildschirms abgelehnt.",
   noThumbnail: "Für dieses Foto gibt es keine Vorschau.",
-  photoTooLarge: "Dieses Foto ist zu groß zum Kopieren.",
+  photoTooLarge: "Dieses Foto ist zu groß.",
   transferStopped: "Das Telefon hat die Übertragung abgebrochen. Versuche es erneut.",
   uploadInterrupted: "Übertragung unterbrochen. Versuche es erneut.",
   nameTaken: "Es gibt schon eine Datei mit diesem Namen.",

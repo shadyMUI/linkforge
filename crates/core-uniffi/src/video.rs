@@ -108,6 +108,8 @@ pub struct VideoStream {
     queue: Mutex<Option<mpsc::Sender<Queued>>>,
     open: Arc<AtomicBool>,
     waiting_for_keyframe: AtomicBool,
+    /// When true every frame carries `VIDEO_NAL` flag `SCREEN_OFF`.
+    screen_off: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for VideoStream {
@@ -173,6 +175,13 @@ impl VideoStream {
             .map_err(|_| LinkError::Closed)
     }
 
+    /// Mark the frames as sent while the phone display is off.
+    ///
+    /// The desktop dims the picture and keeps the window controls usable.
+    pub fn set_screen_off(&self, off: bool) {
+        self.screen_off.store(off, Ordering::Relaxed);
+    }
+
     /// False once the desktop closed the stream or [`Self::finish`] ran.
     #[must_use]
     pub fn is_open(&self) -> bool {
@@ -201,15 +210,22 @@ pub(crate) async fn open(
     let (queue, mut frames) = mpsc::channel::<Queued>(FRAME_QUEUE);
     let open = Arc::new(AtomicBool::new(true));
     let writer_open = Arc::clone(&open);
+    let screen_off = Arc::new(AtomicBool::new(false));
+    let writer_screen_off = Arc::clone(&screen_off);
     tokio::spawn(async move {
         let mut failed = false;
         while let Some(item) = frames.recv().await {
             let sent = match item {
                 Queued::Frame {
                     pts_us,
-                    flags,
+                    mut flags,
                     data,
-                } => sender.send_frame(pts_us, flags, &data).await,
+                } => {
+                    if writer_screen_off.load(Ordering::Relaxed) {
+                        flags |= video_flags::SCREEN_OFF;
+                    }
+                    sender.send_frame(pts_us, flags, &data).await
+                }
                 Queued::Config(config) => sender.send_config(&config).await,
             };
             if let Err(error) = sent {
@@ -229,6 +245,7 @@ pub(crate) async fn open(
         open,
         // The first frame after the config must be a keyframe.
         waiting_for_keyframe: AtomicBool::new(true),
+        screen_off,
     }))
 }
 

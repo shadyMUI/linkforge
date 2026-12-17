@@ -37,9 +37,9 @@
     <string name="mirror_active">Schermo condiviso con %1$s</string>
     <string name="mirror_active_short">Schermo condiviso con il PC</string>
     <string name="mirror_stop">Interrompi</string>
-    <string name="clipboard_title">Testo copiato</string>
-    <string name="clipboard_body">Android non lascia leggere il testo copiato in secondo piano: per mandarlo al PC tocca qui.</string>
-    <string name="clipboard_send">Invia il testo copiato al PC</string>
+    <string name="clipboard_title">Testo o immagine copiati</string>
+    <string name="clipboard_body">Android non lascia leggere il contenuto copiato in secondo piano: per mandarlo al PC tocca qui.</string>
+    <string name="clipboard_send">Invia il contenuto copiato al PC</string>
     <string name="remote_service_label">Controllo remoto LinkForge</string>
     <string name="remote_service_description">Permette al PC collegato di toccare, scorrere e scrivere su questo telefono mentre condividi lo schermo, e di aprire le app. Su Android 13 e successivi non legge il contenuto dello schermo.</string>
     <string name="remote_off_title">Controllo dal PC</string>

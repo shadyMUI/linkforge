@@ -43,12 +43,12 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Reconnection | The phone keeps the link while its screen is off and returns by itself when it breaks, with no time limit. "Disconnect" stays disconnected. The start after a reboot of the phone is not tried yet |
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
-| Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window |
+| Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode each app also has a Window button that opens it in its own window |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
-| Clipboard | Shared text with a switch; skips content marked as secret |
-| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, input and clipboard |
-| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top and Full screen (bar not tried with a live phone yet) |
+| Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |
+| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off |
+| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen (bar not tried with a live phone yet). Several Pro Mode windows can stay open together and each closes its own phone session |
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
 | Messages | SMS conversation list, thread view and send from the desktop window. A new message to a contact is not tried yet |
 | Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |
@@ -204,8 +204,12 @@ other phone makers.
 - The Windows installers under `target/release/bundle/` are unsigned, so
   SmartScreen warns on first run. The Android APK is a release build
   signed with a debug key.
-- Photos shows a 1600 px preview in the viewer. Save to PC and Copy to PC
-  write the original file, up to 64 MB.
+- Photos shows the original in the viewer when it is up to 16 MiB, otherwise
+  a 1600 px preview. Save to PC writes the original file.
+- Clipboard images are sent as PNG from the PC (up to 8 MiB and 25 MP). The
+  phone sends PNG, JPEG or WebP up to 8 MiB. Android 10 and later only lets the
+  phone read its clipboard while the app is in the foreground, so phone-to-PC
+  stays a button in the app.
 - Files needs All files access on the phone. Without it the panel shows a
   hint. Copies run one file at a time and have no progress bar. Uploads go to
   the folder shown in the panel. Rename and delete change the phone directly;

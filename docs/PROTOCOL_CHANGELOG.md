@@ -101,3 +101,59 @@ because they do not change what peers send.
 - A desktop that was killed and starts again now answers packets of the old
   connection with a QUIC stateless reset. The phone reconnects at once and no
   longer waits for a timeout. No message changed.
+
+## v1 — Desktop update (2026-12-17)
+
+- New `MediaDeleteRequest` (envelope tag 78) and `MediaDeleteResponse` (tag
+  79). The desktop asks the phone to remove one gallery photo by MediaStore
+  id; the envelope status carries the error when the phone cannot delete it.
+  Deleting photos that belong to other apps needs All files access on the
+  phone.
+- FFI-only additions in `core-uniffi`: `SessionEvent::MediaDeleteRequested`
+  and `SessionHandle::send_media_delete`.
+- Local UI IPC only: `save_photo`, `download_file` and `upload_file` now queue
+  a transfer and answer with a snapshot; new requests `cancel_transfer`,
+  `retry_transfer`, `clear_transfers`, `fetch_photo_full` and `delete_photo`.
+  The Tauri shell also exposes `fetch_photo_full`, `delete_photo`, `pick_folder`
+  and `show_in_folder`. No data-plane frame changed.
+
+## v1 — Desktop update 2 (2026-12-17)
+
+- `ClipboardContent` gains field 7, `uint32 byte_length`: encoded image bytes on
+  a `BLOB_CHUNK` bi-stream for phone → PC clipboard images. Older peers ignore
+  the field.
+- Clipboard images use the existing `CLIPBOARD_KIND_IMAGE` kind. The
+  announcement (`ClipboardPush` or `ClipboardContent`) carries `mime`,
+  `byte_length` and the BLAKE3 `blob_hash`; the encoded bytes (PNG, JPEG or
+  WebP, ≤ 8 MiB) follow on a `BLOB_CHUNK` bi-stream whose `blob_id` is the
+  first 16 bytes of the hash. No new envelope tags or data-plane frames.
+- FFI-only additions in `core-uniffi`: `SessionEvent::ClipboardImage`,
+  `SessionHandle::send_clipboard_image` and
+  `SessionHandle::accept_clipboard_image`.
+
+## v1 — Desktop update 3 (2026-12-17)
+
+- New `ScreenPowerRequest` (envelope tag 126) with `bool off = 1`, and
+  `ScreenPowerResponse` (tag 127) with `Status status = 1`. The desktop's
+  mirror window asks the phone to turn the display off or back on.
+- `ReliableInput` gains field 5, `uint32 session_tag = crc16(display_session_id)`,
+  so keys and text from several Pro windows reach the right display session.
+  A `session_tag` of 0 means "not tied to a window" (phone pane navigation keys).
+- `DisplaySessionRequest.app_package` is now used: an empty value is the
+  full-screen mirror, a package name creates a single-app Pro Mode display.
+- `ShellMessage` gains fields 12 `KeyInput key_input`, 13 `TextInput text_input`
+  and 14 `ScreenPowerRequest screen_power`. `INPUT_PACKET` frames from the
+  companion to the shell carry touch and scroll for that connection's display.
+- `VideoStream::set_screen_off` sets the existing `VIDEO_NAL` flag
+  `SCREEN_OFF` (bit 3) on every later frame, so the desktop dims the picture
+  while the window controls stay usable.
+- FFI-only additions in `core-uniffi`: `session_tag` on `SessionEvent` touch,
+  scroll, key and text events; `SessionEvent::VideoAdapt.session_id`;
+  `SessionEvent::ScreenPowerRequested` and `SessionHandle::reply_screen_power`;
+  `VideoStream::set_screen_off`.
+- Local desktop IPC only: `start_app_window { package, label }` opens one app in
+  its own Pro Mode window; the Tauri shell exposes `start_app_window`; the Apps
+  section shows a per-app window button when the session is Pro. `mirror` in the
+  snapshot remains the full-screen window only.
+- No new data-plane frame type. Android shell dex size stays below the 150 KB
+  budget.

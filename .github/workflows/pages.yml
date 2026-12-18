@@ -27,6 +27,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Copy the release files into the site
+        run: |
+          mkdir -p site/dl
+          urls=$(grep -oE 'https://github\.com/shadyMUI/linkforge/releases/download/[^"]+' site/index.html | sort -u)
+          test -n "$urls"
+          for url in $urls; do
+            name="${url##*/}"
+            echo "Downloading $name"
+            curl -fsSL --retry 3 -o "site/dl/$name" "$url"
+          done
+          ls -l site/dl
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3

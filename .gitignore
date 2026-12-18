@@ -23,6 +23,9 @@ local.properties
 # Daemon copy made by scripts/build-installer.ps1
 apps/desktop/src-tauri/binaries/
 
+# Release files fetched by the Pages workflow
+site/dl/
+
 # Local tool and chat folders
 .claude/
 .freebuff/

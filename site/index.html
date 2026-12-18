@@ -1087,7 +1087,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
           </form>
 
           <div class="hero-actions">
-            <a class="ms-btn ms-btn-primary btn-download" id="downloadBtn" href="https://github.com/shadyMUI/linkforge/releases/download/v0.1.1/LinkForge_0.1.1_x64-setup.exe" download="LinkForge_0.1.1_x64-setup.exe">
+            <a class="ms-btn ms-btn-primary btn-download" id="downloadBtn" href="dl/LinkForge_0.1.1_x64-setup.exe" download="LinkForge_0.1.1_x64-setup.exe">
               <svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>
               <span>Scarica ora</span>
               <span class="mono" id="downloadSize">(5,0 MB)</span>
@@ -1096,7 +1096,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
           </div>
 
           <div class="info-banner" id="downloadNotice" role="status" aria-live="polite" hidden>
-            <p>Download avviato. Se non parte automaticamente, <a id="noticeLink" href="https://github.com/shadyMUI/linkforge/releases/download/v0.1.1/LinkForge_0.1.1_x64-setup.exe" download="LinkForge_0.1.1_x64-setup.exe">clicca qui</a>.</p>
+            <p>Download avviato. Se non parte automaticamente, <a id="noticeLink" href="dl/LinkForge_0.1.1_x64-setup.exe" download="LinkForge_0.1.1_x64-setup.exe">clicca qui</a>.</p>
           </div>
         </div>
 
@@ -1346,6 +1346,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 (function () {
   "use strict";
 
+  /* url is the GitHub source; the Pages workflow copies each file to dl/ so
+     the download stays on this site and the browser does not open a new tab. */
   var PACKAGES = {
     exe: {
       file: "LinkForge_0.1.1_x64-setup.exe",
@@ -1455,11 +1457,11 @@ details[open] > summary .chevron { transform: rotate(180deg); }
     activeKey = key in PACKAGES ? key : "exe";
     var size = formatSize(pkg.bytes);
 
-    downloadBtn.href = pkg.url;
+    downloadBtn.href = "dl/" + pkg.file;
     downloadBtn.setAttribute("download", pkg.file);
     downloadSize.textContent = "(" + size + ")";
 
-    noticeLink.href = pkg.url;
+    noticeLink.href = "dl/" + pkg.file;
     noticeLink.setAttribute("download", pkg.file);
     downloadNotice.hidden = true;
 
@@ -1486,7 +1488,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 
   downloadBtn.addEventListener("click", function () {
     var pkg = PACKAGES[activeKey];
-    noticeLink.href = pkg.url;
+    noticeLink.href = "dl/" + pkg.file;
     noticeLink.setAttribute("download", pkg.file);
     downloadNotice.hidden = false;
   });

@@ -5,6 +5,7 @@ import com.linkforge.app.clipboard.ClipboardBridge
 import com.linkforge.app.input.RemoteControl
 import com.linkforge.app.mirror.MirrorController
 import com.linkforge.app.phone.PhoneFeatures
+import com.linkforge.app.pro.ProManager
 import com.linkforge.app.session.SessionController
 
 /** Dependency holder created once by [com.linkforge.app.LinkForgeApp]. */
@@ -22,6 +23,7 @@ class AppGraph(context: Context) {
         mirror.setBaseOverlayReset { remote.resetScreenOff() }
     }
     val phone = PhoneFeatures(appContext, remote)
+    val pro = ProManager(appContext)
     val session = SessionController(
         appContext,
         identityStore,
@@ -30,6 +32,7 @@ class AppGraph(context: Context) {
         remote,
         clipboard,
         phone,
+        pro,
     )
     val discovery = DiscoveryController()
 }

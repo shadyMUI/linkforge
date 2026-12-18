@@ -878,6 +878,12 @@ message DisplaySessionRequest {
   string shell_token = 9;        // Pro only: token for the UID 2000 socket
 }
 
+// The phone started the Pro Mode shell server itself (Shizuku) and shares
+// its token with the desktop. An empty token means no server is running.
+message ProShellToken {
+  string token = 1;              // 64 lowercase hex characters, or empty
+}
+
 message DisplaySessionResponse {
   string session_id = 1;
   string display_id = 2;
@@ -1129,6 +1135,9 @@ message Envelope {
 
     // discrete input fallback
     ReliableInput reliable_input = 130;
+
+    // phone-started Pro Mode shell server token
+    ProShellToken pro_shell_token = 131;
   }
 }
 

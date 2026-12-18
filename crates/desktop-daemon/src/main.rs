@@ -728,6 +728,25 @@ impl Daemon {
                             *self.sms_error.write().await = None;
                         }
                     },
+                    Some(envelope::Body::ProShellToken(message)) => {
+                        let token = message.token.trim();
+                        if token.is_empty() {
+                            if let Err(err) = pro::clear_phone_token() {
+                                warn!(%err, "cannot clear the phone shell token");
+                            } else {
+                                info!("phone cleared the Pro Mode shell token");
+                            }
+                        } else if token.len() == 64
+                            && token.bytes().all(|byte| byte.is_ascii_hexdigit())
+                        {
+                            match pro::save_phone_token(token) {
+                                Ok(()) => info!("phone shared the Pro Mode shell token"),
+                                Err(err) => warn!(%err, "cannot save the phone shell token"),
+                            }
+                        } else {
+                            warn!("phone sent an invalid shell token");
+                        }
+                    }
                     Some(body) => {
                         self.phone.write().await.apply(&body);
                     }
@@ -798,7 +817,11 @@ impl Daemon {
             session_id: active.session_id.clone(),
             rtt_ms: active.session.rtt_ms(),
             connected_secs: active.connected_at.elapsed().as_secs(),
-            tier: active.tier.clone(),
+            tier: if pro::load_token().is_some() {
+                "pro".to_owned()
+            } else {
+                active.tier.clone()
+            },
         });
         // While a display request waits for the phone's consent the slot is
         // held; report no mirror instead of blocking the status call.
@@ -1833,7 +1856,8 @@ impl Daemon {
             .await
             .clone()
             .ok_or_else(|| "No phone is connected.".to_owned())?;
-        self.open_window(active, String::new(), String::new(), None)
+        let token = pro::load_token();
+        self.open_window(active, String::new(), String::new(), token)
             .await?;
         Ok(self.snapshot().await)
     }
@@ -1852,7 +1876,7 @@ impl Daemon {
             return Err("This app name is not valid.".to_owned());
         }
         let token = pro::load_token().ok_or_else(|| {
-            "App windows need Pro Mode. Connect the phone over USB and start Pro Mode on the PC."
+            "App windows need Pro Mode. Start Pro Mode on the phone with Shizuku, or connect the phone over USB and start Pro Mode on the PC."
                 .to_owned()
         })?;
         let active = self

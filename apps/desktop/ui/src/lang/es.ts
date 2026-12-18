@@ -251,12 +251,21 @@ export const es: Texts = {
   shortcutRecents: "Apps recientes, en la ventana del teléfono",
   proGuideTitle: "Pro Mode",
   proGuideBody:
-    "Quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Hace falta el teléfono conectado al PC por USB; la guía muestra los pasos en el teléfono y en el PC.",
+    "Quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Actívalo desde el teléfono con Shizuku, sin PC, o desde el PC por USB.",
   proGuideButton: "Abrir la guía de Pro Mode",
   proIntro:
-    "El modo Pro quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Haz una vez los pasos en el teléfono y luego los pasos en el PC con el teléfono por USB. Después de reiniciar el teléfono, repite solo los pasos en el PC.",
-  proPhoneTitle: "En el teléfono",
-  proPhoneSub: "Hazlo una sola vez. La depuración USB queda activada.",
+    "El modo Pro quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Puedes activarlo desde el teléfono con Shizuku, sin PC, o desde el PC con el teléfono por USB. Tras reiniciar el teléfono, vuelve a iniciar Shizuku y toca Activar modo Pro, o repite los pasos en el PC.",
+  proShizukuTitle: "Solo teléfono (Shizuku)",
+  proShizukuSub: "Sin PC. Shizuku inicia el modo Pro desde el teléfono.",
+  proShizukuSteps: [
+    "Instala Shizuku e inícialo con la depuración inalámbrica (Ajustes → Opciones de desarrollador → Depuración inalámbrica).",
+    "Abre LinkForge en el teléfono y toca «Activar modo Pro». Si Shizuku pide permiso, toca Permitir.",
+    "Mantén Shizuku en marcha. Tras reiniciar el teléfono, vuelve a iniciar Shizuku y toca «Activar modo Pro».",
+  ],
+  proShizukuTip:
+    "Shizuku se inicia en el teléfono con la depuración inalámbrica, sin PC. Si no lo tienes, usa el PC por USB.",
+  proPhoneTitle: "En el teléfono (USB)",
+  proPhoneSub: "Hazlo una sola vez si usas el PC por USB. La depuración USB queda activada.",
   proPhoneSteps: [
     "Abre Ajustes, entra en Información del teléfono y toca 7 veces Número de compilación. En Xiaomi y HyperOS toca Versión de HyperOS o Versión de MIUI. Verás “Ya eres desarrollador”.",
     "Vuelve atrás, abre Opciones de desarrollador y activa Depuración USB.",
@@ -264,7 +273,7 @@ export const es: Texts = {
   ],
   proPhoneTip:
     "Xiaomi / HyperOS: activa también “Depuración USB (ajustes de seguridad)” e “Instalar por USB”. Si no aparece la petición, prueba otro cable o puerto USB.",
-  proPcTitle: "En el PC",
+  proPcTitle: "En el PC (USB)",
   proPcSub: "Repítelo después de cada reinicio del teléfono.",
   proPcSteps: [
     "Instala LinkForge en el PC y descarga linkforge-shell.dex desde la página de versiones. Ponlo en la carpeta Descargas.",
@@ -277,7 +286,7 @@ export const es: Texts = {
   proChecks: [
     "Al abrir la pantalla del teléfono desde el PC ya no aparece la petición de compartir pantalla.",
     "En Apps, cada app tiene también un botón para abrirla en una ventana separada.",
-    "El teléfono muestra “Pro Mode” mientras está conectado al PC.",
+    "La tarjeta Modo Pro del teléfono dice «Modo Pro activo».",
   ],
   proFaqTitle: "Problemas comunes",
   proFaq: [
@@ -295,7 +304,7 @@ export const es: Texts = {
     },
     {
       q: "¿Puedo activarlo solo desde el teléfono, sin PC?",
-      a: "Por ahora no. El teléfono no puede iniciar solo el componente del sistema: necesita un PC conectado por USB.",
+      a: "Sí, con Shizuku: inícialo en el teléfono con la depuración inalámbrica y toca «Activar modo Pro» en LinkForge. Sin Shizuku necesitas el PC por USB.",
     },
   ],
   technical: "Detalles técnicos",
@@ -340,7 +349,7 @@ export const esErrors: Errors = {
   smsUnconfirmed: "El teléfono no ha confirmado el envío. Compruébalo en el teléfono antes de enviarlo otra vez.",
   noNumber: "Esta conversación no tiene número de teléfono.",
   captureDenied: "No se ha permitido compartir la pantalla en el teléfono.",
-  proNeeded: "Las ventanas propias necesitan el modo Pro. Conecta el teléfono por USB e inicia el modo Pro en el PC.",
+  proNeeded: "Las ventanas propias necesitan el modo Pro. Actívalo en el teléfono con Shizuku, o conecta el teléfono por USB e inícialo en el PC.",
   captureFailed: "Android no ha empezado a compartir la pantalla. Inténtalo de nuevo.",
   displayRefused: "El teléfono ha rechazado mostrar la pantalla.",
   noThumbnail: "Esta foto no tiene vista previa.",

@@ -22,6 +22,7 @@ import com.linkforge.app.notifications.NotificationRelay
 import com.linkforge.app.files.FileStore
 import com.linkforge.app.phone.PhoneFeatures
 import com.linkforge.app.photo.PhotoStore
+import com.linkforge.app.pro.ProManager
 import com.linkforge.app.service.LinkForgeService
 import com.linkforge.app.sms.SmsStore
 import kotlinx.coroutines.CancellationException
@@ -72,6 +73,7 @@ class SessionController(
     private val remote: RemoteControl,
     private val clipboard: ClipboardBridge,
     private val phone: PhoneFeatures,
+    private val pro: ProManager,
 ) {
 
     private val appContext = context.applicationContext
@@ -113,6 +115,11 @@ class SessionController(
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
+
+    init {
+        // A phone-started Pro Mode server shares its token with the desktop.
+        pro.onTokenChanged = { token -> sendProToken(token) }
+    }
 
     /** Connect with a scanned QR URI. The secret is used once. */
     fun connectWithPairing(uri: String) {
@@ -257,6 +264,27 @@ class SessionController(
         phone.start(session, scope)
         _state.value = ConnectionState.Connected(info, session.rttMs().toLong())
         startProbes(session)
+        scope.launch { syncProToken(session) }
+    }
+
+    /** Tell the desktop which shell token the phone holds, or that none runs. */
+    private fun sendProToken(token: String?) {
+        val session = handle ?: return
+        scope.launch {
+            try {
+                session.sendProShellToken(token ?: "")
+            } catch (error: Exception) {
+                AndroidLog.d(TAG, "pro token not sent", error)
+            }
+        }
+    }
+
+    private suspend fun syncProToken(session: SessionHandle) {
+        try {
+            session.sendProShellToken(pro.currentToken() ?: "")
+        } catch (error: Exception) {
+            AndroidLog.d(TAG, "pro token not synced", error)
+        }
     }
 
     private fun handleEvent(session: SessionHandle, event: SessionEvent) {
@@ -266,6 +294,7 @@ class SessionController(
         when (event) {
             is SessionEvent.Connected -> {
                 _state.value = ConnectionState.Connected(event.info, currentRtt())
+                scope.launch { syncProToken(session) }
             }
             is SessionEvent.Disconnected -> {
                 scope.launch { lost(session, event.reason.ifBlank { "session ended" }) }

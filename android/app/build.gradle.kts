@@ -20,13 +20,22 @@ android {
         applicationId = "com.linkforge.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 7
+        versionName = "0.1.6"
     }
 
     buildFeatures {
+        aidl = true
         compose = true
         buildConfig = true
+    }
+
+    sourceSets {
+        getByName("main") {
+            // The Pro Mode shell server runs inside the Shizuku UserService
+            // process, so its classes ship in the app APK too.
+            java.srcDir("../../android-shell-server/src/main/java")
+        }
     }
 
     compileOptions {
@@ -77,6 +86,10 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.2")
     implementation("androidx.camera:camera-view:1.5.2")
     implementation("com.google.zxing:core:3.5.4")
+
+    // Shizuku lets the phone start the Pro Mode shell server without a PC.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     // UniFFI 0.28 runtime. The AAR ships libjnidispatch.so for every ABI.
     implementation("net.java.dev.jna:jna:5.19.1@aar")

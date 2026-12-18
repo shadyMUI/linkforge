@@ -11,11 +11,15 @@ no code-signing certificate.
 | Windows installer (NSIS) | `scripts/build-installer.ps1` | Built, unsigned |
 | Linux packages (.deb, AppImage) | `.github/workflows/linux-packages.yml` | Built and tried on a virtual screen |
 | Android APK | `android/app` | Release build, signed with the debug key |
-| `linkforge-shell.dex` | `android-shell-server` | Not part of the release |
+| `linkforge-shell.dex` | `android-shell-server` | Built, attached to the release |
 
-Every part has version `0.1.5`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.6`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 6). Raise `versionCode` too for the next APK.
+`versionCode` 7). Raise `versionCode` too for the next APK.
+
+The Android app also starts the shell server from the phone through Shizuku.
+Its classes come from `android-shell-server/src/main/java` and are compiled
+into the app APK.
 
 ## Desktop bundle
 

@@ -639,25 +639,53 @@
         <h1 id="title">Attivare la Pro Mode</h1>
         <p class="lead">
           La Pro Mode avvia lo schermo virtuale senza la richiesta di condivisione e apre le app
-          in finestre separate. I passaggi sono due: uno sul telefono e uno sul PC, con il telefono
-          collegato via USB.
+          in finestre separate. Puoi attivarla dal telefono con Shizuku, senza PC, oppure dal PC
+          con il telefono collegato via USB.
         </p>
         <div class="chips">
-          <span class="chip">1. Sul telefono</span>
-          <span class="chip">2. Sul PC</span>
+          <span class="chip">1. Solo telefono (Shizuku)</span>
+          <span class="chip">2. Telefono via USB</span>
+          <span class="chip">3. Sul PC</span>
           <span class="chip"><a href="#problemi">Problemi comuni</a></span>
         </div>
         <div class="callout">
-          <strong>Serve un cavo USB dati</strong>
-          La Pro Mode non si può ancora avviare solo dal telefono: il PC serve per avviare il
-          componente di sistema. Dopo l’attivazione resta attiva finché il telefono non si riavvia.
+          <strong>Due modi per attivarla</strong>
+          Con Shizuku basta il telefono: avvia Shizuku con il debug wireless e tocca
+          <strong>Attiva Pro Mode</strong> in LinkForge. Senza Shizuku serve un cavo USB dati e il PC.
+          Dopo l’attivazione resta attiva finché il telefono non si riavvia.
         </div>
       </section>
 
-      <section class="step-card phone" id="telefono" aria-labelledby="phone-title">
+      <section class="step-card phone" id="shizuku" aria-labelledby="shizuku-title">
         <div class="step-head">
           <span class="step-num" aria-hidden="true">1</span>
-          <h2 id="phone-title">Sul telefono</h2>
+          <h2 id="shizuku-title">Solo telefono (Shizuku)</h2>
+        </div>
+        <p class="step-sub">Senza PC. Shizuku avvia la Pro Mode dal telefono.</p>
+        <ol class="steps">
+          <li>
+            Installa <strong>Shizuku</strong> e avvialo con il debug wireless
+            (<strong>Impostazioni → Opzioni sviluppatore → Debug wireless</strong>).
+          </li>
+          <li>
+            Apri <strong>LinkForge</strong> sul telefono e tocca <strong>Attiva Pro Mode</strong>.
+            Se Shizuku chiede il permesso, tocca <strong>Consenti</strong>.
+          </li>
+          <li>
+            Tieni Shizuku attivo. Dopo un riavvio del telefono riavvia Shizuku e tocca di nuovo
+            <strong>Attiva Pro Mode</strong>.
+          </li>
+        </ol>
+        <p class="tip">
+          <strong>Shizuku</strong> si avvia dal telefono con il debug wireless, senza PC. Se non lo
+          hai, puoi usare il PC via USB.
+        </p>
+      </section>
+
+      <section class="step-card" id="telefono" aria-labelledby="phone-title">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">2</span>
+          <h2 id="phone-title">Sul telefono (via USB)</h2>
         </div>
         <p class="step-sub">Da fare una volta sola. Il debug USB resta attivo anche dopo.</p>
         <ol class="steps">
@@ -685,7 +713,7 @@
 
       <section class="step-card pc" id="pc" aria-labelledby="pc-title">
         <div class="step-head">
-          <span class="step-num" aria-hidden="true">2</span>
+          <span class="step-num" aria-hidden="true">3</span>
           <h2 id="pc-title">Sul PC</h2>
         </div>
         <p class="step-sub">Da ripetere dopo ogni riavvio del telefono.</p>
@@ -730,7 +758,7 @@
         <ul>
           <li>Quando apri lo schermo del telefono dal PC, non compare la richiesta di condivisione.</li>
           <li>Nella sezione <strong>App</strong>, ogni app ha anche il pulsante per aprirla in una finestra separata.</li>
-          <li>Il telefono mostra <strong>Pro Mode</strong> quando è collegato al PC.</li>
+          <li>Il riquadro <strong>Pro Mode</strong> del telefono mostra <strong>Pro Mode attiva</strong>.</li>
         </ul>
       </section>
 
@@ -756,17 +784,17 @@
         <details>
           <summary>Dopo il riavvio del telefono la Pro Mode non c’è più</summary>
           <p>
-            È normale: il componente di sistema si ferma quando il telefono si riavvia. Rifai solo
-            i passaggi della sezione <a href="#pc">Sul PC</a>. Le impostazioni del telefono restano attive.
+            È normale: il componente di sistema si ferma quando il telefono si riavvia. Con Shizuku
+            riavvia Shizuku e tocca <strong>Attiva Pro Mode</strong>; senza Shizuku rifai solo i
+            passaggi della sezione <a href="#pc">Sul PC</a>. Le impostazioni del telefono restano attive.
           </p>
         </details>
 
         <details>
           <summary>Posso attivarla solo dal telefono, senza PC?</summary>
           <p>
-            Per ora no. Il telefono non può avviare da solo il componente che crea lo schermo
-            virtuale: serve un PC collegato via USB. La guida si può però leggere e seguire anche
-            dal telefono.
+            Sì, con <strong>Shizuku</strong>: avvialo dal telefono con il debug wireless, poi tocca
+            <strong>Attiva Pro Mode</strong> in LinkForge. Senza Shizuku serve il PC collegato via USB.
           </p>
         </details>
 

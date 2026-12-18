@@ -252,12 +252,21 @@ export const de: Texts = {
   shortcutRecents: "Letzte Apps, im Fenster des Telefons",
   proGuideTitle: "Pro Mode",
   proGuideBody:
-    "Entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Dafür muss das Telefon per USB am PC hängen; die Anleitung zeigt die Schritte am Telefon und am PC.",
+    "Entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Aktiviere sie am Telefon mit Shizuku, ohne PC, oder am PC per USB.",
   proGuideButton: "Pro-Mode-Anleitung öffnen",
   proIntro:
-    "Die Pro Mode entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Mach die Schritte am Telefon einmal, dann die Schritte am PC mit dem Telefon per USB. Nach einem Neustart des Telefons wiederholst du nur die Schritte am PC.",
-  proPhoneTitle: "Am Telefon",
-  proPhoneSub: "Einmal machen. USB-Debugging bleibt aktiv.",
+    "Die Pro Mode entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Du kannst sie am Telefon mit Shizuku, ohne PC, oder am PC mit dem Telefon per USB aktivieren. Nach einem Neustart des Telefons starte Shizuku neu und tippe auf Pro Mode aktivieren, oder wiederhole die Schritte am PC.",
+  proShizukuTitle: "Nur Telefon (Shizuku)",
+  proShizukuSub: "Ohne PC. Shizuku startet die Pro Mode am Telefon.",
+  proShizukuSteps: [
+    "Installiere Shizuku und starte es mit Wireless-Debugging (Einstellungen → Entwickleroptionen → Wireless-Debugging).",
+    "Öffne LinkForge am Telefon und tippe auf „Pro Mode aktivieren“. Wenn Shizuku nach der Berechtigung fragt, tippe auf Zulassen.",
+    "Lass Shizuku laufen. Nach einem Neustart des Telefons starte Shizuku neu und tippe erneut auf „Pro Mode aktivieren“.",
+  ],
+  proShizukuTip:
+    "Shizuku startet am Telefon mit Wireless-Debugging, ohne PC. Wenn du es nicht hast, nutze den PC per USB.",
+  proPhoneTitle: "Am Telefon (USB)",
+  proPhoneSub: "Einmal machen, wenn du den PC per USB nutzt. USB-Debugging bleibt aktiv.",
   proPhoneSteps: [
     "Öffne Einstellungen, gehe zu Über das Telefon und tippe 7-mal auf Build-Nummer. Bei Xiaomi und HyperOS tippe auf HyperOS-Version oder MIUI-Version. Du siehst „Du bist jetzt Entwickler“.",
     "Gehe zurück, öffne Entwickleroptionen und schalte USB-Debugging ein.",
@@ -265,7 +274,7 @@ export const de: Texts = {
   ],
   proPhoneTip:
     "Xiaomi / HyperOS: schalte auch „USB-Debugging (Sicherheitseinstellungen)“ und „Installation über USB“ ein. Wenn keine Abfrage erscheint, probiere ein anderes Kabel oder einen anderen USB-Anschluss.",
-  proPcTitle: "Am PC",
+  proPcTitle: "Am PC (USB)",
   proPcSub: "Nach jedem Neustart des Telefons wiederholen.",
   proPcSteps: [
     "Installiere LinkForge auf dem PC und lade linkforge-shell.dex von der Release-Seite herunter. Lege die Datei in den Ordner Downloads.",
@@ -278,7 +287,7 @@ export const de: Texts = {
   proChecks: [
     "Beim Öffnen des Telefonbildschirms am PC erscheint keine Freigabe-Abfrage mehr.",
     "Unter Apps hat jede App auch eine Schaltfläche, um sie in einem eigenen Fenster zu öffnen.",
-    "Das Telefon zeigt „Pro Mode“, während es mit dem PC verbunden ist.",
+    "Die Pro-Mode-Karte am Telefon zeigt „Pro Mode ist aktiv“.",
   ],
   proFaqTitle: "Häufige Probleme",
   proFaq: [
@@ -296,7 +305,7 @@ export const de: Texts = {
     },
     {
       q: "Kann ich sie nur am Telefon einschalten, ohne PC?",
-      a: "Noch nicht. Das Telefon kann die Systemkomponente nicht allein starten: Es braucht einen PC per USB.",
+      a: "Ja, mit Shizuku: Starte es am Telefon mit Wireless-Debugging und tippe dann in LinkForge auf „Pro Mode aktivieren“. Ohne Shizuku brauchst du den PC per USB.",
     },
   ],
   technical: "Technische Details",
@@ -341,7 +350,7 @@ export const deErrors: Errors = {
   smsUnconfirmed: "Das Telefon hat den Versand nicht bestätigt. Prüfe es auf dem Telefon, bevor du erneut sendest.",
   noNumber: "Diese Unterhaltung hat keine Telefonnummer.",
   captureDenied: "Die Bildschirmfreigabe wurde auf dem Telefon nicht erlaubt.",
-  proNeeded: "Eigene Fenster brauchen den Pro-Modus. Verbinde das Telefon per USB und starte den Pro-Modus auf dem PC.",
+  proNeeded: "Eigene Fenster brauchen den Pro-Modus. Starte ihn am Telefon mit Shizuku, oder verbinde das Telefon per USB und starte ihn am PC.",
   captureFailed: "Android hat die Bildschirmfreigabe nicht gestartet. Versuche es erneut.",
   displayRefused: "Das Telefon hat die Anzeige des Bildschirms abgelehnt.",
   noThumbnail: "Für dieses Foto gibt es keine Vorschau.",

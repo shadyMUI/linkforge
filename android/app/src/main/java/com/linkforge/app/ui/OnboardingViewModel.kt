@@ -19,6 +19,7 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
     val peers = graph.discovery.peers
     val mirroring = graph.mirror.active
     val remoteEnabled = graph.remote.enabled
+    val proState = graph.pro.state
 
     private val _pins = MutableStateFlow(graph.pinStore.all())
     val pins: StateFlow<List<Pin>> = _pins.asStateFlow()
@@ -62,6 +63,18 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
 
     fun sendClipboard() {
         graph.session.sendClipboard()
+    }
+
+    fun activatePro() {
+        graph.pro.activate()
+    }
+
+    fun refreshPro() {
+        graph.pro.refresh()
+    }
+
+    fun openShizuku() {
+        graph.pro.openShizuku()
     }
 
     override fun onCleared() {

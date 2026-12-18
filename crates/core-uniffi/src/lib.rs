@@ -1057,6 +1057,36 @@ impl SessionHandle {
         .await
     }
 
+    /// Share the token of a shell server that the phone started itself.
+    ///
+    /// Pass an empty token to tell the desktop that no shell server runs.
+    pub async fn send_pro_shell_token(&self, token: String) -> Result<(), LinkError> {
+        let token = token.trim().to_owned();
+        if !token.is_empty()
+            && (token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        {
+            return Err(LinkError::InvalidArgument(
+                "shell token must be 64 hex characters".to_owned(),
+            ));
+        }
+        on_runtime(async move {
+            let envelope = core_proto::Envelope {
+                msg_id: 0,
+                reply_to: 0,
+                status: None,
+                body: Some(core_proto::envelope::Body::ProShellToken(
+                    core_proto::ProShellToken { token },
+                )),
+            };
+            self.session
+                .control
+                .send(envelope)
+                .await
+                .map_err(LinkError::from)
+        })
+        .await
+    }
+
     /// Send one second of encoder measurements to the desktop.
     pub async fn send_video_stats(
         &self,
@@ -2206,6 +2236,7 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::WallpaperRequest(_) => "WallpaperRequest",
         Body::WallpaperResponse(_) => "WallpaperResponse",
         Body::ReliableInput(_) => "ReliableInput",
+        Body::ProShellToken(_) => "ProShellToken",
     }
 }
 

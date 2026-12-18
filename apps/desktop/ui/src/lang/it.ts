@@ -251,12 +251,21 @@ export const it: Texts = {
   shortcutRecents: "App recenti, nella finestra del telefono",
   proGuideTitle: "Pro Mode",
   proGuideBody:
-    "Toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Serve il telefono collegato al PC via USB: la guida mostra i passaggi sul telefono e sul PC.",
+    "Toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Attivala dal telefono con Shizuku, senza PC, oppure dal PC via USB.",
   proGuideButton: "Apri la guida della Pro Mode",
   proIntro:
-    "La Pro Mode toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Fai una volta i passaggi sul telefono, poi quelli sul PC con il telefono via USB. Dopo un riavvio del telefono ripeti solo i passaggi sul PC.",
-  proPhoneTitle: "Sul telefono",
-  proPhoneSub: "Da fare una volta sola. Il debug USB resta attivo.",
+    "La Pro Mode toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Puoi attivarla dal telefono con Shizuku, senza PC, oppure dal PC con il telefono via USB. Dopo un riavvio del telefono riavvia Shizuku e tocca Attiva Pro Mode, oppure ripeti i passaggi sul PC.",
+  proShizukuTitle: "Solo telefono (Shizuku)",
+  proShizukuSub: "Senza PC. Shizuku avvia la Pro Mode dal telefono.",
+  proShizukuSteps: [
+    "Installa Shizuku e avvialo con il debug wireless (Impostazioni → Opzioni sviluppatore → Debug wireless).",
+    "Apri LinkForge sul telefono e tocca “Attiva Pro Mode”. Se Shizuku chiede il permesso, tocca Consenti.",
+    "Tieni Shizuku attivo. Dopo un riavvio del telefono riavvia Shizuku e tocca di nuovo “Attiva Pro Mode”.",
+  ],
+  proShizukuTip:
+    "Shizuku si avvia dal telefono con il debug wireless, senza PC. Se non lo hai, puoi usare il PC via USB.",
+  proPhoneTitle: "Sul telefono (via USB)",
+  proPhoneSub: "Da fare una volta sola se usi il PC via USB. Il debug USB resta attivo.",
   proPhoneSteps: [
     "Apri Impostazioni, vai su Info telefono e tocca 7 volte Numero build. Su Xiaomi e HyperOS tocca Versione HyperOS o Versione MIUI. Compare “Ora sei uno sviluppatore”.",
     "Torna indietro, apri Opzioni sviluppatore e attiva Debug USB.",
@@ -264,7 +273,7 @@ export const it: Texts = {
   ],
   proPhoneTip:
     "Xiaomi / HyperOS: attiva anche “Debug USB (impostazioni di sicurezza)” e “Installa tramite USB”. Se non compare la richiesta, prova un altro cavo o una porta USB diversa.",
-  proPcTitle: "Sul PC",
+  proPcTitle: "Sul PC (via USB)",
   proPcSub: "Da ripetere dopo ogni riavvio del telefono.",
   proPcSteps: [
     "Installa LinkForge sul PC e scarica linkforge-shell.dex dalla pagina delle release. Mettilo nella cartella Download.",
@@ -277,7 +286,7 @@ export const it: Texts = {
   proChecks: [
     "Aprendo lo schermo del telefono dal PC non compare più la richiesta di condivisione.",
     "Nella sezione App, ogni app ha anche il pulsante per aprirla in una finestra separata.",
-    "Il telefono mostra “Pro Mode” mentre è collegato al PC.",
+    "Nel riquadro Pro Mode del telefono compare “Pro Mode attiva”.",
   ],
   proFaqTitle: "Problemi comuni",
   proFaq: [
@@ -295,7 +304,7 @@ export const it: Texts = {
     },
     {
       q: "Posso attivarla solo dal telefono, senza PC?",
-      a: "Per ora no. Il telefono non può avviare da solo il componente di sistema: serve un PC collegato via USB.",
+      a: "Sì, con Shizuku: avvialo dal telefono con il debug wireless, poi tocca “Attiva Pro Mode” in LinkForge. Senza Shizuku serve il PC via USB.",
     },
   ],
   technical: "Dettagli tecnici",
@@ -340,7 +349,7 @@ export const itErrors: Errors = {
   smsUnconfirmed: "Il telefono non ha confermato l’invio. Controlla sul telefono prima di inviarlo di nuovo.",
   noNumber: "Questa conversazione non ha un numero di telefono.",
   captureDenied: "Sul telefono non è stata consentita la condivisione dello schermo.",
-  proNeeded: "Le finestre separate richiedono la modalità Pro. Collega il telefono via USB e avvia la modalità Pro sul PC.",
+  proNeeded: "Le finestre separate richiedono la modalità Pro. Attivala sul telefono con Shizuku, oppure collega il telefono via USB e avviala sul PC.",
   captureFailed: "Android non ha avviato la condivisione dello schermo. Riprova.",
   displayRefused: "Il telefono ha rifiutato di mostrare lo schermo.",
   noThumbnail: "Questa foto non ha un’anteprima.",

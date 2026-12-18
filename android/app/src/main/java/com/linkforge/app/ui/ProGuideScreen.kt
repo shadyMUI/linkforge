@@ -71,6 +71,21 @@ fun ProGuideScreen(onClose: () -> Unit) {
 
         Spacer(modifier = Modifier.height(16.dp))
         GuideCard(
+            title = stringResource(R.string.pro_shizuku_title),
+            sub = stringResource(R.string.pro_shizuku_sub),
+        ) {
+            GuideSteps(
+                listOf(
+                    R.string.pro_shizuku_step1,
+                    R.string.pro_shizuku_step2,
+                    R.string.pro_shizuku_step3,
+                ),
+            )
+            GuideTip(stringResource(R.string.pro_shizuku_tip))
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        GuideCard(
             title = stringResource(R.string.pro_phone_title),
             sub = stringResource(R.string.pro_phone_sub),
         ) {

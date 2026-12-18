@@ -73,6 +73,18 @@ public final class Main {
         }
     }
 
+    /**
+     * Run the shell server inside an existing privileged process, such as a
+     * Shizuku UserService. The caller supplies the context and keeps the
+     * process alive; this method blocks like {@link #main(String[])}.
+     */
+    public static void serveInProcess(Context context, String token) throws IOException {
+        if (token == null || !token.matches("[0-9a-fA-F]{64}")) {
+            throw new IllegalArgumentException("invalid token");
+        }
+        serve(context, token);
+    }
+
     private static void serve(Context context, String token) throws IOException {
         startTcpServer(context, token);
         try (LocalServerSocket server = new LocalServerSocket(SOCKET_NAME)) {
@@ -82,14 +94,23 @@ public final class Main {
                 serveClient(context, socket, token,
                         socket.getInputStream(), socket.getOutputStream());
             }
+        } catch (IOException error) {
+            // The companion app uses loopback TCP. Keep it alive even when
+            // SELinux refuses the abstract socket in this process.
+            Logs.warn("abstract socket unavailable: " + error.getMessage());
+            try {
+                Thread.sleep(Long.MAX_VALUE);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
     /** Loopback TCP listener for the companion app. */
-    private static void startTcpServer(Context context, String token) {
+    private static void startTcpServer(Context context, String token) throws IOException {
+        ServerSocket server = new ServerSocket(TCP_PORT, 4, InetAddress.getByName("127.0.0.1"));
         Thread thread = new Thread(() -> {
-            try (ServerSocket server =
-                         new ServerSocket(TCP_PORT, 4, InetAddress.getByName("127.0.0.1"))) {
+            try (server) {
                 Logs.info("tcp listening on 127.0.0.1:" + TCP_PORT);
                 while (true) {
                     Socket socket = server.accept();

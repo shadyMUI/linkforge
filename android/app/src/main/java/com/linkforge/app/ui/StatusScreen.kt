@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.linkforge.app.R
+import com.linkforge.app.pro.ProState
 import com.linkforge.app.session.ConnectionState
 
 /** Live session view: the desktop, the clipboard and what is still off. */
@@ -42,6 +43,9 @@ fun StatusScreen(
     onStopMirror: () -> Unit,
     permissions: List<PermissionItem>,
     onOpenPro: () -> Unit,
+    proState: ProState,
+    onActivatePro: () -> Unit,
+    onOpenShizuku: () -> Unit,
 ) {
     val info = state.info
     Column(
@@ -98,7 +102,12 @@ fun StatusScreen(
         PermissionChecklist(items = permissions)
 
         Spacer(modifier = Modifier.height(16.dp))
-        ProModeCard(onOpen = onOpenPro)
+        ProModeCard(
+            state = proState,
+            onActivate = onActivatePro,
+            onOpenShizuku = onOpenShizuku,
+            onOpen = onOpenPro,
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(

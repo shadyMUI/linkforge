@@ -252,12 +252,21 @@ export const fr: Texts = {
   shortcutRecents: "Applis récentes, dans la fenêtre du téléphone",
   proGuideTitle: "Pro Mode",
   proGuideBody:
-    "Supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Il faut le téléphone branché au PC en USB ; le guide montre les étapes sur le téléphone et sur le PC.",
+    "Supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Activez-le depuis le téléphone avec Shizuku, sans PC, ou depuis le PC en USB.",
   proGuideButton: "Ouvrir le guide Pro Mode",
   proIntro:
-    "Le mode Pro supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Faites une fois les étapes sur le téléphone, puis les étapes sur le PC avec le téléphone en USB. Après un redémarrage du téléphone, refaites seulement les étapes sur le PC.",
-  proPhoneTitle: "Sur le téléphone",
-  proPhoneSub: "À faire une seule fois. Le débogage USB reste activé.",
+    "Le mode Pro supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Vous pouvez l’activer depuis le téléphone avec Shizuku, sans PC, ou depuis le PC avec le téléphone en USB. Après un redémarrage du téléphone, relancez Shizuku et touchez Activer le mode Pro, ou refaites les étapes sur le PC.",
+  proShizukuTitle: "Téléphone seul (Shizuku)",
+  proShizukuSub: "Sans PC. Shizuku lance le mode Pro depuis le téléphone.",
+  proShizukuSteps: [
+    "Installez Shizuku et lancez-le avec le débogage sans fil (Paramètres → Options pour les développeurs → Débogage sans fil).",
+    "Ouvrez LinkForge sur le téléphone et touchez « Activer le mode Pro ». Si Shizuku demande l’autorisation, touchez Autoriser.",
+    "Gardez Shizuku lancé. Après un redémarrage du téléphone, relancez Shizuku et touchez de nouveau « Activer le mode Pro ».",
+  ],
+  proShizukuTip:
+    "Shizuku se lance sur le téléphone avec le débogage sans fil, sans PC. Si vous ne l’avez pas, utilisez le PC en USB.",
+  proPhoneTitle: "Sur le téléphone (USB)",
+  proPhoneSub: "À faire une seule fois si vous utilisez le PC en USB. Le débogage USB reste activé.",
   proPhoneSteps: [
     "Ouvrez Paramètres, allez dans À propos du téléphone et touchez Numéro de build 7 fois. Sur Xiaomi et HyperOS, touchez Version HyperOS ou Version MIUI. Le message « Vous êtes maintenant développeur » apparaît.",
     "Revenez en arrière, ouvrez Options pour les développeurs et activez Débogage USB.",
@@ -265,7 +274,7 @@ export const fr: Texts = {
   ],
   proPhoneTip:
     "Xiaomi / HyperOS : activez aussi « Débogage USB (paramètres de sécurité) » et « Installer via USB ». Si la demande n’apparaît pas, essayez un autre câble ou port USB.",
-  proPcTitle: "Sur le PC",
+  proPcTitle: "Sur le PC (USB)",
   proPcSub: "À refaire après chaque redémarrage du téléphone.",
   proPcSteps: [
     "Installez LinkForge sur le PC et téléchargez linkforge-shell.dex depuis la page des versions. Placez-le dans le dossier Téléchargements.",
@@ -278,7 +287,7 @@ export const fr: Texts = {
   proChecks: [
     "En ouvrant l’écran du téléphone depuis le PC, la demande de partage d’écran n’apparaît plus.",
     "Dans Applis, chaque appli a aussi un bouton pour l’ouvrir dans une fenêtre séparée.",
-    "Le téléphone affiche « Pro Mode » pendant qu’il est connecté au PC.",
+    "La carte Mode Pro du téléphone affiche « Mode Pro actif ».",
   ],
   proFaqTitle: "Problèmes courants",
   proFaq: [
@@ -296,7 +305,7 @@ export const fr: Texts = {
     },
     {
       q: "Puis-je l’activer seulement depuis le téléphone, sans PC ?",
-      a: "Pas encore. Le téléphone ne peut pas démarrer seul le composant système : il faut un PC branché en USB.",
+      a: "Oui, avec Shizuku : lancez-le sur le téléphone avec le débogage sans fil, puis touchez « Activer le mode Pro » dans LinkForge. Sans Shizuku, il faut le PC en USB.",
     },
   ],
   technical: "Détails techniques",
@@ -341,7 +350,7 @@ export const frErrors: Errors = {
   smsUnconfirmed: "Le téléphone n’a pas confirmé l’envoi. Vérifiez sur le téléphone avant de l’envoyer à nouveau.",
   noNumber: "Cette conversation n’a pas de numéro de téléphone.",
   captureDenied: "Le partage d’écran n’a pas été autorisé sur le téléphone.",
-  proNeeded: "Les fenêtres séparées demandent le mode Pro. Connectez le téléphone en USB et lancez le mode Pro sur le PC.",
+  proNeeded: "Les fenêtres séparées demandent le mode Pro. Activez-le sur le téléphone avec Shizuku, ou connectez le téléphone en USB et lancez-le sur le PC.",
   captureFailed: "Android n’a pas démarré le partage d’écran. Réessayez.",
   displayRefused: "Le téléphone a refusé d’afficher l’écran.",
   noThumbnail: "Cette photo n’a pas d’aperçu.",

@@ -71,6 +71,7 @@ import com.linkforge.app.files.FileStore
 import com.linkforge.app.phone.CallStore
 import com.linkforge.app.phone.ContactStore
 import com.linkforge.app.photo.PhotoStore
+import com.linkforge.app.pro.ProState
 import com.linkforge.app.session.ConnectionState
 import com.linkforge.app.sms.SmsStore
 import kotlinx.coroutines.awaitCancellation
@@ -121,6 +122,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
     val peers by viewModel.peers.collectAsStateWithLifecycle()
     val mirroring by viewModel.mirroring.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
+    val proState by viewModel.proState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
 
@@ -148,6 +150,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
         if (smsGranted) {
             SmsStore.refresh()
         }
+        viewModel.refreshPro()
         viewModel.connectLast()
     }
 
@@ -261,6 +264,9 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
                         onStopMirror = viewModel::stopMirror,
                         permissions = permissions,
                         onOpenPro = { showProGuide = true },
+                        proState = proState,
+                        onActivatePro = viewModel::activatePro,
+                        onOpenShizuku = viewModel::openShizuku,
                     )
                     else -> {
                         if (scanning) {
@@ -287,6 +293,9 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
                                 onConnectPin = viewModel::connect,
                                 onRetry = viewModel::retryNow,
                                 onOpenPro = { showProGuide = true },
+                                proState = proState,
+                                onActivatePro = viewModel::activatePro,
+                                onOpenShizuku = viewModel::openShizuku,
                             )
                         }
                     }
@@ -309,6 +318,9 @@ private fun HomeScreen(
     onConnectPin: (Pin) -> Unit,
     onRetry: () -> Unit,
     onOpenPro: () -> Unit,
+    proState: ProState,
+    onActivatePro: () -> Unit,
+    onOpenShizuku: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -378,7 +390,12 @@ private fun HomeScreen(
         PermissionChecklist(items = permissions)
 
         Spacer(modifier = Modifier.height(16.dp))
-        ProModeCard(onOpen = onOpenPro)
+        ProModeCard(
+            state = proState,
+            onActivate = onActivatePro,
+            onOpenShizuku = onOpenShizuku,
+            onOpen = onOpenPro,
+        )
 
         if (peers.isNotEmpty()) {
             Spacer(modifier = Modifier.height(28.dp))

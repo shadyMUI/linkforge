@@ -264,12 +264,21 @@ export const en = {
   shortcutRecents: "Recent apps, in the phone screen window",
   proGuideTitle: "Pro Mode",
   proGuideBody:
-    "Removes the screen-sharing request and opens apps in separate windows. It needs the phone on USB with the PC; the guide shows the steps on the phone and on the PC.",
+    "Removes the screen-sharing request and opens apps in separate windows. Turn it on from the phone with Shizuku, without a PC, or from the PC over USB.",
   proGuideButton: "Open the Pro Mode guide",
   proIntro:
-    "Pro Mode removes the screen-sharing request and opens apps in separate windows. Do the phone steps once, then the PC steps with the phone on USB. After a phone restart, repeat only the PC steps.",
-  proPhoneTitle: "On the phone",
-  proPhoneSub: "Do this once. USB debugging stays on.",
+    "Pro Mode removes the screen-sharing request and opens apps in separate windows. You can turn it on from the phone with Shizuku, without a PC, or from the PC with the phone on USB. After a phone restart, start Shizuku again and tap Activate Pro Mode, or repeat the PC steps.",
+  proShizukuTitle: "Phone only (Shizuku)",
+  proShizukuSub: "No PC. Shizuku starts Pro Mode from the phone.",
+  proShizukuSteps: [
+    "Install Shizuku and start it with wireless debugging (Settings → Developer options → Wireless debugging).",
+    "Open LinkForge on the phone and tap “Activate Pro Mode”. If Shizuku asks for permission, tap Allow.",
+    "Keep Shizuku running. After a phone restart, start Shizuku again and tap “Activate Pro Mode”.",
+  ],
+  proShizukuTip:
+    "Shizuku starts on the phone with wireless debugging, without a PC. If you do not have it, use the PC over USB.",
+  proPhoneTitle: "On the phone (USB)",
+  proPhoneSub: "Do this once if you use the PC over USB. USB debugging stays on.",
   proPhoneSteps: [
     "Open Settings, go to About phone and tap Build number 7 times. On Xiaomi and HyperOS tap HyperOS version or MIUI version. You should see “You are now a developer”.",
     "Go back, open Developer options and turn on USB debugging.",
@@ -277,7 +286,7 @@ export const en = {
   ],
   proPhoneTip:
     "Xiaomi / HyperOS: also turn on “USB debugging (Security settings)” and “Install via USB”. If no prompt appears, try another cable or USB port.",
-  proPcTitle: "On the PC",
+  proPcTitle: "On the PC (USB)",
   proPcSub: "Repeat this after every phone restart.",
   proPcSteps: [
     "Install LinkForge on the PC and download linkforge-shell.dex from the releases page. Put it in the Downloads folder.",
@@ -290,7 +299,7 @@ export const en = {
   proChecks: [
     "Opening the phone screen from the PC no longer asks to share the screen.",
     "In Apps, each app also has a button to open it in its own window.",
-    "The phone shows “Pro Mode” while it is connected to the PC.",
+    "The Pro Mode card on the phone says “Pro Mode is on”.",
   ],
   proFaqTitle: "Common problems",
   proFaq: [
@@ -308,7 +317,7 @@ export const en = {
     },
     {
       q: "Can I turn it on from the phone alone?",
-      a: "Not yet. The phone cannot start the system component by itself: it needs a PC connected over USB.",
+      a: "Yes, with Shizuku: start it on the phone with wireless debugging, then tap “Activate Pro Mode” in LinkForge. Without Shizuku you need the PC over USB.",
     },
   ],
   technical: "Technical details",

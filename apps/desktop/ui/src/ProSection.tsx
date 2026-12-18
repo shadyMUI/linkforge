@@ -19,6 +19,20 @@ export function ProSection(_: SectionProps) {
       <div className="card guide-card">
         <h2>
           <span className="guide-num" aria-hidden="true">1</span>
+          {t.proShizukuTitle}
+        </h2>
+        <p className="note">{t.proShizukuSub}</p>
+        <ol className="guide-steps">
+          {t.proShizukuSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="note guide-tip">{t.proShizukuTip}</p>
+      </div>
+
+      <div className="card guide-card">
+        <h2>
+          <span className="guide-num" aria-hidden="true">2</span>
           {t.proPhoneTitle}
         </h2>
         <p className="note">{t.proPhoneSub}</p>
@@ -32,7 +46,7 @@ export function ProSection(_: SectionProps) {
 
       <div className="card guide-card">
         <h2>
-          <span className="guide-num" aria-hidden="true">2</span>
+          <span className="guide-num" aria-hidden="true">3</span>
           {t.proPcTitle}
         </h2>
         <p className="note">{t.proPcSub}</p>

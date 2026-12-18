@@ -17,6 +17,9 @@ pub const DEX_FILE: &str = "linkforge-shell.dex";
 /// File that holds the token of the running shell server.
 pub const TOKEN_FILE: &str = "shell-token";
 
+/// Marker for a token that the phone started itself through Shizuku.
+const PHONE_TOKEN_FILE: &str = "shell-token-phone";
+
 /// One successful elevation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Elevation {
@@ -54,10 +57,41 @@ pub async fn elevate(dex_path: &Path) -> Result<Elevation> {
 
 /// Store the shell token for the daemon process that starts the display.
 pub fn save_token(token: &str) -> Result<()> {
-    let path = state_dir()?.join(TOKEN_FILE);
+    let dir = state_dir()?;
+    std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
+    let path = dir.join(TOKEN_FILE);
     std::fs::write(&path, token).with_context(|| format!("write {}", path.display()))?;
     restrict(&path)?;
+    remove_if_present(&dir.join(PHONE_TOKEN_FILE))?;
     Ok(())
+}
+
+/// Store a token that the phone started itself through Shizuku.
+pub fn save_phone_token(token: &str) -> Result<()> {
+    save_token(token)?;
+    let marker = state_dir()?.join(PHONE_TOKEN_FILE);
+    std::fs::write(&marker, b"1").with_context(|| format!("write {}", marker.display()))?;
+    Ok(())
+}
+
+/// Clear a phone-started token, but keep a token started over USB.
+pub fn clear_phone_token() -> Result<()> {
+    let dir = state_dir()?;
+    let marker = dir.join(PHONE_TOKEN_FILE);
+    if !marker.exists() {
+        return Ok(());
+    }
+    remove_if_present(&dir.join(TOKEN_FILE))?;
+    remove_if_present(&marker)?;
+    Ok(())
+}
+
+fn remove_if_present(path: &Path) -> Result<()> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error).with_context(|| format!("remove {}", path.display())),
+    }
 }
 
 /// Read the token of the running shell server, if one was started.
@@ -178,6 +212,15 @@ mod tests {
         std::env::set_var("LINKFORGE_STATE_DIR", dir.path());
         let token = fresh_token();
         save_token(&token).unwrap();
+        assert_eq!(load_token().as_deref(), Some(token.as_str()));
+        let phone = fresh_token();
+        save_phone_token(&phone).unwrap();
+        assert_eq!(load_token().as_deref(), Some(phone.as_str()));
+        clear_phone_token().unwrap();
+        assert!(load_token().is_none());
+        // An empty phone message must not clear a token started over USB.
+        save_token(&token).unwrap();
+        clear_phone_token().unwrap();
         assert_eq!(load_token().as_deref(), Some(token.as_str()));
         std::fs::remove_file(dir.path().join(TOKEN_FILE)).unwrap();
         assert!(load_token().is_none());

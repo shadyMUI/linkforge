@@ -858,6 +858,8 @@ internal open class UniffiVTableCallbackInterfaceSessionListener(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -971,6 +973,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_state(`ptr`: Pointer,`media`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_notifications(`ptr`: Pointer,`notifications`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pro_shell_token(`ptr`: Pointer,`token`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_sms_conversations(`ptr`: Pointer,`conversations`: RustBuffer.ByValue,
     ): Long
@@ -1196,6 +1200,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_notifications(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pro_shell_token(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_conversations(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_result(
@@ -1362,6 +1368,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_notifications() != 37173.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pro_shell_token() != 28395.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_conversations() != 9942.toShort()) {
@@ -2781,6 +2790,13 @@ public interface SessionHandleInterface {
     suspend fun `sendNotifications`(`notifications`: List<RemoteNotification>)
     
     /**
+     * Share the token of a shell server that the phone started itself.
+     *
+     * Pass an empty token to tell the desktop that no shell server runs.
+     */
+    suspend fun `sendProShellToken`(`token`: kotlin.String)
+
+    /**
      * Replace the desktop's conversation list.
      *
      * The desktop keeps the newest list per session. Newest first.
@@ -3610,6 +3626,33 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     }
 
     
+    /**
+     * Share the token of a shell server that the phone started itself.
+     *
+     * Pass an empty token to tell the desktop that no shell server runs.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendProShellToken`(`token`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pro_shell_token(
+                thisPtr,
+                FfiConverterString.lower(`token`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
     /**
      * Replace the desktop's conversation list.
      *

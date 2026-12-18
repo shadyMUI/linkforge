@@ -3,6 +3,7 @@ import {
   disconnect,
   forgetPhones,
   muteApp,
+  openProGuide,
   ping,
   setClipboard,
   setLanguage,
@@ -158,6 +159,16 @@ export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
           </button>
         </div>
       )}
+
+      <div className="card setting">
+        <div>
+          <h2>{t.proGuideTitle}</h2>
+          <p>{t.proGuideBody}</p>
+        </div>
+        <button className="button" onClick={() => void openProGuide().catch(fail)}>
+          {t.proGuideButton}
+        </button>
+      </div>
 
       <div className="card">
         <h2>{t.shortcuts}</h2>

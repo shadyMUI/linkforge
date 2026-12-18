@@ -96,6 +96,9 @@ fun StatusScreen(
         Spacer(modifier = Modifier.height(16.dp))
         PermissionChecklist(items = permissions)
 
+        Spacer(modifier = Modifier.height(16.dp))
+        ProModeCard()
+
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(
             onClick = onDisconnect,

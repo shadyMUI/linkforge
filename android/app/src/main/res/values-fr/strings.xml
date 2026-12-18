@@ -46,6 +46,9 @@
     <string name="remote_off_body">Utilisez la souris et le clavier du PC sur l’écran du téléphone et ouvrez des applis. Activez « Contrôle à distance LinkForge » dans la liste qui s’ouvre.</string>
     <string name="permissions_title">Activer plus de fonctions</string>
     <string name="permissions_body">Toutes sont facultatives. Autorisez seulement ce que vous voulez utiliser depuis le PC.</string>
+    <string name="pro_title">Pro Mode</string>
+    <string name="pro_body">Supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Il faut le téléphone branché au PC en USB ; le guide montre les étapes sur le téléphone et sur le PC.</string>
+    <string name="pro_button">Ouvrir le guide</string>
     <string name="permission_off">Désactivé</string>
     <string name="allow_button">Autoriser</string>
     <string name="contacts_title">Contacts</string>

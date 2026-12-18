@@ -261,6 +261,10 @@ export const en = {
   shortcutBack: "Back, in the phone screen window",
   shortcutHome: "Home, in the phone screen window",
   shortcutRecents: "Recent apps, in the phone screen window",
+  proGuideTitle: "Pro Mode",
+  proGuideBody:
+    "Removes the screen-sharing request and opens apps in separate windows. It needs the phone on USB with the PC; the guide shows the steps on the phone and on the PC.",
+  proGuideButton: "Open the Pro Mode guide",
   technical: "Technical details",
   technicalHint: "Useful when something does not connect.",
   pcName: "PC name",

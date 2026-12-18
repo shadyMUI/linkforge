@@ -47,7 +47,7 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
 | Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |
-| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off |
+| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off. The desktop and phone apps link to the guide in `site/pro-mode.html` |
 | Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen (bar not tried with a live phone yet). Several Pro Mode windows can stay open together and each closes its own phone session |
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
 | Messages | SMS conversation list, thread view and send from the desktop window. A new message to a contact is not tried yet |

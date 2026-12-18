@@ -249,6 +249,10 @@ export const fr: Texts = {
   shortcutBack: "Retour, dans la fenêtre du téléphone",
   shortcutHome: "Accueil, dans la fenêtre du téléphone",
   shortcutRecents: "Applis récentes, dans la fenêtre du téléphone",
+  proGuideTitle: "Pro Mode",
+  proGuideBody:
+    "Supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Il faut le téléphone branché au PC en USB ; le guide montre les étapes sur le téléphone et sur le PC.",
+  proGuideButton: "Ouvrir le guide Pro Mode",
   technical: "Détails techniques",
   technicalHint: "Utiles quand quelque chose ne se connecte pas.",
   pcName: "Nom du PC",

@@ -47,6 +47,9 @@
     <string name="remote_off_body">Use the PC mouse and keyboard on the phone screen, and open apps. Turn on “LinkForge remote control” in the list that opens.</string>
     <string name="permissions_title">Turn on more features</string>
     <string name="permissions_body">Each one is optional. Allow only what you want to use from the PC.</string>
+    <string name="pro_title">Pro Mode</string>
+    <string name="pro_body">Removes the screen-sharing request and opens apps in separate windows. It needs the phone on USB with the PC; the guide shows the steps on the phone and on the PC.</string>
+    <string name="pro_button">Open the guide</string>
     <string name="permission_off">Off</string>
     <string name="allow_button">Allow</string>
     <string name="contacts_title">Contacts</string>

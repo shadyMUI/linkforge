@@ -7,6 +7,7 @@ import {
   dismissNotification,
   mediaControl,
   muteApp,
+  openProGuide,
   phoneKey,
   quickControl,
   replyNotification,
@@ -84,6 +85,13 @@ export function PhonePane({
             : t.openScreen}
       </button>
       {busy === "screen" && !mirror && <p className="note">{t.screenPrompt}</p>}
+      <button
+        className="button wide-button"
+        onClick={() => void openProGuide()}
+      >
+        <Icon name="window" />
+        {t.proGuideButton}
+      </button>
       {mirror && (
         <div className="nav-keys" role="group" aria-label={t.screenOpen}>
           {(["back", "home", "recents"] as const).map((key) => (

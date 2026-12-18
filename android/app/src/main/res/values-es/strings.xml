@@ -46,6 +46,9 @@
     <string name="remote_off_body">Usa el ratón y el teclado del PC en la pantalla del teléfono y abre apps. Activa «Control remoto de LinkForge» en la lista que se abre.</string>
     <string name="permissions_title">Activa más funciones</string>
     <string name="permissions_body">Todas son opcionales. Permite solo lo que quieras usar desde el PC.</string>
+    <string name="pro_title">Pro Mode</string>
+    <string name="pro_body">Quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Hace falta el teléfono conectado al PC por USB; la guía muestra los pasos en el teléfono y en el PC.</string>
+    <string name="pro_button">Abrir la guía</string>
     <string name="permission_off">Desactivado</string>
     <string name="allow_button">Permitir</string>
     <string name="contacts_title">Contactos</string>

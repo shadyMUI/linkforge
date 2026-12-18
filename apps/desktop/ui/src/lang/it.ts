@@ -248,6 +248,10 @@ export const it: Texts = {
   shortcutBack: "Indietro, nella finestra del telefono",
   shortcutHome: "Home, nella finestra del telefono",
   shortcutRecents: "App recenti, nella finestra del telefono",
+  proGuideTitle: "Pro Mode",
+  proGuideBody:
+    "Toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Serve il telefono collegato al PC via USB: la guida mostra i passaggi sul telefono e sul PC.",
+  proGuideButton: "Apri la guida della Pro Mode",
   technical: "Dettagli tecnici",
   technicalHint: "Utili quando qualcosa non si collega.",
   pcName: "Nome del PC",

@@ -249,6 +249,10 @@ export const de: Texts = {
   shortcutBack: "Zurück, im Fenster des Telefons",
   shortcutHome: "Startbildschirm, im Fenster des Telefons",
   shortcutRecents: "Letzte Apps, im Fenster des Telefons",
+  proGuideTitle: "Pro Mode",
+  proGuideBody:
+    "Entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Dafür muss das Telefon per USB am PC hängen; die Anleitung zeigt die Schritte am Telefon und am PC.",
+  proGuideButton: "Pro-Mode-Anleitung öffnen",
   technical: "Technische Details",
   technicalHint: "Nützlich, wenn sich etwas nicht verbindet.",
   pcName: "PC-Name",

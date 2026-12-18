@@ -46,6 +46,9 @@
     <string name="remote_off_body">Nutze Maus und Tastatur des PCs auf dem Telefonbildschirm und öffne Apps. Aktiviere „LinkForge-Fernsteuerung“ in der Liste, die sich öffnet.</string>
     <string name="permissions_title">Weitere Funktionen aktivieren</string>
     <string name="permissions_body">Alle sind freiwillig. Erlaube nur, was du vom PC aus nutzen möchtest.</string>
+    <string name="pro_title">Pro Mode</string>
+    <string name="pro_body">Entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Dafür muss das Telefon per USB am PC hängen; die Anleitung zeigt die Schritte am Telefon und am PC.</string>
+    <string name="pro_button">Anleitung öffnen</string>
     <string name="permission_off">Aus</string>
     <string name="allow_button">Erlauben</string>
     <string name="contacts_title">Kontakte</string>

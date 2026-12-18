@@ -53,6 +53,9 @@ enum Capability {
 
   // Optional platform module
   CAPABILITY_HFP_AUDIO = 4194304;
+
+  // Phone-controlled PC: the phone shows the PC screen and controls it
+  CAPABILITY_PC_REMOTE = 8388608;
 }
 
 enum Tier {
@@ -1015,6 +1018,58 @@ message ReliableInput {
   uint32 session_tag = 5;        // crc16(display session_id); 0 = full screen
 }
 
+// =============================================================================
+// Phone-controlled PC: the phone shows the PC screen and controls it
+// =============================================================================
+
+message PcScreenRequest {
+  bool stop = 1;              // true ends the stream
+  uint32 max_width = 2;       // longest edge of the picture; 0 = default
+  uint32 quality = 3;         // JPEG quality 1..100; 0 = default
+  uint32 max_fps = 4;         // frame-rate ceiling; 0 = default
+}
+
+message PcScreenResponse {
+  uint32 width = 1;           // desktop screen width in pixels
+  uint32 height = 2;
+  uint32 stream_width = 3;    // encoded frame width; 0 when no stream
+  uint32 stream_height = 4;
+  uint32 max_fps = 5;
+  Status status = 6;
+}
+
+enum PcInputKind {
+  PC_INPUT_KIND_UNSPECIFIED = 0;
+  PC_INPUT_KIND_POINTER_MOVE = 1;
+  PC_INPUT_KIND_POINTER_BUTTON = 2;
+  PC_INPUT_KIND_POINTER_WHEEL = 3;
+  PC_INPUT_KIND_KEY = 4;
+  PC_INPUT_KIND_TEXT = 5;
+  PC_INPUT_KIND_SHORTCUT = 6;
+}
+
+// Modifier bits carried in PcInput.modifiers.
+enum PcModifier {
+  PC_MODIFIER_UNSPECIFIED = 0;
+  PC_MODIFIER_CTRL = 1;
+  PC_MODIFIER_SHIFT = 2;
+  PC_MODIFIER_ALT = 4;
+  PC_MODIFIER_WIN = 8;
+}
+
+message PcInput {
+  PcInputKind kind = 1;
+  float x = 2;                // 0..1 across the desktop picture
+  float y = 3;
+  uint32 button = 4;          // 1 left, 2 right, 3 middle
+  bool down = 5;              // button or key pressed
+  float wheel = 6;            // wheel notches; positive scrolls up
+  string key = 7;             // "enter", "tab", "backspace", "a", "f5" ...
+  uint32 modifiers = 8;       // OR of PcModifier values
+  string text = 9;            // UTF-8 text to type
+  string combo = 10;          // "ctrl+c", "alt+tab", "win+d" ...
+}
+
 message WallpaperRequest {}
 
 message WallpaperResponse {
@@ -1138,6 +1193,11 @@ message Envelope {
 
     // phone-started Pro Mode shell server token
     ProShellToken pro_shell_token = 131;
+
+    // phone-controlled PC
+    PcScreenRequest pc_screen_request = 140;
+    PcScreenResponse pc_screen_response = 141;
+    PcInput pc_input = 142;
   }
 }
 

@@ -126,6 +126,51 @@ impl Fixture {
 }
 
 #[tokio::test]
+async fn pc_screen_frames_cross_the_loopback() {
+    use core_net::pc_channel::{PcFrame, PcScreenReceiver, PcScreenSender, PcStreamMessage};
+
+    let fixture = Fixture::new();
+    let (server, client) = fixture.pair().await;
+    let reader = tokio::spawn(async move {
+        let mut receiver = PcScreenReceiver::accept(&client.connection).await.unwrap();
+        let mut frames = Vec::new();
+        let mut ended = false;
+        while let Some(message) = receiver.next_message().await.unwrap() {
+            match message {
+                PcStreamMessage::Frame(frame) => frames.push(frame),
+                PcStreamMessage::End { .. } => {
+                    ended = true;
+                    break;
+                }
+            }
+        }
+        (frames, ended)
+    });
+    let mut sender = PcScreenSender::open(&server.connection).await.unwrap();
+    let first = PcFrame {
+        seq: 1,
+        width: 1280,
+        height: 720,
+        jpeg: vec![0xFF, 0xD8, 1, 2, 3, 0xFF, 0xD9],
+    };
+    let second = PcFrame {
+        seq: 2,
+        width: 1280,
+        height: 720,
+        jpeg: vec![0xAB; 300_000],
+    };
+    sender.send_frame(&first).await.unwrap();
+    sender.send_frame(&second).await.unwrap();
+    sender.finish().await.unwrap();
+    let (frames, ended) = tokio::time::timeout(Duration::from_secs(10), reader)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(frames, vec![first, second]);
+    assert!(ended);
+}
+
+#[tokio::test]
 async fn pairing_handshake_exchanges_identities() {
     let fixture = Fixture::new();
     let desktop_fp = fixture.desktop.identity.fingerprint();

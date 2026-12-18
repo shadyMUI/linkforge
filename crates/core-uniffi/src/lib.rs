@@ -14,6 +14,7 @@
 uniffi::setup_scaffolding!();
 
 mod input;
+mod pc;
 pub mod phone;
 pub mod video;
 
@@ -185,6 +186,8 @@ pub struct SessionInfo {
     pub capabilities_mask: u64,
     /// Whether the peer advertised Pro Mode.
     pub pro_available: bool,
+    /// Whether the peer can stream its screen for control from this phone.
+    pub pc_remote_available: bool,
 }
 
 /// One finger in a touch event.
@@ -813,6 +816,7 @@ impl LinkForgeCore {
             Ok(Arc::new(SessionHandle {
                 session: Arc::new(session),
                 _endpoint: endpoint,
+                pc: Mutex::new(None),
             }))
         })
         .await
@@ -924,6 +928,8 @@ pub struct SessionHandle {
     // Holding the endpoint keeps the UDP socket and driver alive for as long
     // as the session object exists.
     _endpoint: quinn::Endpoint,
+    // Running PC screen stream, when the phone is controlling the PC.
+    pc: Mutex<Option<pc::PcReceiver>>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -940,6 +946,9 @@ impl SessionHandle {
             tier: tier_name(session.tier),
             capabilities_mask: session.capabilities.mask,
             pro_available: session.capabilities.mask & (core_proto::Capability::MirrorPro as u64)
+                != 0,
+            pc_remote_available: session.capabilities.mask
+                & (core_proto::Capability::PcRemote as u64)
                 != 0,
         }
     }
@@ -1872,6 +1881,85 @@ impl SessionHandle {
         on_runtime(video::open(&self.session.connection, config)).await
     }
 
+    /// Ask the desktop to stream its screen to this phone.
+    ///
+    /// The desktop answers with the screen size and opens a stream of JPEG
+    /// pictures. Read them with [`Self::next_pc_frame`].
+    pub async fn start_pc_control(
+        &self,
+        max_width: u32,
+        quality: u32,
+        max_fps: u32,
+    ) -> Result<pc::PcScreenInfo, LinkError> {
+        on_runtime(pc::start(
+            &self.session,
+            &self.pc,
+            max_width,
+            quality,
+            max_fps,
+        ))
+        .await
+    }
+
+    /// The newest picture of the desktop screen, waiting up to `timeout_ms`.
+    ///
+    /// `None` means no new picture arrived in time. `Closed` means the desktop
+    /// ended the stream.
+    pub async fn next_pc_frame(
+        &self,
+        timeout_ms: u32,
+    ) -> Result<Option<pc::PcScreenFrame>, LinkError> {
+        let stream = pc::stream_of(&self.pc)
+            .ok_or_else(|| LinkError::InvalidArgument("no PC screen stream is running".into()))?;
+        on_runtime(stream.wait_frame(timeout_ms)).await
+    }
+
+    /// Stop the PC screen stream.
+    pub async fn stop_pc_control(&self) -> Result<(), LinkError> {
+        on_runtime(pc::stop(&self.session, &self.pc)).await
+    }
+
+    /// Move the mouse pointer. `x` and `y` are 0..1 across the picture.
+    pub async fn send_pc_pointer_move(&self, x: f32, y: f32) -> Result<(), LinkError> {
+        on_runtime(pc::pointer_move(&self.session, x, y)).await
+    }
+
+    /// Press or release one mouse button: 1 left, 2 right, 3 middle.
+    pub async fn send_pc_pointer_button(
+        &self,
+        x: f32,
+        y: f32,
+        button: u32,
+        down: bool,
+    ) -> Result<(), LinkError> {
+        on_runtime(pc::pointer_button(&self.session, x, y, button, down)).await
+    }
+
+    /// Turn the mouse wheel. Positive values scroll up; 1 is one notch.
+    pub async fn send_pc_wheel(&self, x: f32, y: f32, wheel: f32) -> Result<(), LinkError> {
+        on_runtime(pc::wheel(&self.session, x, y, wheel)).await
+    }
+
+    /// Press or release one key, with optional modifier bits.
+    pub async fn send_pc_key(
+        &self,
+        key: String,
+        down: bool,
+        modifiers: u32,
+    ) -> Result<(), LinkError> {
+        on_runtime(pc::key(&self.session, key, down, modifiers)).await
+    }
+
+    /// Type UTF-8 text on the desktop.
+    pub async fn send_pc_text(&self, text: String) -> Result<(), LinkError> {
+        on_runtime(pc::text(&self.session, text)).await
+    }
+
+    /// Run a shortcut such as `ctrl+c`, `alt+tab` or `win+d`.
+    pub async fn send_pc_shortcut(&self, combo: String) -> Result<(), LinkError> {
+        on_runtime(pc::shortcut(&self.session, combo)).await
+    }
+
     /// Close the session gracefully.
     pub async fn close(&self, reason: String) {
         on_runtime(async move {
@@ -2237,6 +2325,9 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::WallpaperResponse(_) => "WallpaperResponse",
         Body::ReliableInput(_) => "ReliableInput",
         Body::ProShellToken(_) => "ProShellToken",
+        Body::PcScreenRequest(_) => "PcScreenRequest",
+        Body::PcScreenResponse(_) => "PcScreenResponse",
+        Body::PcInput(_) => "PcInput",
     }
 }
 

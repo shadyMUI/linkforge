@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ fun StatusScreen(
     state: ConnectionState.Connected,
     onDisconnect: () -> Unit,
     onSendClipboard: () -> Unit,
+    onOpenPc: () -> Unit,
     mirroring: Boolean,
     onStopMirror: () -> Unit,
     permissions: List<PermissionItem>,
@@ -110,6 +112,9 @@ fun StatusScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+        PcControlCard(available = info.pcRemoteAvailable, onOpen = onOpenPc)
+
+        Spacer(modifier = Modifier.height(16.dp))
         ClipboardCard(onSendClipboard)
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -129,6 +134,39 @@ fun StatusScreen(
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(stringResource(R.string.disconnect_button))
+        }
+    }
+}
+
+@Composable
+private fun PcControlCard(available: Boolean, onOpen: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.pc_card_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    if (available) R.string.pc_card_body else R.string.pc_card_unavailable,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onOpen,
+                enabled = available,
+                modifier = Modifier.height(48.dp),
+            ) {
+                Text(stringResource(R.string.pc_open))
+            }
         }
     }
 }

@@ -18,6 +18,7 @@ mod clipboard;
 mod ipc;
 mod mirror;
 mod notices;
+mod pcscreen;
 mod phone;
 mod pro;
 mod projection;
@@ -269,6 +270,8 @@ pub(crate) struct Daemon {
     clipboard_enabled: Arc<AtomicBool>,
     /// Open full-screen and app windows.
     mirrors: Mutex<Vec<mirror::MirrorSession>>,
+    /// Screen stream for the phone that controls this PC.
+    pc_remote: pcscreen::PcRemote,
     /// Waiting, running and recent file transfers.
     transfer_queue: Arc<std::sync::Mutex<TransferQueue>>,
     /// True while the single transfer worker runs.
@@ -370,6 +373,7 @@ impl Daemon {
             clipboard_enabled: Arc::new(AtomicBool::new(settings.clipboard)),
             settings: tokio::sync::RwLock::new(settings),
             mirrors: Mutex::new(Vec::new()),
+            pc_remote: pcscreen::PcRemote::new(),
             transfer_queue: Arc::new(std::sync::Mutex::new(TransferQueue::default())),
             transfer_worker: AtomicBool::new(false),
             connect_gate: Mutex::new(()),
@@ -748,6 +752,40 @@ impl Daemon {
                             warn!("phone sent an invalid shell token");
                         }
                     }
+                    Some(envelope::Body::PcScreenRequest(request)) => {
+                        let response = if request.stop {
+                            self.pc_remote.stop();
+                            info!("phone stopped the PC screen stream");
+                            core_proto::PcScreenResponse {
+                                status: Some(core_proto::Status {
+                                    code: core_proto::ErrorCode::Ok as i32,
+                                    message: String::new(),
+                                }),
+                                ..Default::default()
+                            }
+                        } else {
+                            pcscreen::start(
+                                Arc::clone(&active.session),
+                                &self.pc_remote,
+                                &request,
+                            )
+                            .await
+                        };
+                        let reply = Envelope {
+                            msg_id: 0,
+                            reply_to: envelope.msg_id,
+                            status: None,
+                            body: Some(envelope::Body::PcScreenResponse(response)),
+                        };
+                        if let Err(err) = active.session.control.send(reply).await {
+                            warn!(%err, "cannot answer the PC screen request");
+                        }
+                    }
+                    Some(envelope::Body::PcInput(input)) => {
+                        if let Err(err) = pcscreen::apply_input(&input) {
+                            debug!(%err, kind = input.kind, "PC input refused");
+                        }
+                    }
                     Some(body) => {
                         self.phone.write().await.apply(&body);
                     }
@@ -761,6 +799,7 @@ impl Daemon {
         }
 
         self.stop_all_mirrors().await;
+        self.pc_remote.stop();
         self.notifications.write().await.clear();
         self.history.write().await.clear();
         self.conversations.write().await.clear();
@@ -991,6 +1030,7 @@ impl Daemon {
 
     /// Close the live session.
     pub(crate) async fn disconnect(&self, reason: &str) {
+        self.pc_remote.stop();
         let active = self.session.lock().await.take();
         if let Some(active) = active {
             active.session.close(reason).await;
@@ -2761,6 +2801,13 @@ fn schedule_trim() {
 
 fn base_capabilities() -> core_proto::DeviceCapabilities {
     let mut capabilities = core_proto::default_base_capabilities();
+    // Only the Windows build can capture its screen and send input.
+    if pcscreen::is_supported() {
+        capabilities.mask |= core_proto::Capability::PcRemote as u64;
+        capabilities
+            .capabilities
+            .push(core_proto::Capability::PcRemote as i32);
+    }
     // A stored shell token means this desktop can start Pro sessions over
     // USB. The phone shows "Pro Mode" only when the peer advertises it.
     if pro::load_token().is_some() {

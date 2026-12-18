@@ -68,6 +68,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.linkforge.app.R
 import com.linkforge.app.data.Pin
 import com.linkforge.app.files.FileStore
+import com.linkforge.app.pc.PcRemoteActivity
 import com.linkforge.app.phone.CallStore
 import com.linkforge.app.phone.ContactStore
 import com.linkforge.app.photo.PhotoStore
@@ -263,6 +264,9 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
                         state = current,
                         onDisconnect = viewModel::disconnect,
                         onSendClipboard = viewModel::sendClipboard,
+                        onOpenPc = {
+                            context.startActivity(Intent(context, PcRemoteActivity::class.java))
+                        },
                         mirroring = mirroring,
                         onStopMirror = viewModel::stopMirror,
                         permissions = permissions,

@@ -4,6 +4,7 @@ import android.content.Context
 import com.linkforge.app.clipboard.ClipboardBridge
 import com.linkforge.app.input.RemoteControl
 import com.linkforge.app.mirror.MirrorController
+import com.linkforge.app.pc.PcRemoteController
 import com.linkforge.app.phone.PhoneFeatures
 import com.linkforge.app.pro.ProManager
 import com.linkforge.app.session.SessionController
@@ -25,6 +26,7 @@ class AppGraph(context: Context) {
     }
     val phone = PhoneFeatures(appContext, remote)
     val pro = ProManager(appContext)
+    val pcRemote = PcRemoteController(appContext)
     val session = SessionController(
         appContext,
         identityStore,
@@ -34,6 +36,7 @@ class AppGraph(context: Context) {
         clipboard,
         phone,
         pro,
+        pcRemote,
     )
     val discovery = DiscoveryController()
     val updates = UpdateManager(appContext)

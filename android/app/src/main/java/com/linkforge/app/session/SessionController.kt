@@ -20,6 +20,7 @@ import com.linkforge.app.input.TouchPoint
 import com.linkforge.app.mirror.MirrorController
 import com.linkforge.app.notifications.NotificationRelay
 import com.linkforge.app.files.FileStore
+import com.linkforge.app.pc.PcRemoteController
 import com.linkforge.app.phone.PhoneFeatures
 import com.linkforge.app.photo.PhotoStore
 import com.linkforge.app.pro.ProManager
@@ -74,6 +75,7 @@ class SessionController(
     private val clipboard: ClipboardBridge,
     private val phone: PhoneFeatures,
     private val pro: ProManager,
+    private val pcRemote: PcRemoteController,
 ) {
 
     private val appContext = context.applicationContext
@@ -251,6 +253,7 @@ class SessionController(
         stayDisconnected = false
         closedByPeer = false
         handle = session
+        pcRemote.attach(session, info.pcRemoteAvailable)
         session.listen(object : SessionListener {
             override fun onEvent(event: SessionEvent) {
                 handleEvent(session, event)
@@ -831,6 +834,7 @@ class SessionController(
 
     private suspend fun closeCurrent() {
         phone.stop()
+        pcRemote.detach()
         NotificationRelay.setSink(null)
         SmsStore.setSink(null)
         mirror.onSessionClosed()

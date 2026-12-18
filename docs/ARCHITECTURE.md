@@ -573,6 +573,9 @@ enum Capability {
 
   // Optional platform module
   CAPABILITY_HFP_AUDIO = 4194304;
+
+  // Phone-controlled PC: the phone shows the PC screen and controls it
+  CAPABILITY_PC_REMOTE = 8388608;
 }
 
 enum Tier {
@@ -2069,6 +2072,7 @@ bit required; `BASE` features work immediately after QR pairing.
 | Phone → PC assisted capture (tile / trampoline) | `BASE` / `CAPABILITY_CLIPBOARD_ASSISTED_PULL` | `ClipboardContent`, `ClipboardCaptureRequest/Response` | — | android `ClipboardTileService`, `ClipboardTrampolineActivity` |
 | Screen mirroring with MediaProjection consent | `BASE` / `CAPABILITY_MIRROR_BASE` | `DisplaySessionRequest/Response`, `DisplaySessionEnd`, `VideoStats`, `VideoAdaptRequest` | `VIDEO_CONFIG` + `VIDEO_NAL` | android `ProjectionService`, `ScreenEncoder`, crate `video-player` |
 | App catalog (for search + launching) | `BASE` / `CAPABILITY_APPS_CATALOG` | `AppCatalogRequest/Response`, `LaunchAppRequest/Response` | icons on `BLOB_CHUNK` | android package manager, UI `Apps` |
+| Phone-controlled PC (Windows only) | `BASE` / `CAPABILITY_PC_REMOTE` (desktop side) | `PcScreenRequest/Response` (140/141), `PcInput` (142) | `PC_SCREEN_FRAME` (0x30, JPEG) + `PC_SCREEN_EOS` (0x31) on a uni-stream from the PC | daemon `pcscreen`, core-net `pc_channel`, android `pc` |
 
 **Note on quick controls.** Toggles are commands, so they use the reliable
 control plane: `TelemetrySnapshot` carries state and
@@ -2091,7 +2095,7 @@ device card updates without a second round trip.
 | Call audio over Bluetooth HFP (Phase 5) | `PRO` optional / `CAPABILITY_HFP_AUDIO` | `CallEvent` + local audio path | local OS audio | `bt-hfp` (feature `bt-hfp`) |
 
 Reserved `Envelope` field numbers: 18, 19, 23–29, 35–39, 47–49, 56–59, 71–79,
-86–89, 94–99, 104–109, 115–119, 124–129 and 131+. A future message takes the
+86–89, 94–99, 104–109, 115–119, 124–129, 131–139 and 143+. A future message takes the
 lowest free number in its own block, never a reused one.
 
 ---

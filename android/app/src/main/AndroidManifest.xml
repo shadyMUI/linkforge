@@ -71,6 +71,12 @@
         </activity>
 
         <activity
+            android:name=".pc.PcRemoteActivity"
+            android:exported="false"
+            android:screenOrientation="fullSensor"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".mirror.ProjectionConsentActivity"
             android:excludeFromRecents="true"
             android:exported="false"

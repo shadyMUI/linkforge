@@ -5,6 +5,7 @@
 //! * [`session`] — application handshake and the live [`Session`].
 //! * [`control_channel`] — request/response and events on bi-stream 0.
 //! * [`file_channel`] / [`video_channel`] / [`input_channel`] — data plane.
+//! * [`pc_channel`] — PC screen stream to the phone.
 //! * [`transfer_store`] — resumable transfer journals.
 //! * [`reconnect`] — exponential backoff.
 //!
@@ -19,6 +20,7 @@ pub mod endpoint;
 pub mod error;
 pub mod file_channel;
 pub mod input_channel;
+pub mod pc_channel;
 pub mod reconnect;
 pub mod session;
 mod stream_io;

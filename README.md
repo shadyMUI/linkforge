@@ -17,10 +17,10 @@ Download the files from the
 
 | File | For |
 |---|---|
-| `LinkForge_0.1.8_x64-setup.exe` | Windows |
-| `LinkForge_0.1.8_android.apk` | Android phone |
-| `LinkForge_0.1.8_amd64.deb` | Ubuntu 24.04 |
-| `LinkForge_0.1.8_amd64.AppImage` | Other Linux desktops |
+| `LinkForge_0.1.9_x64-setup.exe` | Windows |
+| `LinkForge_0.1.9_android.apk` | Android phone |
+| `LinkForge_0.1.9_amd64.deb` | Ubuntu 24.04 |
+| `LinkForge_0.1.9_amd64.AppImage` | Other Linux desktops |
 
 1. Install LinkForge on the PC and on the phone, both on the same Wi-Fi.
 2. On the PC choose "Show the QR code", then scan it with the phone app.
@@ -44,6 +44,7 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. "Find phone" rings it for up to 120 seconds (30 by default) |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode a click opens the app in its own live window, so several apps work at the same time; the "Open app windows" list closes each one |
+| PC control | From the phone: the Windows PC screen as JPEG pictures, tap, drag, two-finger scroll, right click, the Android keyboard, a shortcuts menu with Ctrl, Shift, Alt and Win combinations, pinch zoom and pan. Windows PCs only. Not tried on a phone yet |
 | Updates | Until the Play Store signs the app: the desktop window and the phone app check GitHub at start and every six hours, verify the SHA-256 and install the new release. On the PC click "Update now"; on the phone confirm in Android's installer (allow installs from LinkForge once) |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone; call audio over Bluetooth HFP is not connected to the app. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
@@ -200,6 +201,7 @@ other phone makers.
 
 ## Known limits
 
+- PC control needs a Windows PC; the Linux daemon answers "Screen control is only available on a Windows PC." The phone shows the picture as resized JPEG frames (1280 px longest edge, about 12 fps, unchanged screens are not resent) and sends input over the control channel. It has not run on a real phone yet.
 - The HFP backend has not run on a device.
 - The Linux packages were only tried on a virtual screen, without a phone.
   They need a keyring service such as GNOME Keyring or KWallet.

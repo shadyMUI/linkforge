@@ -38,6 +38,10 @@ pub enum MsgType {
     InputPacket = 0x20,
     /// Input frame on the UID 2000 shell socket only.
     ShellInput = 0x21,
+    /// One JPEG picture of the PC screen (PC to phone).
+    PcScreenFrame = 0x30,
+    /// End of the PC screen stream.
+    PcScreenEos = 0x31,
     /// Receiver progress acknowledgement, `u64` offset.
     StreamAck = 0x7F,
 }
@@ -56,6 +60,8 @@ impl MsgType {
             0x13 => Self::BlobChunk,
             0x20 => Self::InputPacket,
             0x21 => Self::ShellInput,
+            0x30 => Self::PcScreenFrame,
+            0x31 => Self::PcScreenEos,
             0x7F => Self::StreamAck,
             _ => return None,
         })
@@ -64,7 +70,7 @@ impl MsgType {
     /// Maximum payload this frame kind may carry.
     pub const fn max_payload(self) -> usize {
         match self {
-            Self::VideoNal => MAX_VIDEO_PAYLOAD,
+            Self::VideoNal | Self::PcScreenFrame => MAX_VIDEO_PAYLOAD,
             Self::FileChunk | Self::FileBegin | Self::BlobChunk => MAX_FILE_PAYLOAD,
             _ => 64 * 1024,
         }

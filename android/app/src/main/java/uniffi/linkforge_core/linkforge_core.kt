@@ -860,6 +860,24 @@ internal open class UniffiVTableCallbackInterfaceSessionListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -873,57 +891,59 @@ internal interface UniffiLib : Library {
                 uniffiCallbackInterfaceSessionListener.register(lib)
                 }
         }
-        
+
         // The Cleaner for the whole library
         internal val CLEANER: UniffiCleaner by lazy {
             UniffiCleaner.create()
         }
     }
 
-    fun uniffi_linkforge_core_fn_clone_discovery(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_clone_discovery(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_free_discovery(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_free_discovery(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_linkforge_core_fn_constructor_discovery_new(uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_constructor_discovery_new(uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_method_discovery_peers(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_discovery_peers(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
     fun uniffi_linkforge_core_fn_method_discovery_start(`ptr`: Pointer,
     ): Long
-    fun uniffi_linkforge_core_fn_method_discovery_stop(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_discovery_stop(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_linkforge_core_fn_clone_linkforgecore(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_clone_linkforgecore(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_free_linkforgecore(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_free_linkforgecore(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_linkforge_core_fn_constructor_linkforgecore_from_stored_identity(`pkcs8`: RustBuffer.ByValue,`cert`: RustBuffer.ByValue,`deviceName`: RustBuffer.ByValue,`deviceKind`: RustBuffer.ByValue,`androidApi`: Int,`appVersion`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_constructor_linkforgecore_from_stored_identity(`pkcs8`: RustBuffer.ByValue,`cert`: RustBuffer.ByValue,`deviceName`: RustBuffer.ByValue,`deviceKind`: RustBuffer.ByValue,`androidApi`: Int,`appVersion`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_constructor_linkforgecore_new(`deviceName`: RustBuffer.ByValue,`deviceKind`: RustBuffer.ByValue,`androidApi`: Int,`appVersion`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_constructor_linkforgecore_new(`deviceName`: RustBuffer.ByValue,`deviceKind`: RustBuffer.ByValue,`androidApi`: Int,`appVersion`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_method_linkforgecore_build_pairing(`ptr`: Pointer,`ip`: RustBuffer.ByValue,`port`: Short,`secretB64url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_linkforgecore_build_pairing(`ptr`: Pointer,`ip`: RustBuffer.ByValue,`port`: Short,`secretB64url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_linkforge_core_fn_method_linkforgecore_capabilities_mask(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_linkforgecore_capabilities_mask(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     fun uniffi_linkforge_core_fn_method_linkforgecore_connect(`ptr`: Pointer,`ip`: RustBuffer.ByValue,`port`: Short,`peerFingerprint`: RustBuffer.ByValue,`pairingUri`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_linkforgecore_device_id(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_linkforgecore_device_id(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_linkforge_core_fn_method_linkforgecore_export_identity(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_linkforgecore_export_identity(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_linkforge_core_fn_method_linkforgecore_fingerprint(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_linkforgecore_fingerprint(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_linkforge_core_fn_clone_sessionhandle(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_clone_sessionhandle(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_free_sessionhandle(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_free_sessionhandle(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
     fun uniffi_linkforge_core_fn_method_sessionhandle_accept_clipboard_image(`ptr`: Pointer,`byteLength`: Int,`blobHash`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_close(`ptr`: Pointer,`reason`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_sessionhandle_info(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_sessionhandle_info(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun uniffi_linkforge_core_fn_method_sessionhandle_listen(`ptr`: Pointer,`listener`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_sessionhandle_listen(`ptr`: Pointer,`listener`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
+    fun uniffi_linkforge_core_fn_method_sessionhandle_next_pc_frame(`ptr`: Pointer,`timeoutMs`: Int,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_open_video(`ptr`: Pointer,`config`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_ping(`ptr`: Pointer,`sentAtUnixMs`: Long,
@@ -946,7 +966,7 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_reply_wallpaper(`ptr`: Pointer,`replyTo`: Int,`home`: RustBuffer.ByValue,`lock`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_sessionhandle_rtt_ms(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_sessionhandle_rtt_ms(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_call_event(`ptr`: Pointer,`call`: RustBuffer.ByValue,
     ): Long
@@ -974,6 +994,18 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_notifications(`ptr`: Pointer,`notifications`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pc_key(`ptr`: Pointer,`key`: RustBuffer.ByValue,`down`: Byte,`modifiers`: Int,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pc_pointer_button(`ptr`: Pointer,`x`: Float,`y`: Float,`button`: Int,`down`: Byte,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pc_pointer_move(`ptr`: Pointer,`x`: Float,`y`: Float,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pc_shortcut(`ptr`: Pointer,`combo`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pc_text(`ptr`: Pointer,`text`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_pc_wheel(`ptr`: Pointer,`x`: Float,`y`: Float,`wheel`: Float,
+    ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_pro_shell_token(`ptr`: Pointer,`token`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_sms_conversations(`ptr`: Pointer,`conversations`: RustBuffer.ByValue,
@@ -990,33 +1022,37 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_video_stats(`ptr`: Pointer,`report`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_sessionhandle_session_tag(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_sessionhandle_session_tag(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Short
-    fun uniffi_linkforge_core_fn_clone_videostream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_sessionhandle_start_pc_control(`ptr`: Pointer,`maxWidth`: Int,`quality`: Int,`maxFps`: Int,
+    ): Long
+    fun uniffi_linkforge_core_fn_method_sessionhandle_stop_pc_control(`ptr`: Pointer,
+    ): Long
+    fun uniffi_linkforge_core_fn_clone_videostream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
-    fun uniffi_linkforge_core_fn_free_videostream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_free_videostream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_linkforge_core_fn_method_videostream_finish(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_videostream_finish(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun uniffi_linkforge_core_fn_method_videostream_is_open(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_videostream_is_open(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
-    fun uniffi_linkforge_core_fn_method_videostream_push_frame(`ptr`: Pointer,`ptsUs`: Long,`keyframe`: Byte,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_videostream_push_frame(`ptr`: Pointer,`ptsUs`: Long,`keyframe`: Byte,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     fun uniffi_linkforge_core_fn_method_videostream_reconfigure(`ptr`: Pointer,`config`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_videostream_set_screen_off(`ptr`: Pointer,`off`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_method_videostream_set_screen_off(`ptr`: Pointer,`off`: Byte,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
     fun uniffi_linkforge_core_fn_init_callback_vtable_sessionlistener(`vtable`: UniffiVTableCallbackInterfaceSessionListener,
     ): Unit
-    fun uniffi_linkforge_core_fn_func_parse_pairing_uri(`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_linkforge_core_fn_func_parse_pairing_uri(`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun ffi_linkforge_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun ffi_linkforge_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
-    fun ffi_linkforge_core_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
-    fun ffi_linkforge_core_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
     fun ffi_linkforge_core_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1024,7 +1060,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_u8(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     fun ffi_linkforge_core_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1032,7 +1068,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_i8(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     fun ffi_linkforge_core_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1040,7 +1076,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_u16(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Short
     fun ffi_linkforge_core_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1048,7 +1084,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_i16(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Short
     fun ffi_linkforge_core_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1056,7 +1092,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_u32(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Int
     fun ffi_linkforge_core_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1064,7 +1100,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_i32(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Int
     fun ffi_linkforge_core_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1072,7 +1108,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_u64(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     fun ffi_linkforge_core_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1080,7 +1116,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_i64(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     fun ffi_linkforge_core_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1088,7 +1124,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_f32(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Float
     fun ffi_linkforge_core_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1096,7 +1132,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_f64(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Double
     fun ffi_linkforge_core_rust_future_poll_pointer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1104,7 +1140,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_pointer(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Pointer
     fun ffi_linkforge_core_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1112,7 +1148,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_rust_buffer(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
     fun ffi_linkforge_core_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1120,7 +1156,7 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_linkforge_core_rust_future_free_void(`handle`: Long,
     ): Unit
-    fun ffi_linkforge_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    fun ffi_linkforge_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
     fun uniffi_linkforge_core_checksum_func_parse_pairing_uri(
     ): Short
@@ -1149,6 +1185,8 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_checksum_method_sessionhandle_info(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_listen(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_next_pc_frame(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_open_video(
     ): Short
@@ -1200,6 +1238,18 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_notifications(
     ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_key(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_pointer_button(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_pointer_move(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_shortcut(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_text(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_wheel(
+    ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_pro_shell_token(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_sms_conversations(
@@ -1217,6 +1267,10 @@ internal interface UniffiLib : Library {
     fun uniffi_linkforge_core_checksum_method_sessionhandle_send_video_stats(
     ): Short
     fun uniffi_linkforge_core_checksum_method_sessionhandle_session_tag(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_start_pc_control(
+    ): Short
+    fun uniffi_linkforge_core_checksum_method_sessionhandle_stop_pc_control(
     ): Short
     fun uniffi_linkforge_core_checksum_method_videostream_finish(
     ): Short
@@ -1238,7 +1292,7 @@ internal interface UniffiLib : Library {
     ): Short
     fun ffi_linkforge_core_uniffi_contract_version(
     ): Int
-    
+
 }
 
 private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
@@ -1293,6 +1347,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_listen() != 54455.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_next_pc_frame() != 28417.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_open_video() != 57617.toShort()) {
@@ -1370,6 +1427,24 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_notifications() != 37173.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_key() != 43842.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_pointer_button() != 36524.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_pointer_move() != 14039.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_shortcut() != 59796.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_text() != 39556.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pc_wheel() != 64036.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_pro_shell_token() != 28395.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1395,6 +1470,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_session_tag() != 22999.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_start_pc_control() != 53868.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_stop_pc_control() != 25764.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_videostream_finish() != 62540.toShort()) {
@@ -1504,7 +1585,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
         }
     }
 
-/** 
+/**
  * Used to instantiate an interface without an actual pointer, for fakes in tests, mostly.
  *
  * @suppress
@@ -1937,22 +2018,22 @@ private class JavaLangRefCleanable(
  * Live mDNS discovery. Start it while the pairing screen is open.
  */
 public interface DiscoveryInterface {
-    
+
     /**
      * Peers seen since [`Self::start`], sorted by device id.
      */
     fun `peers`(): List<DiscoveredPeerInfo>
-    
+
     /**
      * Start browsing `_linkforge._udp.local.` on the local link.
      */
     suspend fun `start`()
-    
+
     /**
      * Stop browsing and clear the peer list.
      */
     fun `stop`()
-    
+
     companion object
 }
 
@@ -2050,7 +2131,7 @@ open class Discovery: Disposable, AutoCloseable, DiscoveryInterface {
         }
     }
 
-    
+
     /**
      * Peers seen since [`Self::start`], sorted by device id.
      */override fun `peers`(): List<DiscoveredPeerInfo> {
@@ -2063,9 +2144,9 @@ open class Discovery: Disposable, AutoCloseable, DiscoveryInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Start browsing `_linkforge._udp.local.` on the local link.
      */
@@ -2076,7 +2157,7 @@ open class Discovery: Disposable, AutoCloseable, DiscoveryInterface {
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_discovery_start(
                 thisPtr,
-                
+
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -2084,32 +2165,32 @@ open class Discovery: Disposable, AutoCloseable, DiscoveryInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Stop browsing and clear the peer list.
      */override fun `stop`()
-        = 
+        =
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_discovery_stop(
         it, _status)
 }
     }
-    
-    
 
-    
 
-    
-    
+
+
+
+
+
     companion object
-    
+
 }
 
 /**
@@ -2243,17 +2324,17 @@ public object FfiConverterTypeDiscovery: FfiConverter<Discovery, Pointer> {
  * The core object owned by the Kotlin app for its whole lifetime.
  */
 public interface LinkForgeCoreInterface {
-    
+
     /**
      * Build a pairing QR payload for the given LAN address and port.
      */
     fun `buildPairing`(`ip`: kotlin.String, `port`: kotlin.UShort, `secretB64url`: kotlin.String?): PairingInfo
-    
+
     /**
      * Capability bitmask this build advertises.
      */
     fun `capabilitiesMask`(): kotlin.ULong
-    
+
     /**
      * Connect to a desktop as the phone.
      *
@@ -2261,22 +2342,22 @@ public interface LinkForgeCoreInterface {
      * pinned reconnect.
      */
     suspend fun `connect`(`ip`: kotlin.String, `port`: kotlin.UShort, `peerFingerprint`: kotlin.String?, `pairingUri`: kotlin.String?): SessionHandle
-    
+
     /**
      * Short device id (8 hex characters).
      */
     fun `deviceId`(): kotlin.String
-    
+
     /**
      * Identity bytes, to encrypt with the Android Keystore and persist.
      */
     fun `exportIdentity`(): StoredIdentity
-    
+
     /**
      * Certificate fingerprint (64 hex characters).
      */
     fun `fingerprint`(): kotlin.String
-    
+
     companion object
 }
 
@@ -2376,7 +2457,7 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
         }
     }
 
-    
+
     /**
      * Build a pairing QR payload for the given LAN address and port.
      */
@@ -2390,9 +2471,9 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Capability bitmask this build advertises.
      */override fun `capabilitiesMask`(): kotlin.ULong {
@@ -2405,9 +2486,9 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Connect to a desktop as the phone.
      *
@@ -2434,7 +2515,7 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
     )
     }
 
-    
+
     /**
      * Short device id (8 hex characters).
      */override fun `deviceId`(): kotlin.String {
@@ -2447,9 +2528,9 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Identity bytes, to encrypt with the Android Keystore and persist.
      */override fun `exportIdentity`(): StoredIdentity {
@@ -2462,9 +2543,9 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Certificate fingerprint (64 hex characters).
      */override fun `fingerprint`(): kotlin.String {
@@ -2477,13 +2558,13 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
     }
     )
     }
-    
 
-    
 
-    
+
+
+
     companion object {
-        
+
     /**
      * Reload an identity persisted with [`Self::export_identity`].
      */
@@ -2495,11 +2576,11 @@ open class LinkForgeCore: Disposable, AutoCloseable, LinkForgeCoreInterface {
 }
     )
     }
-    
 
-        
+
+
     }
-    
+
 }
 
 /**
@@ -2633,154 +2714,162 @@ public object FfiConverterTypeLinkForgeCore: FfiConverter<LinkForgeCore, Pointer
  * A live session, owned by Kotlin.
  */
 public interface SessionHandleInterface {
-    
+
     /**
      * Receive the bytes announced by [`SessionEvent::ClipboardImage`].
      */
     suspend fun `acceptClipboardImage`(`byteLength`: kotlin.UInt, `blobHash`: kotlin.String): kotlin.ByteArray
-    
+
     /**
      * Close the session gracefully.
      */
     suspend fun `close`(`reason`: kotlin.String)
-    
+
     /**
      * Session description.
      */
     fun `info`(): SessionInfo
-    
+
     /**
      * Forward control events to a Kotlin listener until the session closes.
      */
     fun `listen`(`listener`: SessionListener)
-    
+
+    /**
+     * The newest picture of the desktop screen, waiting up to `timeout_ms`.
+     *
+     * `None` means no new picture arrived in time. `Closed` means the desktop
+     * ended the stream.
+     */
+    suspend fun `nextPcFrame`(`timeoutMs`: kotlin.UInt): PcScreenFrame?
+
     /**
      * Open the video uni-stream and send the encoder configuration.
      */
     suspend fun `openVideo`(`config`: VideoStreamConfig): VideoStream
-    
+
     /**
      * Send a ping and return the echoed timestamp.
      */
     suspend fun `ping`(`sentAtUnixMs`: kotlin.ULong): kotlin.ULong
-    
+
     /**
      * Answer a [`SessionEvent::AppListRequested`].
      */
     suspend fun `replyApps`(`replyTo`: kotlin.UInt, `apps`: List<PhoneApp>)
-    
+
     /**
      * Answer a [`SessionEvent::DialRequested`] or
      * [`SessionEvent::CallActionRequested`]; `error` is empty on success.
      */
     suspend fun `replyCallAction`(`replyTo`: kotlin.UInt, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::CallLogRequested`]; `error` is empty on success.
      */
     suspend fun `replyCallLog`(`replyTo`: kotlin.UInt, `calls`: List<PhoneCall>, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::ContactSearchRequested`]; `error` is empty on
      * success.
      */
     suspend fun `replyContacts`(`replyTo`: kotlin.UInt, `contacts`: List<PhoneContact>, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::DisplayRequested`].
      */
     suspend fun `replyDisplay`(`msgId`: kotlin.UInt, `reply`: DisplayReply)
-    
+
     /**
      * Answer a [`SessionEvent::AppLaunchRequested`]; `error` is empty on
      * success.
      */
     suspend fun `replyLaunchApp`(`replyTo`: kotlin.UInt, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::QuickControlRequested`] with the new state;
      * `error` is empty on success.
      */
     suspend fun `replyQuickControl`(`replyTo`: kotlin.UInt, `state`: PhoneTelemetry, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::ScreenPowerRequested`]; `error` is empty on
      * success.
      */
     suspend fun `replyScreenPower`(`replyTo`: kotlin.UInt, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
      * is empty when the lock screen shows the home picture.
      */
     suspend fun `replyWallpaper`(`replyTo`: kotlin.UInt, `home`: kotlin.ByteArray, `lock`: kotlin.ByteArray)
-    
+
     /**
      * Round-trip estimate in milliseconds.
      */
     fun `rttMs`(): kotlin.ULong
-    
+
     /**
      * Send the current call after a change.
      */
     suspend fun `sendCallEvent`(`call`: LiveCall)
-    
+
     /**
      * Put UTF-8 text on the phone clipboard.
      */
     suspend fun `sendClipboard`(`text`: kotlin.String)
-    
+
     /**
      * Send the phone clipboard text to the desktop (assisted pull).
      */
     suspend fun `sendClipboardContent`(`text`: kotlin.String, `sensitive`: kotlin.Boolean)
-    
+
     /**
      * Put an image on the phone clipboard and stream its encoded bytes.
      */
     suspend fun `sendClipboardImage`(`mime`: kotlin.String, `data`: kotlin.ByteArray, `sensitive`: kotlin.Boolean)
-    
+
     /**
      * Answer a [`SessionEvent::FileChunkReceived`] once the chunk is stored.
      */
     suspend fun `sendFileAck`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `written`: kotlin.ULong, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::FileChunkRequested`] with one chunk.
      */
     suspend fun `sendFileChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `offset`: kotlin.ULong, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::FileListRequested`].
      */
     suspend fun `sendFileList`(`replyTo`: kotlin.UInt, `path`: kotlin.String, `entries`: List<RemoteFileEntry>, `freeBytes`: kotlin.ULong, `writable`: kotlin.Boolean, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::FileRenameRequested`] or
      * [`SessionEvent::FileDeleteRequested`]; `error` is empty on success.
      */
     suspend fun `sendFileOpResult`(`replyTo`: kotlin.UInt, `opId`: kotlin.String, `path`: kotlin.String, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::MediaChunkRequested`] with one chunk.
      */
     suspend fun `sendMediaChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `offset`: kotlin.ULong, `mime`: kotlin.String, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::MediaDeleteRequested`].
      */
     suspend fun `sendMediaDelete`(`replyTo`: kotlin.UInt, `mediaId`: kotlin.Long, `error`: kotlin.String)
-    
+
     /**
      * Answer a [`SessionEvent::MediaPageRequested`].
      */
     suspend fun `sendMediaPage`(`replyTo`: kotlin.UInt, `photos`: List<RemotePhoto>, `nextPageToken`: kotlin.String)
-    
+
     /**
      * Send the current track after a change.
      */
     suspend fun `sendMediaState`(`media`: PhoneMedia)
-    
+
     /**
      * Replace the desktop's list with this snapshot of active notifications.
      *
@@ -2788,7 +2877,37 @@ public interface SessionHandleInterface {
      * session ends. Newest first.
      */
     suspend fun `sendNotifications`(`notifications`: List<RemoteNotification>)
-    
+
+    /**
+     * Press or release one key, with optional modifier bits.
+     */
+    suspend fun `sendPcKey`(`key`: kotlin.String, `down`: kotlin.Boolean, `modifiers`: kotlin.UInt)
+
+    /**
+     * Press or release one mouse button: 1 left, 2 right, 3 middle.
+     */
+    suspend fun `sendPcPointerButton`(`x`: kotlin.Float, `y`: kotlin.Float, `button`: kotlin.UInt, `down`: kotlin.Boolean)
+
+    /**
+     * Move the mouse pointer. `x` and `y` are 0..1 across the picture.
+     */
+    suspend fun `sendPcPointerMove`(`x`: kotlin.Float, `y`: kotlin.Float)
+
+    /**
+     * Run a shortcut such as `ctrl+c`, `alt+tab` or `win+d`.
+     */
+    suspend fun `sendPcShortcut`(`combo`: kotlin.String)
+
+    /**
+     * Type UTF-8 text on the desktop.
+     */
+    suspend fun `sendPcText`(`text`: kotlin.String)
+
+    /**
+     * Turn the mouse wheel. Positive values scroll up; 1 is one notch.
+     */
+    suspend fun `sendPcWheel`(`x`: kotlin.Float, `y`: kotlin.Float, `wheel`: kotlin.Float)
+
     /**
      * Share the token of a shell server that the phone started itself.
      *
@@ -2802,42 +2921,55 @@ public interface SessionHandleInterface {
      * The desktop keeps the newest list per session. Newest first.
      */
     suspend fun `sendSmsConversations`(`conversations`: List<RemoteConversation>)
-    
+
     /**
      * Report the result of one SMS send; `error` is empty on success.
      */
     suspend fun `sendSmsResult`(`clientToken`: kotlin.String, `messageId`: kotlin.Long, `threadId`: kotlin.Long, `error`: kotlin.String)
-    
+
     /**
      * Send the newest messages of one conversation.
      */
     suspend fun `sendSmsThread`(`threadId`: kotlin.Long, `messages`: List<RemoteSms>, `hasMore`: kotlin.Boolean)
-    
+
     /**
      * Send the newest message of one conversation after it changed.
      */
     suspend fun `sendSmsUpdate`(`message`: RemoteSms, `unreadCount`: kotlin.UInt)
-    
+
     /**
      * Send the battery, network and sound state after a change.
      */
     suspend fun `sendTelemetry`(`state`: PhoneTelemetry)
-    
+
     /**
      * Answer a [`SessionEvent::ThumbnailRequested`].
      */
     suspend fun `sendThumbnail`(`replyTo`: kotlin.UInt, `mediaId`: kotlin.Long, `mime`: kotlin.String, `width`: kotlin.UInt, `height`: kotlin.UInt, `data`: kotlin.ByteArray)
-    
+
     /**
      * Send one second of encoder measurements to the desktop.
      */
     suspend fun `sendVideoStats`(`report`: EncoderStatsReport)
-    
+
     /**
      * Session tag used in input datagrams.
      */
     fun `sessionTag`(): kotlin.UShort
-    
+
+    /**
+     * Ask the desktop to stream its screen to this phone.
+     *
+     * The desktop answers with the screen size and opens a stream of JPEG
+     * pictures. Read them with [`Self::next_pc_frame`].
+     */
+    suspend fun `startPcControl`(`maxWidth`: kotlin.UInt, `quality`: kotlin.UInt, `maxFps`: kotlin.UInt): PcScreenInfo
+
+    /**
+     * Stop the PC screen stream.
+     */
+    suspend fun `stopPcControl`()
+
     companion object
 }
 
@@ -2925,7 +3057,7 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         }
     }
 
-    
+
     /**
      * Receive the bytes announced by [`SessionEvent::ClipboardImage`].
      */
@@ -2949,7 +3081,7 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     )
     }
 
-    
+
     /**
      * Close the session gracefully.
      */
@@ -2967,13 +3099,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         UniffiNullRustCallStatusErrorHandler,
     )
     }
 
-    
+
     /**
      * Session description.
      */override fun `info`(): SessionInfo {
@@ -2986,23 +3118,50 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Forward control events to a Kotlin listener until the session closes.
      */override fun `listen`(`listener`: SessionListener)
-        = 
+        =
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_listen(
         it, FfiConverterTypeSessionListener.lower(`listener`),_status)
 }
     }
-    
-    
 
-    
+
+
+
+    /**
+     * The newest picture of the desktop screen, waiting up to `timeout_ms`.
+     *
+     * `None` means no new picture arrived in time. `Closed` means the desktop
+     * ended the stream.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `nextPcFrame`(`timeoutMs`: kotlin.UInt) : PcScreenFrame? {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_next_pc_frame(
+                thisPtr,
+                FfiConverterUInt.lower(`timeoutMs`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypePcScreenFrame.lift(it) },
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
     /**
      * Open the video uni-stream and send the encoder configuration.
      */
@@ -3026,7 +3185,7 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     )
     }
 
-    
+
     /**
      * Send a ping and return the echoed timestamp.
      */
@@ -3050,7 +3209,7 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::AppListRequested`].
      */
@@ -3069,13 +3228,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::DialRequested`] or
      * [`SessionEvent::CallActionRequested`]; `error` is empty on success.
@@ -3095,13 +3254,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::CallLogRequested`]; `error` is empty on success.
      */
@@ -3120,13 +3279,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::ContactSearchRequested`]; `error` is empty on
      * success.
@@ -3146,13 +3305,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::DisplayRequested`].
      */
@@ -3171,13 +3330,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::AppLaunchRequested`]; `error` is empty on
      * success.
@@ -3197,13 +3356,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::QuickControlRequested`] with the new state;
      * `error` is empty on success.
@@ -3223,13 +3382,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::ScreenPowerRequested`]; `error` is empty on
      * success.
@@ -3249,13 +3408,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::WallpaperRequested`] with WebP pictures. `lock`
      * is empty when the lock screen shows the home picture.
@@ -3275,13 +3434,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Round-trip estimate in milliseconds.
      */override fun `rttMs`(): kotlin.ULong {
@@ -3294,9 +3453,9 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Send the current call after a change.
      */
@@ -3315,13 +3474,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Put UTF-8 text on the phone clipboard.
      */
@@ -3340,13 +3499,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Send the phone clipboard text to the desktop (assisted pull).
      */
@@ -3365,13 +3524,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Put an image on the phone clipboard and stream its encoded bytes.
      */
@@ -3390,13 +3549,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::FileChunkReceived`] once the chunk is stored.
      */
@@ -3415,13 +3574,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::FileChunkRequested`] with one chunk.
      */
@@ -3440,13 +3599,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::FileListRequested`].
      */
@@ -3465,13 +3624,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::FileRenameRequested`] or
      * [`SessionEvent::FileDeleteRequested`]; `error` is empty on success.
@@ -3491,13 +3650,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::MediaChunkRequested`] with one chunk.
      */
@@ -3516,13 +3675,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::MediaDeleteRequested`].
      */
@@ -3541,13 +3700,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::MediaPageRequested`].
      */
@@ -3566,13 +3725,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Send the current track after a change.
      */
@@ -3591,13 +3750,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Replace the desktop's list with this snapshot of active notifications.
      *
@@ -3619,13 +3778,163 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
+    /**
+     * Press or release one key, with optional modifier bits.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendPcKey`(`key`: kotlin.String, `down`: kotlin.Boolean, `modifiers`: kotlin.UInt) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pc_key(
+                thisPtr,
+                FfiConverterString.lower(`key`),FfiConverterBoolean.lower(`down`),FfiConverterUInt.lower(`modifiers`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Press or release one mouse button: 1 left, 2 right, 3 middle.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendPcPointerButton`(`x`: kotlin.Float, `y`: kotlin.Float, `button`: kotlin.UInt, `down`: kotlin.Boolean) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pc_pointer_button(
+                thisPtr,
+                FfiConverterFloat.lower(`x`),FfiConverterFloat.lower(`y`),FfiConverterUInt.lower(`button`),FfiConverterBoolean.lower(`down`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Move the mouse pointer. `x` and `y` are 0..1 across the picture.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendPcPointerMove`(`x`: kotlin.Float, `y`: kotlin.Float) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pc_pointer_move(
+                thisPtr,
+                FfiConverterFloat.lower(`x`),FfiConverterFloat.lower(`y`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Run a shortcut such as `ctrl+c`, `alt+tab` or `win+d`.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendPcShortcut`(`combo`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pc_shortcut(
+                thisPtr,
+                FfiConverterString.lower(`combo`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Type UTF-8 text on the desktop.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendPcText`(`text`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pc_text(
+                thisPtr,
+                FfiConverterString.lower(`text`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Turn the mouse wheel. Positive values scroll up; 1 is one notch.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendPcWheel`(`x`: kotlin.Float, `y`: kotlin.Float, `wheel`: kotlin.Float) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_pc_wheel(
+                thisPtr,
+                FfiConverterFloat.lower(`x`),FfiConverterFloat.lower(`y`),FfiConverterFloat.lower(`wheel`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
     /**
      * Share the token of a shell server that the phone started itself.
      *
@@ -3673,13 +3982,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Report the result of one SMS send; `error` is empty on success.
      */
@@ -3698,13 +4007,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Send the newest messages of one conversation.
      */
@@ -3723,13 +4032,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Send the newest message of one conversation after it changed.
      */
@@ -3748,13 +4057,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Send the battery, network and sound state after a change.
      */
@@ -3773,13 +4082,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Answer a [`SessionEvent::ThumbnailRequested`].
      */
@@ -3798,13 +4107,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Send one second of encoder measurements to the desktop.
      */
@@ -3823,13 +4132,13 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Session tag used in input datagrams.
      */override fun `sessionTag`(): kotlin.UShort {
@@ -3842,14 +4151,66 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
     }
     )
     }
-    
 
-    
 
-    
-    
+
+    /**
+     * Ask the desktop to stream its screen to this phone.
+     *
+     * The desktop answers with the screen size and opens a stream of JPEG
+     * pictures. Read them with [`Self::next_pc_frame`].
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `startPcControl`(`maxWidth`: kotlin.UInt, `quality`: kotlin.UInt, `maxFps`: kotlin.UInt) : PcScreenInfo {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_start_pc_control(
+                thisPtr,
+                FfiConverterUInt.lower(`maxWidth`),FfiConverterUInt.lower(`quality`),FfiConverterUInt.lower(`maxFps`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePcScreenInfo.lift(it) },
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Stop the PC screen stream.
+     */
+    @Throws(LinkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `stopPcControl`() {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_stop_pc_control(
+                thisPtr,
+
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+
+        // Error FFI converter
+        LinkException.ErrorHandler,
+    )
+    }
+
+
+
+
+
     companion object
-    
+
 }
 
 /**
@@ -3983,17 +4344,17 @@ public object FfiConverterTypeSessionHandle: FfiConverter<SessionHandle, Pointer
  * Encoded video on its way to the desktop.
  */
 public interface VideoStreamInterface {
-    
+
     /**
      * End the stream. The writer sends `VIDEO_EOS` after the queued frames.
      */
     fun `finish`()
-    
+
     /**
      * False once the desktop closed the stream or [`Self::finish`] ran.
      */
     fun `isOpen`(): kotlin.Boolean
-    
+
     /**
      * Queue one encoded access unit without blocking.
      *
@@ -4002,7 +4363,7 @@ public interface VideoStreamInterface {
      * keyframe, because the desktop cannot decode them.
      */
     fun `pushFrame`(`ptsUs`: kotlin.ULong, `keyframe`: kotlin.Boolean, `data`: kotlin.ByteArray): kotlin.Boolean
-    
+
     /**
      * Send new encoder settings, for example after the screen rotated.
      *
@@ -4010,14 +4371,14 @@ public interface VideoStreamInterface {
      * the new frames without it. Frames are dropped until the next keyframe.
      */
     suspend fun `reconfigure`(`config`: VideoStreamConfig)
-    
+
     /**
      * Mark the frames as sent while the phone display is off.
      *
      * The desktop dims the picture and keeps the window controls usable.
      */
     fun `setScreenOff`(`off`: kotlin.Boolean)
-    
+
     companion object
 }
 
@@ -4105,21 +4466,21 @@ open class VideoStream: Disposable, AutoCloseable, VideoStreamInterface {
         }
     }
 
-    
+
     /**
      * End the stream. The writer sends `VIDEO_EOS` after the queued frames.
      */override fun `finish`()
-        = 
+        =
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_videostream_finish(
         it, _status)
 }
     }
-    
-    
 
-    
+
+
+
     /**
      * False once the desktop closed the stream or [`Self::finish`] ran.
      */override fun `isOpen`(): kotlin.Boolean {
@@ -4132,9 +4493,9 @@ open class VideoStream: Disposable, AutoCloseable, VideoStreamInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Queue one encoded access unit without blocking.
      *
@@ -4151,9 +4512,9 @@ open class VideoStream: Disposable, AutoCloseable, VideoStreamInterface {
     }
     )
     }
-    
 
-    
+
+
     /**
      * Send new encoder settings, for example after the screen rotated.
      *
@@ -4175,34 +4536,34 @@ open class VideoStream: Disposable, AutoCloseable, VideoStreamInterface {
         { future -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_free_void(future) },
         // lift function
         { Unit },
-        
+
         // Error FFI converter
         LinkException.ErrorHandler,
     )
     }
 
-    
+
     /**
      * Mark the frames as sent while the phone display is off.
      *
      * The desktop dims the picture and keeps the window controls usable.
      */override fun `setScreenOff`(`off`: kotlin.Boolean)
-        = 
+        =
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_videostream_set_screen_off(
         it, FfiConverterBoolean.lower(`off`),_status)
 }
     }
-    
-    
 
-    
 
-    
-    
+
+
+
+
+
     companion object
-    
+
 }
 
 /**
@@ -4242,29 +4603,29 @@ data class DiscoveredPeerInfo (
     /**
      * Short device id (8 hex characters).
      */
-    var `deviceId`: kotlin.String, 
+    var `deviceId`: kotlin.String,
     /**
      * Display name.
      */
-    var `name`: kotlin.String, 
+    var `name`: kotlin.String,
     /**
      * Advisory tier (`base` or `pro`).
      */
-    var `tier`: kotlin.String, 
+    var `tier`: kotlin.String,
     /**
      * First 16 hex characters of the certificate fingerprint.
      */
-    var `fingerprintPrefix`: kotlin.String, 
+    var `fingerprintPrefix`: kotlin.String,
     /**
      * Reachable addresses, IPv4 first.
      */
-    var `addresses`: List<kotlin.String>, 
+    var `addresses`: List<kotlin.String>,
     /**
      * QUIC UDP port.
      */
     var `port`: kotlin.UShort
 ) {
-    
+
     companion object
 }
 
@@ -4311,25 +4672,25 @@ data class DisplayReply (
     /**
      * New display session id.
      */
-    var `sessionId`: kotlin.String, 
+    var `sessionId`: kotlin.String,
     /**
      * Encoded width in pixels.
      */
-    var `width`: kotlin.UInt, 
+    var `width`: kotlin.UInt,
     /**
      * Encoded height in pixels.
      */
-    var `height`: kotlin.UInt, 
+    var `height`: kotlin.UInt,
     /**
      * Frame-rate ceiling the encoder uses.
      */
-    var `fps`: kotlin.UInt, 
+    var `fps`: kotlin.UInt,
     /**
      * `None` on success; otherwise the reason shown on the desktop.
      */
     var `error`: kotlin.String?
 ) {
-    
+
     companion object
 }
 
@@ -4373,41 +4734,41 @@ data class DisplayRequest (
     /**
      * Package to show on a virtual display; empty for the full screen.
      */
-    var `appPackage`: kotlin.String, 
+    var `appPackage`: kotlin.String,
     /**
      * Requested width in pixels; 0 lets the phone choose.
      */
-    var `width`: kotlin.UInt, 
+    var `width`: kotlin.UInt,
     /**
      * Requested height in pixels; 0 lets the phone choose.
      */
-    var `height`: kotlin.UInt, 
+    var `height`: kotlin.UInt,
     /**
      * Requested density; 0 lets the phone choose.
      */
-    var `dpi`: kotlin.UInt, 
+    var `dpi`: kotlin.UInt,
     /**
      * Frame-rate ceiling.
      */
-    var `maxFps`: kotlin.UInt, 
+    var `maxFps`: kotlin.UInt,
     /**
      * `h264` or `hevc`.
      */
-    var `codec`: kotlin.String, 
+    var `codec`: kotlin.String,
     /**
      * Target bitrate in kbit/s.
      */
-    var `bitrateKbps`: kotlin.UInt, 
+    var `bitrateKbps`: kotlin.UInt,
     /**
      * The desktop prefers the Pro path when it is available.
      */
-    var `preferPromptFree`: kotlin.Boolean, 
+    var `preferPromptFree`: kotlin.Boolean,
     /**
      * Pro only: token for the UID 2000 shell socket.
      */
     var `shellToken`: kotlin.String
 ) {
-    
+
     companion object
 }
 
@@ -4463,25 +4824,25 @@ data class EncoderStatsReport (
     /**
      * Display session id.
      */
-    var `sessionId`: kotlin.String, 
+    var `sessionId`: kotlin.String,
     /**
      * Frames sent in the last second.
      */
-    var `fps`: kotlin.UInt, 
+    var `fps`: kotlin.UInt,
     /**
      * Encoded bitrate in kbit/s.
      */
-    var `bitrateKbps`: kotlin.UInt, 
+    var `bitrateKbps`: kotlin.UInt,
     /**
      * Frames dropped because the link was slower than the encoder.
      */
-    var `droppedFrames`: kotlin.UInt, 
+    var `droppedFrames`: kotlin.UInt,
     /**
      * Mean time from screen composition to encoded output, in ms.
      */
     var `encodeLatencyMs`: kotlin.UInt
 ) {
-    
+
     companion object
 }
 
@@ -4525,29 +4886,29 @@ data class LiveCall (
     /**
      * Id chosen by the phone, stable for one call.
      */
-    var `callId`: kotlin.String, 
+    var `callId`: kotlin.String,
     /**
      * What happens now.
      */
-    var `state`: LiveCallState, 
+    var `state`: LiveCallState,
     /**
      * True when somebody called this phone.
      */
-    var `incoming`: kotlin.Boolean, 
+    var `incoming`: kotlin.Boolean,
     /**
      * Phone number; empty when hidden or not permitted.
      */
-    var `number`: kotlin.String, 
+    var `number`: kotlin.String,
     /**
      * Contact name; empty when unknown.
      */
-    var `contactName`: kotlin.String, 
+    var `contactName`: kotlin.String,
     /**
      * Start time, Unix milliseconds.
      */
     var `startedAtUnixMs`: kotlin.ULong
 ) {
-    
+
     companion object
 }
 
@@ -4594,41 +4955,41 @@ data class PairingInfo (
     /**
      * Canonical `linkforge://pair?...` URI (what the QR shows).
      */
-    var `uri`: kotlin.String, 
+    var `uri`: kotlin.String,
     /**
      * Same payload as CBOR bytes (future transports).
      */
-    var `cbor`: kotlin.ByteArray, 
+    var `cbor`: kotlin.ByteArray,
     /**
      * Desktop certificate fingerprint, lowercase hex.
      */
-    var `fingerprint`: kotlin.String, 
+    var `fingerprint`: kotlin.String,
     /**
      * Desktop device id.
      */
-    var `deviceId`: kotlin.String, 
+    var `deviceId`: kotlin.String,
     /**
      * Desktop display name.
      */
-    var `deviceName`: kotlin.String, 
+    var `deviceName`: kotlin.String,
     /**
      * Desktop LAN address to dial.
      */
-    var `ip`: kotlin.String, 
+    var `ip`: kotlin.String,
     /**
      * Desktop QUIC UDP port.
      */
-    var `port`: kotlin.UShort, 
+    var `port`: kotlin.UShort,
     /**
      * One-time secret, base64url. Never displayed in a UI.
      */
-    var `secretB64url`: kotlin.String, 
+    var `secretB64url`: kotlin.String,
     /**
      * Seconds the secret stays valid.
      */
     var `ttlSeconds`: kotlin.ULong
 ) {
-    
+
     companion object
 }
 
@@ -4678,23 +5039,140 @@ public object FfiConverterTypePairingInfo: FfiConverterRustBuffer<PairingInfo> {
 
 
 /**
+ * One JPEG picture of the desktop screen.
+ */
+data class PcScreenFrame (
+    /**
+     * Increments with every new picture.
+     */
+    var `seq`: kotlin.UInt,
+    /**
+     * Width of the picture in pixels.
+     */
+    var `width`: kotlin.UInt,
+    /**
+     * Height of the picture in pixels.
+     */
+    var `height`: kotlin.UInt,
+    /**
+     * JPEG bytes.
+     */
+    var `jpeg`: kotlin.ByteArray
+) {
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePcScreenFrame: FfiConverterRustBuffer<PcScreenFrame> {
+    override fun read(buf: ByteBuffer): PcScreenFrame {
+        return PcScreenFrame(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PcScreenFrame) = (
+            FfiConverterUInt.allocationSize(value.`seq`) +
+            FfiConverterUInt.allocationSize(value.`width`) +
+            FfiConverterUInt.allocationSize(value.`height`) +
+            FfiConverterByteArray.allocationSize(value.`jpeg`)
+    )
+
+    override fun write(value: PcScreenFrame, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seq`, buf)
+            FfiConverterUInt.write(value.`width`, buf)
+            FfiConverterUInt.write(value.`height`, buf)
+            FfiConverterByteArray.write(value.`jpeg`, buf)
+    }
+}
+
+
+
+/**
+ * The desktop screen as shown on the phone.
+ */
+data class PcScreenInfo (
+    /**
+     * Desktop screen width in pixels.
+     */
+    var `width`: kotlin.UInt,
+    /**
+     * Desktop screen height in pixels.
+     */
+    var `height`: kotlin.UInt,
+    /**
+     * Width of the pictures sent over the stream.
+     */
+    var `streamWidth`: kotlin.UInt,
+    /**
+     * Height of the pictures sent over the stream.
+     */
+    var `streamHeight`: kotlin.UInt,
+    /**
+     * Frame-rate ceiling promised by the desktop.
+     */
+    var `maxFps`: kotlin.UInt
+) {
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePcScreenInfo: FfiConverterRustBuffer<PcScreenInfo> {
+    override fun read(buf: ByteBuffer): PcScreenInfo {
+        return PcScreenInfo(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PcScreenInfo) = (
+            FfiConverterUInt.allocationSize(value.`width`) +
+            FfiConverterUInt.allocationSize(value.`height`) +
+            FfiConverterUInt.allocationSize(value.`streamWidth`) +
+            FfiConverterUInt.allocationSize(value.`streamHeight`) +
+            FfiConverterUInt.allocationSize(value.`maxFps`)
+    )
+
+    override fun write(value: PcScreenInfo, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`width`, buf)
+            FfiConverterUInt.write(value.`height`, buf)
+            FfiConverterUInt.write(value.`streamWidth`, buf)
+            FfiConverterUInt.write(value.`streamHeight`, buf)
+            FfiConverterUInt.write(value.`maxFps`, buf)
+    }
+}
+
+
+
+/**
  * One app the user can open.
  */
 data class PhoneApp (
     /**
      * Package name.
      */
-    var `package`: kotlin.String, 
+    var `package`: kotlin.String,
     /**
      * Name under the icon.
      */
-    var `label`: kotlin.String, 
+    var `label`: kotlin.String,
     /**
      * Small WebP icon; may be empty.
      */
     var `icon`: kotlin.ByteArray
 ) {
-    
+
     companion object
 }
 
@@ -4732,33 +5210,33 @@ data class PhoneCall (
     /**
      * Call log id.
      */
-    var `callId`: kotlin.String, 
+    var `callId`: kotlin.String,
     /**
      * Phone number; empty when hidden.
      */
-    var `number`: kotlin.String, 
+    var `number`: kotlin.String,
     /**
      * Contact name; empty when unknown.
      */
-    var `contactName`: kotlin.String, 
+    var `contactName`: kotlin.String,
     /**
      * True when somebody called this phone.
      */
-    var `incoming`: kotlin.Boolean, 
+    var `incoming`: kotlin.Boolean,
     /**
      * True when nobody answered an incoming call.
      */
-    var `missed`: kotlin.Boolean, 
+    var `missed`: kotlin.Boolean,
     /**
      * Start time, Unix milliseconds.
      */
-    var `startedAtUnixMs`: kotlin.ULong, 
+    var `startedAtUnixMs`: kotlin.ULong,
     /**
      * Talk time.
      */
     var `durationMs`: kotlin.ULong
 ) {
-    
+
     companion object
 }
 
@@ -4808,17 +5286,17 @@ data class PhoneContact (
     /**
      * Contact name.
      */
-    var `name`: kotlin.String, 
+    var `name`: kotlin.String,
     /**
      * Phone number.
      */
-    var `number`: kotlin.String, 
+    var `number`: kotlin.String,
     /**
      * "Mobile", "Work" and so on.
      */
     var `label`: kotlin.String
 ) {
-    
+
     companion object
 }
 
@@ -4856,33 +5334,33 @@ data class PhoneMedia (
     /**
      * Package of the player; empty when nothing plays.
      */
-    var `package`: kotlin.String, 
+    var `package`: kotlin.String,
     /**
      * Track title.
      */
-    var `title`: kotlin.String, 
+    var `title`: kotlin.String,
     /**
      * Artist.
      */
-    var `artist`: kotlin.String, 
+    var `artist`: kotlin.String,
     /**
      * Album.
      */
-    var `album`: kotlin.String, 
+    var `album`: kotlin.String,
     /**
      * Track length; 0 when unknown.
      */
-    var `durationMs`: kotlin.ULong, 
+    var `durationMs`: kotlin.ULong,
     /**
      * Position when this state was captured.
      */
-    var `positionMs`: kotlin.ULong, 
+    var `positionMs`: kotlin.ULong,
     /**
      * True while it plays.
      */
     var `playing`: kotlin.Boolean
 ) {
-    
+
     companion object
 }
 
@@ -4932,53 +5410,53 @@ data class PhoneTelemetry (
     /**
      * 0 to 100.
      */
-    var `batteryPercent`: kotlin.UInt, 
+    var `batteryPercent`: kotlin.UInt,
     /**
      * True while the phone charges.
      */
-    var `charging`: kotlin.Boolean, 
+    var `charging`: kotlin.Boolean,
     /**
      * Android's own "battery low" state.
      */
-    var `batteryLow`: kotlin.Boolean, 
+    var `batteryLow`: kotlin.Boolean,
     /**
      * Wi-Fi name, or a generic label when Android hides it. Empty when off.
      */
-    var `wifiName`: kotlin.String, 
+    var `wifiName`: kotlin.String,
     /**
      * Wi-Fi signal in dBm; 0 when unknown.
      */
-    var `wifiRssiDbm`: kotlin.Int, 
+    var `wifiRssiDbm`: kotlin.Int,
     /**
      * Mobile operator; empty without a SIM.
      */
-    var `operatorName`: kotlin.String, 
+    var `operatorName`: kotlin.String,
     /**
      * Sound mode.
      */
-    var `ringer`: RingerState, 
+    var `ringer`: RingerState,
     /**
      * True while Do not disturb is on.
      */
-    var `dndEnabled`: kotlin.Boolean, 
+    var `dndEnabled`: kotlin.Boolean,
     /**
      * Current media volume step.
      */
-    var `mediaVolume`: kotlin.UInt, 
+    var `mediaVolume`: kotlin.UInt,
     /**
      * Highest media volume step.
      */
-    var `mediaVolumeMax`: kotlin.UInt, 
+    var `mediaVolumeMax`: kotlin.UInt,
     /**
      * Free bytes in the shared storage.
      */
-    var `storageFreeBytes`: kotlin.ULong, 
+    var `storageFreeBytes`: kotlin.ULong,
     /**
      * Changes with each new wallpaper; empty when it cannot be read.
      */
     var `wallpaperId`: kotlin.String
 ) {
-    
+
     companion object
 }
 
@@ -5043,29 +5521,29 @@ data class RemoteConversation (
     /**
      * Provider thread id.
      */
-    var `threadId`: kotlin.Long, 
+    var `threadId`: kotlin.Long,
     /**
      * Phone number or short code.
      */
-    var `address`: kotlin.String, 
+    var `address`: kotlin.String,
     /**
      * Contact name when the phone has one; otherwise empty.
      */
-    var `displayName`: kotlin.String, 
+    var `displayName`: kotlin.String,
     /**
      * Text of the newest message, trimmed by the phone.
      */
-    var `snippet`: kotlin.String, 
+    var `snippet`: kotlin.String,
     /**
      * Send or receive time of the newest message, Unix milliseconds.
      */
-    var `lastMessageUnixMs`: kotlin.ULong, 
+    var `lastMessageUnixMs`: kotlin.ULong,
     /**
      * Messages the user has not read.
      */
     var `unreadCount`: kotlin.UInt
 ) {
-    
+
     companion object
 }
 
@@ -5112,29 +5590,29 @@ data class RemoteFileEntry (
     /**
      * Absolute path on the phone.
      */
-    var `path`: kotlin.String, 
+    var `path`: kotlin.String,
     /**
      * Name shown in the list.
      */
-    var `name`: kotlin.String, 
+    var `name`: kotlin.String,
     /**
      * True for a folder.
      */
-    var `isDir`: kotlin.Boolean, 
+    var `isDir`: kotlin.Boolean,
     /**
      * Size in bytes; 0 for folders.
      */
-    var `sizeBytes`: kotlin.ULong, 
+    var `sizeBytes`: kotlin.ULong,
     /**
      * Last change time, Unix milliseconds.
      */
-    var `mtimeUnixMs`: kotlin.ULong, 
+    var `mtimeUnixMs`: kotlin.ULong,
     /**
      * True for a hidden entry.
      */
     var `hidden`: kotlin.Boolean
 ) {
-    
+
     companion object
 }
 
@@ -5181,41 +5659,41 @@ data class RemoteNotification (
     /**
      * Stable key from the phone; a replacement keeps the key.
      */
-    var `key`: kotlin.String, 
+    var `key`: kotlin.String,
     /**
      * Package name of the app that posted it.
      */
-    var `package`: kotlin.String, 
+    var `package`: kotlin.String,
     /**
      * Human readable app name.
      */
-    var `appLabel`: kotlin.String, 
+    var `appLabel`: kotlin.String,
     /**
      * First line, usually the sender or the app name.
      */
-    var `title`: kotlin.String, 
+    var `title`: kotlin.String,
     /**
      * Body text, already trimmed by the phone.
      */
-    var `text`: kotlin.String, 
+    var `text`: kotlin.String,
     /**
      * Post time, Unix milliseconds.
      */
-    var `postedAtUnixMs`: kotlin.ULong, 
+    var `postedAtUnixMs`: kotlin.ULong,
     /**
      * True while the notification cannot be dismissed.
      */
-    var `ongoing`: kotlin.Boolean, 
+    var `ongoing`: kotlin.Boolean,
     /**
      * True when the user can dismiss it.
      */
-    var `clearable`: kotlin.Boolean, 
+    var `clearable`: kotlin.Boolean,
     /**
      * Index of the reply action, or -1 when the app offers no reply.
      */
     var `replyActionIndex`: kotlin.Int
 ) {
-    
+
     companion object
 }
 
@@ -5271,37 +5749,37 @@ data class RemotePhoto (
     /**
      * MediaStore id.
      */
-    var `mediaId`: kotlin.Long, 
+    var `mediaId`: kotlin.Long,
     /**
      * File name shown in the grid.
      */
-    var `displayName`: kotlin.String, 
+    var `displayName`: kotlin.String,
     /**
      * MIME type, for example `image/jpeg`.
      */
-    var `mime`: kotlin.String, 
+    var `mime`: kotlin.String,
     /**
      * Width in pixels.
      */
-    var `width`: kotlin.UInt, 
+    var `width`: kotlin.UInt,
     /**
      * Height in pixels.
      */
-    var `height`: kotlin.UInt, 
+    var `height`: kotlin.UInt,
     /**
      * File size in bytes.
      */
-    var `sizeBytes`: kotlin.ULong, 
+    var `sizeBytes`: kotlin.ULong,
     /**
      * Capture or add time, Unix milliseconds.
      */
-    var `dateTakenUnixMs`: kotlin.ULong, 
+    var `dateTakenUnixMs`: kotlin.ULong,
     /**
      * Gallery folder name.
      */
     var `bucketName`: kotlin.String
 ) {
-    
+
     companion object
 }
 
@@ -5354,29 +5832,29 @@ data class RemoteSms (
     /**
      * Provider message id.
      */
-    var `messageId`: kotlin.Long, 
+    var `messageId`: kotlin.Long,
     /**
      * Provider thread id.
      */
-    var `threadId`: kotlin.Long, 
+    var `threadId`: kotlin.Long,
     /**
      * Phone number or short code.
      */
-    var `address`: kotlin.String, 
+    var `address`: kotlin.String,
     /**
      * True when the phone received the message.
      */
-    var `incoming`: kotlin.Boolean, 
+    var `incoming`: kotlin.Boolean,
     /**
      * Message text, UTF-8.
      */
-    var `body`: kotlin.String, 
+    var `body`: kotlin.String,
     /**
      * Send or receive time, Unix milliseconds.
      */
     var `timestampUnixMs`: kotlin.ULong
 ) {
-    
+
     companion object
 }
 
@@ -5423,33 +5901,37 @@ data class SessionInfo (
     /**
      * Session id (uuid v7 string).
      */
-    var `sessionId`: kotlin.String, 
+    var `sessionId`: kotlin.String,
     /**
      * Peer device id.
      */
-    var `peerDeviceId`: kotlin.String, 
+    var `peerDeviceId`: kotlin.String,
     /**
      * Peer display name.
      */
-    var `peerName`: kotlin.String, 
+    var `peerName`: kotlin.String,
     /**
      * Peer certificate fingerprint, lowercase hex.
      */
-    var `peerFingerprint`: kotlin.String, 
+    var `peerFingerprint`: kotlin.String,
     /**
      * `base`, `pro` or `unknown`.
      */
-    var `tier`: kotlin.String, 
+    var `tier`: kotlin.String,
     /**
      * Capability bitmask.
      */
-    var `capabilitiesMask`: kotlin.ULong, 
+    var `capabilitiesMask`: kotlin.ULong,
     /**
      * Whether the peer advertised Pro Mode.
      */
-    var `proAvailable`: kotlin.Boolean
+    var `proAvailable`: kotlin.Boolean,
+    /**
+     * Whether the peer can stream its screen for control from this phone.
+     */
+    var `pcRemoteAvailable`: kotlin.Boolean
 ) {
-    
+
     companion object
 }
 
@@ -5466,6 +5948,7 @@ public object FfiConverterTypeSessionInfo: FfiConverterRustBuffer<SessionInfo> {
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -5476,7 +5959,8 @@ public object FfiConverterTypeSessionInfo: FfiConverterRustBuffer<SessionInfo> {
             FfiConverterString.allocationSize(value.`peerFingerprint`) +
             FfiConverterString.allocationSize(value.`tier`) +
             FfiConverterULong.allocationSize(value.`capabilitiesMask`) +
-            FfiConverterBoolean.allocationSize(value.`proAvailable`)
+            FfiConverterBoolean.allocationSize(value.`proAvailable`) +
+            FfiConverterBoolean.allocationSize(value.`pcRemoteAvailable`)
     )
 
     override fun write(value: SessionInfo, buf: ByteBuffer) {
@@ -5487,6 +5971,7 @@ public object FfiConverterTypeSessionInfo: FfiConverterRustBuffer<SessionInfo> {
             FfiConverterString.write(value.`tier`, buf)
             FfiConverterULong.write(value.`capabilitiesMask`, buf)
             FfiConverterBoolean.write(value.`proAvailable`, buf)
+            FfiConverterBoolean.write(value.`pcRemoteAvailable`, buf)
     }
 }
 
@@ -5499,13 +5984,13 @@ data class StoredIdentity (
     /**
      * PKCS#8 DER of the Ed25519 private key.
      */
-    var `pkcs8`: kotlin.ByteArray, 
+    var `pkcs8`: kotlin.ByteArray,
     /**
      * Self-signed certificate DER.
      */
     var `cert`: kotlin.ByteArray
 ) {
-    
+
     companion object
 }
 
@@ -5540,17 +6025,17 @@ data class TouchPoint (
     /**
      * Pointer id; 0 is the primary finger.
      */
-    var `id`: kotlin.UInt, 
+    var `id`: kotlin.UInt,
     /**
      * X in encoder pixels.
      */
-    var `x`: kotlin.Float, 
+    var `x`: kotlin.Float,
     /**
      * Y in encoder pixels.
      */
     var `y`: kotlin.Float
 ) {
-    
+
     companion object
 }
 
@@ -5588,29 +6073,29 @@ data class VideoStreamConfig (
     /**
      * Encoded width in pixels.
      */
-    var `width`: kotlin.UInt, 
+    var `width`: kotlin.UInt,
     /**
      * Encoded height in pixels.
      */
-    var `height`: kotlin.UInt, 
+    var `height`: kotlin.UInt,
     /**
      * Frame-rate ceiling.
      */
-    var `fps`: kotlin.UInt, 
+    var `fps`: kotlin.UInt,
     /**
      * Display rotation divided by 90 (0..=3).
      */
-    var `rotationQuarterTurns`: kotlin.UInt, 
+    var `rotationQuarterTurns`: kotlin.UInt,
     /**
      * Target bitrate in kbit/s.
      */
-    var `bitrateKbps`: kotlin.UInt, 
+    var `bitrateKbps`: kotlin.UInt,
     /**
      * MediaCodec `BUFFER_FLAG_CODEC_CONFIG` bytes: Annex-B SPS and PPS.
      */
     var `csdAnnexB`: kotlin.ByteArray
 ) {
-    
+
     companion object
 }
 
@@ -5655,7 +6140,7 @@ public object FfiConverterTypeVideoStreamConfig: FfiConverterRustBuffer<VideoStr
  */
 
 enum class CallCommand {
-    
+
     /**
      * Answer the incoming call.
      */
@@ -5699,27 +6184,27 @@ public object FfiConverterTypeCallCommand: FfiConverterRustBuffer<CallCommand> {
  * Errors crossing the FFI boundary.
  */
 sealed class LinkException(message: String): kotlin.Exception(message) {
-        
+
     /**
      * Invalid IP address, port, fingerprint or QR payload.
      */
         class InvalidArgument(message: String) : LinkException(message)
-        
+
     /**
      * Transport or crypto failure.
      */
         class Transport(message: String) : LinkException(message)
-        
+
     /**
      * The operation timed out.
      */
         class Timeout(message: String) : LinkException(message)
-        
+
     /**
      * The session is already closed.
      */
         class Closed(message: String) : LinkException(message)
-        
+
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<LinkException> {
         override fun lift(error_buf: RustBuffer.ByValue): LinkException = FfiConverterTypeLinkError.lift(error_buf)
@@ -5731,7 +6216,7 @@ sealed class LinkException(message: String): kotlin.Exception(message) {
  */
 public object FfiConverterTypeLinkError : FfiConverterRustBuffer<LinkException> {
     override fun read(buf: ByteBuffer): LinkException {
-        
+
             return when(buf.getInt()) {
             1 -> LinkException.InvalidArgument(FfiConverterString.read(buf))
             2 -> LinkException.Transport(FfiConverterString.read(buf))
@@ -5739,7 +6224,7 @@ public object FfiConverterTypeLinkError : FfiConverterRustBuffer<LinkException> 
             4 -> LinkException.Closed(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
-        
+
     }
 
     override fun allocationSize(value: LinkException): ULong {
@@ -5776,7 +6261,7 @@ public object FfiConverterTypeLinkError : FfiConverterRustBuffer<LinkException> 
  */
 
 enum class LiveCallState {
-    
+
     /**
      * Somebody is calling this phone.
      */
@@ -5819,7 +6304,7 @@ public object FfiConverterTypeLiveCallState: FfiConverterRustBuffer<LiveCallStat
  */
 
 enum class MediaAction {
-    
+
     /**
      * Play.
      */
@@ -5874,7 +6359,7 @@ public object FfiConverterTypeMediaAction: FfiConverterRustBuffer<MediaAction> {
  */
 
 enum class QuickAction {
-    
+
     /**
      * Turn Do not disturb on.
      */
@@ -5937,7 +6422,7 @@ public object FfiConverterTypeQuickAction: FfiConverterRustBuffer<QuickAction> {
  */
 
 enum class RingerState {
-    
+
     /**
      * No sound, no vibration.
      */
@@ -5979,7 +6464,7 @@ public object FfiConverterTypeRingerState: FfiConverterRustBuffer<RingerState> {
  * Session events forwarded to Kotlin.
  */
 sealed class SessionEvent {
-    
+
     /**
      * The connection is up and the fields describe the peer.
      */
@@ -5990,7 +6475,7 @@ sealed class SessionEvent {
         val `info`: SessionInfo) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The control channel closed.
      */
@@ -6001,7 +6486,7 @@ sealed class SessionEvent {
         val `reason`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop asks for a display session. Answer it with
      * [`SessionHandle::reply_display`] and the same `msg_id`.
@@ -6010,14 +6495,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * What the desktop asked for.
          */
         val `request`: DisplayRequest) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop closed the display session.
      */
@@ -6025,14 +6510,14 @@ sealed class SessionEvent {
         /**
          * Display session id.
          */
-        val `sessionId`: kotlin.String, 
+        val `sessionId`: kotlin.String,
         /**
          * Human readable reason.
          */
         val `reason`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop asks the encoder to change its rate or send a keyframe.
      */
@@ -6040,22 +6525,22 @@ sealed class SessionEvent {
         /**
          * Display session the request is for.
          */
-        val `sessionId`: kotlin.String, 
+        val `sessionId`: kotlin.String,
         /**
          * New target bitrate in kbit/s; 0 keeps the current one.
          */
-        val `bitrateKbps`: kotlin.UInt, 
+        val `bitrateKbps`: kotlin.UInt,
         /**
          * New frame-rate ceiling; 0 keeps the current one.
          */
-        val `maxFps`: kotlin.UInt, 
+        val `maxFps`: kotlin.UInt,
         /**
          * Send a sync frame now.
          */
         val `requestKeyframe`: kotlin.Boolean) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop turned the phone display off or on. Answer with
      * [`SessionHandle::reply_screen_power`].
@@ -6064,14 +6549,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * True to turn the display off, false to turn it back on.
          */
         val `off`: kotlin.Boolean) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * A touch from the mirror window, in encoder pixels.
      */
@@ -6079,22 +6564,22 @@ sealed class SessionEvent {
         /**
          * `crc16(display_session_id)`, to pick the right window.
          */
-        val `sessionTag`: kotlin.UShort, 
+        val `sessionTag`: kotlin.UShort,
         /**
          * Android `MotionEvent` action: 0 down, 1 up, 2 move, 3 cancel.
          */
-        val `action`: kotlin.UByte, 
+        val `action`: kotlin.UByte,
         /**
          * One entry per finger. Pointer 0 is the primary finger.
          */
-        val `pointers`: List<TouchPoint>, 
+        val `pointers`: List<TouchPoint>,
         /**
          * Desktop event time in milliseconds, for gesture timing.
          */
         val `eventTimeMs`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * A wheel step from the mirror window, in encoder pixels.
      */
@@ -6102,26 +6587,26 @@ sealed class SessionEvent {
         /**
          * `crc16(display_session_id)`, to pick the right window.
          */
-        val `sessionTag`: kotlin.UShort, 
+        val `sessionTag`: kotlin.UShort,
         /**
          * Cursor X in encoder pixels.
          */
-        val `x`: kotlin.Float, 
+        val `x`: kotlin.Float,
         /**
          * Cursor Y in encoder pixels.
          */
-        val `y`: kotlin.Float, 
+        val `y`: kotlin.Float,
         /**
          * Horizontal content movement.
          */
-        val `dx`: kotlin.Float, 
+        val `dx`: kotlin.Float,
         /**
          * Vertical content movement; negative means scroll down.
          */
         val `dy`: kotlin.Float) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * A key press or release that must not be lost.
      */
@@ -6129,22 +6614,22 @@ sealed class SessionEvent {
         /**
          * `crc16(display_session_id)`, to pick the right window.
          */
-        val `sessionTag`: kotlin.UShort, 
+        val `sessionTag`: kotlin.UShort,
         /**
          * Android key code.
          */
-        val `keycode`: kotlin.UInt, 
+        val `keycode`: kotlin.UInt,
         /**
          * True for press, false for release.
          */
-        val `down`: kotlin.Boolean, 
+        val `down`: kotlin.Boolean,
         /**
          * Android meta state bits.
          */
         val `metaState`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * Text typed in the mirror window.
      */
@@ -6152,14 +6637,14 @@ sealed class SessionEvent {
         /**
          * `crc16(display_session_id)`, to pick the right window.
          */
-        val `sessionTag`: kotlin.UShort, 
+        val `sessionTag`: kotlin.UShort,
         /**
          * Committed text.
          */
         val `text`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop put text on its clipboard.
      */
@@ -6167,14 +6652,14 @@ sealed class SessionEvent {
         /**
          * Clipboard text, UTF-8.
          */
-        val `text`: kotlin.String, 
+        val `text`: kotlin.String,
         /**
          * Android marked the clip sensitive; do not cache it.
          */
         val `sensitive`: kotlin.Boolean) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop put an image on its clipboard. Fetch its bytes once with
      * [`SessionHandle::accept_clipboard_image`].
@@ -6183,22 +6668,22 @@ sealed class SessionEvent {
         /**
          * Image MIME type: `image/png`, `image/jpeg` or `image/webp`.
          */
-        val `mime`: kotlin.String, 
+        val `mime`: kotlin.String,
         /**
          * Encoded image length in bytes.
          */
-        val `byteLength`: kotlin.UInt, 
+        val `byteLength`: kotlin.UInt,
         /**
          * BLAKE3 root of the encoded bytes, lowercase hex.
          */
-        val `blobHash`: kotlin.String, 
+        val `blobHash`: kotlin.String,
         /**
          * Android marked the clip sensitive; do not cache it.
          */
         val `sensitive`: kotlin.Boolean) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop asks to dismiss these notifications.
      */
@@ -6209,7 +6694,7 @@ sealed class SessionEvent {
         val `keys`: List<kotlin.String>) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop answered a notification with text.
      */
@@ -6217,18 +6702,18 @@ sealed class SessionEvent {
         /**
          * Notification key from the last snapshot.
          */
-        val `key`: kotlin.String, 
+        val `key`: kotlin.String,
         /**
          * Index of the reply action in the notification.
          */
-        val `actionIndex`: kotlin.UInt, 
+        val `actionIndex`: kotlin.UInt,
         /**
          * Text the user typed on the desktop.
          */
         val `text`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop opened the Messages panel and wants the conversation list.
      */
@@ -6239,7 +6724,7 @@ sealed class SessionEvent {
         val `limit`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop opened one conversation.
      */
@@ -6247,14 +6732,14 @@ sealed class SessionEvent {
         /**
          * Provider thread id.
          */
-        val `threadId`: kotlin.Long, 
+        val `threadId`: kotlin.Long,
         /**
          * Maximum number of messages to return.
          */
         val `pageSize`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop opened the Photos panel and wants one page of photos.
      */
@@ -6262,18 +6747,18 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Maximum number of photos to return.
          */
-        val `limit`: kotlin.UInt, 
+        val `limit`: kotlin.UInt,
         /**
          * Opaque page token; empty for the first page.
          */
         val `pageToken`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop asks for one chunk of a gallery photo.
      */
@@ -6281,26 +6766,26 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Transfer id chosen by the desktop.
          */
-        val `transferId`: kotlin.String, 
+        val `transferId`: kotlin.String,
         /**
          * MediaStore id.
          */
-        val `mediaId`: kotlin.Long, 
+        val `mediaId`: kotlin.Long,
         /**
          * Byte offset of the chunk.
          */
-        val `offset`: kotlin.ULong, 
+        val `offset`: kotlin.ULong,
         /**
          * Largest accepted chunk.
          */
         val `maxBytes`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants to delete one photo from the gallery.
      */
@@ -6308,14 +6793,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * MediaStore id.
          */
         val `mediaId`: kotlin.Long) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop needs one thumbnail.
      */
@@ -6323,18 +6808,18 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * MediaStore id.
          */
-        val `mediaId`: kotlin.Long, 
+        val `mediaId`: kotlin.Long,
         /**
          * Longest edge in pixels.
          */
         val `maxDim`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop opened the Files panel and wants one folder.
      */
@@ -6342,14 +6827,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Absolute folder path; empty for the phone storage root.
          */
         val `path`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop asks for one chunk of a file.
      */
@@ -6357,26 +6842,26 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Transfer id chosen by the desktop.
          */
-        val `transferId`: kotlin.String, 
+        val `transferId`: kotlin.String,
         /**
          * Absolute path on the phone.
          */
-        val `path`: kotlin.String, 
+        val `path`: kotlin.String,
         /**
          * Byte offset of the chunk.
          */
-        val `offset`: kotlin.ULong, 
+        val `offset`: kotlin.ULong,
         /**
          * Largest accepted chunk.
          */
         val `maxBytes`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants to rename one file or folder on the phone.
      */
@@ -6384,22 +6869,22 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Operation id chosen by the desktop.
          */
-        val `opId`: kotlin.String, 
+        val `opId`: kotlin.String,
         /**
          * Absolute path on the phone.
          */
-        val `path`: kotlin.String, 
+        val `path`: kotlin.String,
         /**
          * New name only, without a folder.
          */
         val `newName`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants to delete one file or folder on the phone.
      */
@@ -6407,22 +6892,22 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Operation id chosen by the desktop.
          */
-        val `opId`: kotlin.String, 
+        val `opId`: kotlin.String,
         /**
          * Absolute path on the phone.
          */
-        val `path`: kotlin.String, 
+        val `path`: kotlin.String,
         /**
          * True to remove a folder with all its content.
          */
         val `recursive`: kotlin.Boolean) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop sends one chunk of a file to the phone.
      */
@@ -6430,38 +6915,38 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Transfer id chosen by the desktop.
          */
-        val `transferId`: kotlin.String, 
+        val `transferId`: kotlin.String,
         /**
          * Sequence number of the chunk.
          */
-        val `seq`: kotlin.UInt, 
+        val `seq`: kotlin.UInt,
         /**
          * Byte offset of this chunk in the file.
          */
-        val `offset`: kotlin.ULong, 
+        val `offset`: kotlin.ULong,
         /**
          * File name to create in the target folder.
          */
-        val `fileName`: kotlin.String, 
+        val `fileName`: kotlin.String,
         /**
          * Folder on the phone.
          */
-        val `targetDir`: kotlin.String, 
+        val `targetDir`: kotlin.String,
         /**
          * Bytes of this chunk.
          */
-        val `data`: kotlin.ByteArray, 
+        val `data`: kotlin.ByteArray,
         /**
          * True for the last chunk.
          */
         val `last`: kotlin.Boolean) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop sent a message from the phone.
      */
@@ -6469,22 +6954,22 @@ sealed class SessionEvent {
         /**
          * Idempotency key chosen by the desktop.
          */
-        val `clientToken`: kotlin.String, 
+        val `clientToken`: kotlin.String,
         /**
          * Provider thread id, or 0 for a conversation that does not exist yet.
          */
-        val `threadId`: kotlin.Long, 
+        val `threadId`: kotlin.Long,
         /**
          * Numbers that receive the message.
          */
-        val `recipients`: List<kotlin.String>, 
+        val `recipients`: List<kotlin.String>,
         /**
          * Message text; never empty.
          */
         val `body`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop changed a phone setting or wants it to ring. Answer with
      * [`SessionHandle::reply_quick_control`].
@@ -6493,22 +6978,22 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * What to change.
          */
-        val `action`: QuickAction, 
+        val `action`: QuickAction,
         /**
          * New media volume; only for `SetMediaVolume`.
          */
-        val `volume`: kotlin.UInt, 
+        val `volume`: kotlin.UInt,
         /**
          * How long the phone rings; only for `RingStart`. 0 is the default.
          */
         val `ringDurationMs`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop pressed a music button.
      */
@@ -6516,14 +7001,14 @@ sealed class SessionEvent {
         /**
          * What to do.
          */
-        val `action`: MediaAction, 
+        val `action`: MediaAction,
         /**
          * New position; only for `Seek`.
          */
         val `seekPositionMs`: kotlin.ULong) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants the list of apps. Answer with
      * [`SessionHandle::reply_apps`].
@@ -6535,7 +7020,7 @@ sealed class SessionEvent {
         val `msgId`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants the home and lock screen pictures. Answer with
      * [`SessionHandle::reply_wallpaper`].
@@ -6547,7 +7032,7 @@ sealed class SessionEvent {
         val `msgId`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants to open one app. Answer with
      * [`SessionHandle::reply_launch_app`].
@@ -6556,14 +7041,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Package name.
          */
         val `package`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop opened the Calls panel. Answer with
      * [`SessionHandle::reply_call_log`].
@@ -6572,14 +7057,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Maximum number of calls to return.
          */
         val `limit`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop wants to start a call. Answer with
      * [`SessionHandle::reply_call_action`].
@@ -6588,14 +7073,14 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Number to call.
          */
         val `number`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop answered, refused or ended a call. Answer with
      * [`SessionHandle::reply_call_action`].
@@ -6604,18 +7089,18 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Call id from the last call event.
          */
-        val `callId`: kotlin.String, 
+        val `callId`: kotlin.String,
         /**
          * What to do.
          */
         val `action`: CallCommand) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop searches the address book. Answer with
      * [`SessionHandle::reply_contacts`].
@@ -6624,18 +7109,18 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the request envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Part of a name or number; empty for the first contacts.
          */
-        val `query`: kotlin.String, 
+        val `query`: kotlin.String,
         /**
          * Maximum number of contacts to return.
          */
         val `limit`: kotlin.UInt) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * The desktop closed the session on purpose; do not reconnect.
      */
@@ -6646,7 +7131,7 @@ sealed class SessionEvent {
         val `reason`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
+
     /**
      * A control message arrived; `kind` is the protobuf body variant name.
      */
@@ -6654,16 +7139,16 @@ sealed class SessionEvent {
         /**
          * `msg_id` of the incoming envelope.
          */
-        val `msgId`: kotlin.UInt, 
+        val `msgId`: kotlin.UInt,
         /**
          * Protobuf `Envelope.body` variant name, e.g. `NotificationEvent`.
          */
         val `kind`: kotlin.String) : SessionEvent() {
         companion object
     }
-    
 
-    
+
+
     companion object
 }
 
@@ -7449,12 +7934,12 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
  * Callback implemented in Kotlin to receive session events.
  */
 public interface SessionListener {
-    
+
     /**
      * One event from the session.
      */
     fun `onEvent`(`event`: SessionEvent)
-    
+
     companion object
 }
 
@@ -7559,6 +8044,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePcScreenFrame: FfiConverterRustBuffer<PcScreenFrame?> {
+    override fun read(buf: ByteBuffer): PcScreenFrame? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePcScreenFrame.read(buf)
+    }
+
+    override fun allocationSize(value: PcScreenFrame?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePcScreenFrame.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PcScreenFrame?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePcScreenFrame.write(value, buf)
         }
     }
 }
@@ -7889,6 +8406,6 @@ public object FfiConverterSequenceTypeTouchPoint: FfiConverterRustBuffer<List<To
 }
     )
     }
-    
+
 
 

@@ -3,7 +3,7 @@ import {
   deleteFile,
   downloadFile,
   listFiles,
-  pickFile,
+  pickFiles,
   renameFile,
   saveFile,
   uploadFile,
@@ -23,11 +23,17 @@ export function FilesSection({
   busy,
   run,
   fail,
+  toast,
 }: SectionProps) {
   const { files, filesPath, filesWritable, filesError } = snapshot;
   const [step, setStep] = useState<Step | null>(null);
   const [copying, setCopying] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const asked = useRef(false);
+
+  useEffect(() => {
+    setSelected(new Set());
+  }, [filesPath]);
 
   useEffect(() => {
     if (!asked.current && !filesPath) {
@@ -95,11 +101,41 @@ export function FilesSection({
 
   const send = () =>
     void copy(async () => {
-      const picked = await pickFile();
-      if (!picked) return;
-      await run("transfer", () => uploadFile(picked, filesPath), {
-        text: t.transferAdded,
-      });
+      const picked = await pickFiles();
+      if (picked.length === 0) return;
+      let sent = 0;
+      for (const path of picked) {
+        if (await run("transfer", () => uploadFile(path, filesPath))) {
+          sent += 1;
+        }
+      }
+      if (sent > 0) {
+        toast({ text: t.filesAdded(sent) });
+      }
+    });
+
+  const toggle = (path: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+
+  const downloadSelected = () =>
+    void copy(async () => {
+      const chosen = files.filter((file) => !file.isDir && selected.has(file.path));
+      if (chosen.length === 0) return;
+      let saved = 0;
+      for (const file of chosen) {
+        if (await run("transfer", () => downloadFile(file.path, ""))) {
+          saved += 1;
+        }
+      }
+      if (saved > 0) {
+        setSelected(new Set());
+        toast({ text: t.filesDownloaded(saved) });
+      }
     });
 
   return (
@@ -113,6 +149,25 @@ export function FilesSection({
           <Icon name="refresh" size={18} />
           {t.refresh}
         </button>
+        {selected.size > 0 && (
+          <>
+            <button
+              className="button"
+              disabled={copying}
+              onClick={() => setSelected(new Set())}
+            >
+              {t.clearSelection}
+            </button>
+            <button
+              className="button primary"
+              disabled={copying}
+              onClick={downloadSelected}
+            >
+              <Icon name="save" size={18} />
+              {t.downloadSelected(selected.size)}
+            </button>
+          </>
+        )}
         <button
           className="button primary"
           disabled={!filesWritable || !filesPath || copying}
@@ -159,6 +214,17 @@ export function FilesSection({
         <ul className="rows card">
           {files.map((file) => (
             <li key={file.path} className="row">
+              {!file.isDir && (
+                <label className="row-check-hit" title={t.selectFile(file.name)}>
+                  <input
+                    type="checkbox"
+                    className="row-check"
+                    checked={selected.has(file.path)}
+                    aria-label={t.selectFile(file.name)}
+                    onChange={() => toggle(file.path)}
+                  />
+                </label>
+              )}
               <button
                 className="row-button"
                 onClick={() =>

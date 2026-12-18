@@ -189,6 +189,14 @@ function Bubbles({
   );
 }
 
+function smsParts(text: string): number {
+  if (!text) return 0;
+  const unicode = /[^\x00-\x7F]/.test(text);
+  const single = unicode ? 70 : 160;
+  const multi = unicode ? 67 : 153;
+  return text.length <= single ? 1 : Math.ceil(text.length / multi);
+}
+
 function Composer({
   busy,
   disabled = false,
@@ -199,6 +207,7 @@ function Composer({
   onSend: (body: string) => Promise<unknown>;
 }) {
   const [text, setText] = useState("");
+  const parts = smsParts(text);
   const send = () => {
     const body = text.trim();
     if (!body || busy || disabled) return;
@@ -208,6 +217,7 @@ function Composer({
     });
   };
   return (
+    <div className="composer-wrap">
     <form
       className="inline-form composer"
       onSubmit={(event) => {
@@ -241,6 +251,8 @@ function Composer({
         {busy ? t.sending : t.send}
       </button>
     </form>
+    {parts > 1 && <p className="note sms-parts">{t.smsParts(parts)}</p>}
+    </div>
   );
 }
 

@@ -117,6 +117,12 @@ class ProManager(context: Context) {
             } catch (_: Exception) {
                 false
             }
+            if (granted && prefs.getBoolean(KEY_AUTO, false)) {
+                // The user already turned Pro Mode on before. Start it again
+                // when Shizuku comes back after a restart.
+                mainHandler.post { startShell() }
+                return@launch
+            }
             _state.value = ProState(
                 if (granted) ProStatus.Idle else ProStatus.PermissionNeeded,
             )
@@ -229,7 +235,10 @@ class ProManager(context: Context) {
                             fail("The Pro Mode shell server did not start.")
                             return@launch
                         }
-                        prefs.edit().putString(KEY_TOKEN, token).apply()
+                        prefs.edit()
+                            .putString(KEY_TOKEN, token)
+                            .putBoolean(KEY_AUTO, true)
+                            .apply()
                         clearWatchdog()
                         starting.set(false)
                         _state.value = ProState(ProStatus.Active)
@@ -290,6 +299,7 @@ class ProManager(context: Context) {
     private companion object {
         const val TAG = "LinkForgePro"
         const val KEY_TOKEN = "shell_token"
+        const val KEY_AUTO = "auto_start"
         const val REQUEST_CODE = 4201
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         const val SHIZUKU_URL = "https://shizuku.rikka.app/download/"

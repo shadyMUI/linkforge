@@ -77,6 +77,7 @@ fn main() {
             bridge::retry_transfer,
             bridge::clear_transfers,
             bridge::pick_file,
+            bridge::pick_files,
             bridge::pick_folder,
             bridge::show_in_folder,
             bridge::ping,

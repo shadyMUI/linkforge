@@ -38,7 +38,7 @@ use projection::{
     SessionView, SmsView, Snapshot, APP_VERSION,
 };
 use rustls::server::danger::ClientCertVerifier;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1279,53 +1279,71 @@ impl Daemon {
     ) -> Result<String, String> {
         let active = self.active_session().await?;
         let name = photo_name(name)?;
-        let mut file = IncomingFile::create(save_to, &name)?;
+        let mut file = IncomingFile::create(save_to, &name, &format!("photo:{media_id}"))?;
         let transfer = client_token();
-        let mut offset = 0u64;
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("Transfer cancelled.".to_owned());
-            }
-            let response = active
-                .session
-                .control
-                .request(Envelope {
-                    msg_id: 0,
-                    reply_to: 0,
-                    status: None,
-                    body: Some(envelope::Body::MediaChunkRequest(
-                        core_proto::MediaChunkRequest {
-                            transfer_id: transfer.clone(),
-                            media_id,
-                            offset,
-                            max_bytes: FILE_CHUNK as u32,
-                        },
-                    )),
-                })
-                .await
-                .map_err(|err| err.to_string())?;
-            if let Some(message) = reply_error(&response) {
-                return Err(message);
-            }
-            match response.body {
-                Some(envelope::Body::MediaChunk(chunk)) => {
-                    file.write(&chunk.data)?;
-                    offset += chunk.data.len() as u64;
-                    if offset > MAX_PHOTO_BYTES {
-                        return Err("This photo is too large to copy.".to_owned());
-                    }
-                    progress(offset);
-                    if chunk.last {
-                        break;
-                    }
-                    if chunk.data.is_empty() {
-                        return Err("The phone stopped sending the photo.".to_owned());
-                    }
+        let mut offset = file.existing();
+        if offset > MAX_PHOTO_BYTES {
+            return Err("This photo is too large to copy.".to_owned());
+        }
+        if offset > 0 {
+            progress(offset);
+        }
+        let outcome = async {
+            loop {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Transfer cancelled.".to_owned());
                 }
-                _ => return Err("phone sent an unexpected reply".to_owned()),
+                let response = active
+                    .session
+                    .control
+                    .request(Envelope {
+                        msg_id: 0,
+                        reply_to: 0,
+                        status: None,
+                        body: Some(envelope::Body::MediaChunkRequest(
+                            core_proto::MediaChunkRequest {
+                                transfer_id: transfer.clone(),
+                                media_id,
+                                offset,
+                                max_bytes: FILE_CHUNK as u32,
+                            },
+                        )),
+                    })
+                    .await
+                    .map_err(|err| err.to_string())?;
+                if let Some(message) = reply_error(&response) {
+                    return Err(message);
+                }
+                match response.body {
+                    Some(envelope::Body::MediaChunk(chunk)) => {
+                        file.write(&chunk.data)?;
+                        offset += chunk.data.len() as u64;
+                        if offset > MAX_PHOTO_BYTES {
+                            return Err("This photo is too large to copy.".to_owned());
+                        }
+                        progress(offset);
+                        if chunk.last {
+                            break;
+                        }
+                        if chunk.data.is_empty() {
+                            return Err("The phone stopped sending the photo.".to_owned());
+                        }
+                    }
+                    _ => return Err("phone sent an unexpected reply".to_owned()),
+                }
+            }
+            Ok(())
+        }
+        .await;
+        match outcome {
+            Ok(()) => Ok(file.finish()?.display().to_string()),
+            Err(error) => {
+                if !cancel.load(Ordering::Relaxed) && offset > 0 {
+                    file.keep();
+                }
+                Err(error)
             }
         }
-        Ok(file.finish()?.display().to_string())
     }
 
     /// List one phone folder in the Files panel.
@@ -1379,50 +1397,65 @@ impl Daemon {
     ) -> Result<String, String> {
         let active = self.active_session().await?;
         let name = file_name(path)?;
-        let mut file = IncomingFile::create(save_to, &name)?;
+        let mut file = IncomingFile::create(save_to, &name, &format!("file:{path}"))?;
         let transfer = client_token();
-        let mut offset = 0u64;
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("Transfer cancelled.".to_owned());
-            }
-            let response = active
-                .session
-                .control
-                .request(Envelope {
-                    msg_id: 0,
-                    reply_to: 0,
-                    status: None,
-                    body: Some(envelope::Body::FileChunkRequest(
-                        core_proto::FileChunkRequest {
-                            transfer_id: transfer.clone(),
-                            path: path.to_owned(),
-                            offset,
-                            max_bytes: FILE_CHUNK as u32,
-                        },
-                    )),
-                })
-                .await
-                .map_err(|err| err.to_string())?;
-            if let Some(message) = reply_error(&response) {
-                return Err(message);
-            }
-            match response.body {
-                Some(envelope::Body::FileChunk(chunk)) => {
-                    file.write(&chunk.data)?;
-                    offset += chunk.data.len() as u64;
-                    progress(offset);
-                    if chunk.last {
-                        break;
-                    }
-                    if chunk.data.is_empty() {
-                        return Err("The phone stopped sending the file.".to_owned());
-                    }
+        let mut offset = file.existing();
+        if offset > 0 {
+            progress(offset);
+        }
+        let outcome = async {
+            loop {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Transfer cancelled.".to_owned());
                 }
-                _ => return Err("phone sent an unexpected reply".to_owned()),
+                let response = active
+                    .session
+                    .control
+                    .request(Envelope {
+                        msg_id: 0,
+                        reply_to: 0,
+                        status: None,
+                        body: Some(envelope::Body::FileChunkRequest(
+                            core_proto::FileChunkRequest {
+                                transfer_id: transfer.clone(),
+                                path: path.to_owned(),
+                                offset,
+                                max_bytes: FILE_CHUNK as u32,
+                            },
+                        )),
+                    })
+                    .await
+                    .map_err(|err| err.to_string())?;
+                if let Some(message) = reply_error(&response) {
+                    return Err(message);
+                }
+                match response.body {
+                    Some(envelope::Body::FileChunk(chunk)) => {
+                        file.write(&chunk.data)?;
+                        offset += chunk.data.len() as u64;
+                        progress(offset);
+                        if chunk.last {
+                            break;
+                        }
+                        if chunk.data.is_empty() {
+                            return Err("The phone stopped sending the file.".to_owned());
+                        }
+                    }
+                    _ => return Err("phone sent an unexpected reply".to_owned()),
+                }
+            }
+            Ok(())
+        }
+        .await;
+        match outcome {
+            Ok(()) => Ok(file.finish()?.display().to_string()),
+            Err(error) => {
+                if !cancel.load(Ordering::Relaxed) && offset > 0 {
+                    file.keep();
+                }
+                Err(error)
             }
         }
-        Ok(file.finish()?.display().to_string())
     }
 
     /// Copy one desktop file to a phone folder. Runs as one queued transfer.
@@ -2254,8 +2287,9 @@ fn destination_folder(save_to: &str) -> String {
 
 /// One file on its way from the phone.
 ///
-/// Bytes go to a `.part` file in the target folder. Only a complete transfer
-/// gets the real name; a failed one is removed and changes nothing.
+/// Bytes go to a hidden `.part` file in the target folder. Only a complete
+/// transfer gets the real name. A failed transfer keeps the part so the next
+/// try continues from the bytes already saved; a cancelled one removes it.
 struct IncomingFile {
     file: Option<std::fs::File>,
     part: PathBuf,
@@ -2263,24 +2297,47 @@ struct IncomingFile {
     /// The user picked this exact path in the save dialog, which already asked
     /// about replacing a file.
     replace: bool,
+    /// Bytes already in the part file before this attempt.
+    existing: u64,
+    /// Keep the part file when this value is dropped.
+    keep: bool,
 }
 
 impl IncomingFile {
-    fn create(save_to: &str, name: &str) -> Result<Self, String> {
+    fn create(save_to: &str, name: &str, source: &str) -> Result<Self, String> {
         let target = local_target(save_to, name)?;
         let replace = !save_to.trim().is_empty() && !std::path::Path::new(save_to).is_dir();
-        let part = target.with_file_name(format!(".linkforge-{}.part", client_token()));
-        let file = std::fs::OpenOptions::new()
+        let key = part_key(&target, source);
+        let part = target.with_file_name(format!(".linkforge-{key}.part"));
+        let mut file = std::fs::OpenOptions::new()
             .write(true)
-            .create_new(true)
+            .create(true)
+            .truncate(false)
             .open(&part)
-            .map_err(|err| format!("cannot create {}: {err}", part.display()))?;
+            .map_err(|err| format!("cannot open {}: {err}", part.display()))?;
+        let existing = file
+            .metadata()
+            .map_err(|err| format!("cannot read {}: {err}", part.display()))?
+            .len();
+        file.seek(SeekFrom::End(0))
+            .map_err(|err| format!("cannot seek {}: {err}", part.display()))?;
         Ok(Self {
             file: Some(file),
             part,
             target,
             replace,
+            existing,
+            keep: false,
         })
+    }
+
+    fn existing(&self) -> u64 {
+        self.existing
+    }
+
+    /// Keep the part file when this attempt fails, so a retry can resume.
+    fn keep(&mut self) {
+        self.keep = true;
     }
 
     fn write(&mut self, data: &[u8]) -> Result<(), String> {
@@ -2318,8 +2375,19 @@ impl Drop for IncomingFile {
         // Windows cannot remove an open file. After `finish` the part is gone
         // and the removal does nothing.
         drop(self.file.take());
-        let _ = std::fs::remove_file(&self.part);
+        if !self.keep {
+            let _ = std::fs::remove_file(&self.part);
+        }
     }
+}
+
+/// Stable part-file name for one source file and one target path.
+fn part_key(target: &std::path::Path, source: &str) -> String {
+    let text = format!("{}\n{source}", target.display());
+    core_crypto::blake3_hex(text.as_bytes())
+        .chars()
+        .take(16)
+        .collect()
 }
 
 /// Create an empty file at `target`, or at `name (1).ext` and so on when the
@@ -2865,7 +2933,7 @@ mod tests {
         let folder = dir.path().display().to_string();
         std::fs::write(dir.path().join("a.jpg"), b"old").unwrap();
 
-        let mut file = IncomingFile::create(&folder, "a.jpg").unwrap();
+        let mut file = IncomingFile::create(&folder, "a.jpg", "file:/phone/a.jpg").unwrap();
         file.write(b"new").unwrap();
         let saved = file.finish().unwrap();
 
@@ -2882,16 +2950,37 @@ mod tests {
         std::fs::write(&chosen, b"old").unwrap();
         let path = chosen.display().to_string();
 
-        let mut failed = IncomingFile::create(&path, "a.txt").unwrap();
+        let mut failed = IncomingFile::create(&path, "a.txt", "file:/phone/a.txt").unwrap();
         failed.write(b"half").unwrap();
         drop(failed);
         assert_eq!(std::fs::read(&chosen).unwrap(), b"old");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 
-        let mut complete = IncomingFile::create(&path, "a.txt").unwrap();
+        let mut complete = IncomingFile::create(&path, "a.txt", "file:/phone/a.txt").unwrap();
         complete.write(b"new").unwrap();
         assert_eq!(complete.finish().unwrap(), chosen);
         assert_eq!(std::fs::read(&chosen).unwrap(), b"new");
+    }
+
+    #[test]
+    fn a_kept_part_file_resumes_from_its_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().display().to_string();
+        let source = "file:/phone/big.bin";
+
+        let mut first = IncomingFile::create(&folder, "big.bin", source).unwrap();
+        assert_eq!(first.existing(), 0);
+        first.write(b"first-").unwrap();
+        first.keep();
+        drop(first);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        let mut second = IncomingFile::create(&folder, "big.bin", source).unwrap();
+        assert_eq!(second.existing(), 6);
+        second.write(b"second").unwrap();
+        let saved = second.finish().unwrap();
+        assert_eq!(std::fs::read(saved).unwrap(), b"first-second");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[test]

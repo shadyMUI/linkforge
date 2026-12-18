@@ -139,6 +139,10 @@ export async function sampleInvoke(
         (photo) => photo.mediaId !== Number(args.mediaId),
       );
       break;
+    case "pick_file":
+      return "C:\\\\Users\\\\prova\\\\documento.pdf";
+    case "pick_files":
+      return ["C:\\\\Users\\\\prova\\\\documento.pdf", "C:\\\\Users\\\\prova\\\\foto.jpg"];
     case "pick_folder":
       return "Downloads\\\\Foto";
     case "show_in_folder":

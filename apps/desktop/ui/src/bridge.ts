@@ -136,6 +136,10 @@ export function pickFile(): Promise<string | null> {
   return invoke<string | null>("pick_file");
 }
 
+export function pickFiles(): Promise<string[]> {
+  return invoke<string[]>("pick_files");
+}
+
 export function pickFolder(): Promise<string | null> {
   return invoke<string | null>("pick_folder");
 }

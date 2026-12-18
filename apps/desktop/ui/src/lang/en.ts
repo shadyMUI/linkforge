@@ -120,6 +120,8 @@ export const en = {
   noContacts: "No contact found. You can type the whole number.",
   change: "Change",
   smsNote: "Sent as SMS from your phone. Your operator may charge for it.",
+  smsParts: (count: number) =>
+    count === 1 ? "This message is 1 SMS." : `This long message is sent as ${count} SMS.`,
   messageSent: (who: string) => `Message sent to ${who}.`,
 
   // Calls
@@ -219,6 +221,12 @@ export const en = {
   dropFilesHint: "Files go to the open folder, or to Download.",
   filesAdded: (count: number) =>
     count === 1 ? "1 file sent to the phone." : `${count} files sent to the phone.`,
+  filesDownloaded: (count: number) =>
+    count === 1 ? "1 file saved to Downloads." : `${count} files saved to Downloads.`,
+  selectFile: (name: string) => `Select ${name}`,
+  downloadSelected: (count: number) =>
+    count === 1 ? "Save 1 file to Downloads" : `Save ${count} files to Downloads`,
+  clearSelection: "Clear selection",
 
   // Transfers
   transfers: "Transfers",

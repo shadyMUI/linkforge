@@ -113,6 +113,8 @@ export const de: Texts = {
   noContacts: "Kein Kontakt gefunden. Du kannst die ganze Nummer eingeben.",
   change: "Ändern",
   smsNote: "Wird als SMS von deinem Telefon gesendet. Dein Anbieter kann dafür Gebühren berechnen.",
+  smsParts: (count) =>
+    count === 1 ? "Diese Nachricht ist 1 SMS." : `Diese lange Nachricht wird als ${count} SMS gesendet.`,
   messageSent: (who) => `Nachricht an ${who} gesendet.`,
 
   recentCalls: "Letzte Anrufe",
@@ -209,6 +211,12 @@ export const de: Texts = {
   dropFilesHint: "Dateien kommen in den offenen Ordner oder nach Download.",
   filesAdded: (count) =>
     count === 1 ? "1 Datei ans Telefon gesendet." : `${count} Dateien ans Telefon gesendet.`,
+  filesDownloaded: (count) =>
+    count === 1 ? "1 Datei in Downloads gespeichert." : `${count} Dateien in Downloads gespeichert.`,
+  selectFile: (name) => `${name} auswählen`,
+  downloadSelected: (count) =>
+    count === 1 ? "1 Datei in Downloads speichern" : `${count} Dateien in Downloads speichern`,
+  clearSelection: "Auswahl aufheben",
 
   transfers: "Übertragungen",
   transfersClear: "Fertige entfernen",

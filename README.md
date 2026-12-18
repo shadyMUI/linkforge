@@ -40,23 +40,24 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
 | Languages | English, Italian, German, Spanish and French in the window, the phone app, the mirror window and the Windows installer. Everything follows the system; the PC has a choice in Settings, and Android 13 and later have one in the app's system settings |
 | Beside the clock | Closing the window keeps LinkForge running as an icon. On Windows its right button opens a card with the battery, the latest notifications, the music, quick controls and the button for the phone screen; Linux has a menu. "Quit" ends everything |
-| Reconnection | The phone keeps the link while its screen is off and returns by itself when it breaks, with no time limit. "Disconnect" stays disconnected. The start after a reboot of the phone is not tried yet |
-| Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. Ringing the phone is not tried yet |
+| Reconnection | The phone keeps the link while its screen is off and returns by itself when it breaks, with no time limit. "Disconnect" stays disconnected. After a phone reboot it starts the link again by itself when the last desktop was connected |
+| Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. "Find phone" rings it for up to 120 seconds (30 by default) |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode each app also has a Window button that opens it in its own window |
-| Calls | Recent calls, dial, answer and decline. Audio stays on the phone. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
+| Calls | Recent calls, dial, answer and decline. Audio stays on the phone; call audio over Bluetooth HFP is not connected to the app. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
 | Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |
-| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off. The phone can also start it with Shizuku, without a PC. Both apps have an in-app guide page; the same guide is on the site in `site/pro-mode.html` |
+| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off. The phone can also start it with Shizuku, without a PC, and starts the shell server again by itself when Shizuku comes back if Pro Mode was already on. Both apps have an in-app guide page; the same guide is on the site in `site/pro-mode.html` |
 | Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen (bar not tried with a live phone yet). Several Pro Mode windows can stay open together and each closes its own phone session |
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
-| Messages | SMS conversation list, thread view and send from the desktop window. A new message to a contact is not tried yet |
+| Messages | SMS conversation list, thread view and send from the desktop window, to a contact or to a typed number. Long SMS are sent as multiple parts and the composer shows the part count. MMS is not supported |
 | Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |
-| Files | Browse phone folders and upload files, or drag them from the PC into the LinkForge or mirror window. Each file has a menu to rename, delete, download to a folder you choose, or copy to `Downloads\LinkForge` |
-| Call audio | `bt-hfp` crate, feature-gated: WASAPI on Windows, BlueZ + PipeWire on Linux |
+| Files | Browse phone folders and upload files, or drag them from the PC into the LinkForge or mirror window. Several files can be selected and saved to `Downloads` together, and several PC files can be sent in one queue. Each file has a menu to rename, delete, download to a folder you choose, or copy to `Downloads\LinkForge`. A failed download keeps its `.part` file and the next try resumes from it |
+| Call audio | `bt-hfp` crate, feature-gated: WASAPI on Windows, BlueZ + PipeWire on Linux. Not connected to the daemon or the window yet |
 
 The phone screen opens from the window, but it is a separate window with its
-own decoder, not a view inside the Tauri page.
+own decoder, not a view inside the Tauri page. Embedding it in the main window
+needs a different renderer and is not done yet.
 
 ## Privacy
 

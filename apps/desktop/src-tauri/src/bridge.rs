@@ -279,6 +279,24 @@ pub async fn pick_file() -> Result<Option<String>, String> {
     .map_err(|err| err.to_string())
 }
 
+/// Open the system file picker and return every chosen path.
+#[tauri::command]
+pub async fn pick_files() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .pick_files()
+            .map(|paths| {
+                paths
+                    .into_iter()
+                    .map(|path| path.display().to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+    .await
+    .map_err(|err| err.to_string())
+}
+
 /// Open the system folder picker and return the chosen folder.
 #[tauri::command]
 pub async fn pick_folder() -> Result<Option<String>, String> {

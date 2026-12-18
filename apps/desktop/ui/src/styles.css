@@ -1076,6 +1076,22 @@ summary {
   padding: 2px 0;
 }
 
+.row-check-hit {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  cursor: pointer;
+}
+
+.row-check {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .row-button:hover {
   background: var(--raised);
 }
@@ -1260,6 +1276,10 @@ summary {
 .composer {
   padding: 12px 14px;
   border-top: 1px solid var(--line);
+}
+
+.sms-parts {
+  padding: 0 14px 10px;
 }
 
 .recipient {

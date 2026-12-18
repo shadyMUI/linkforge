@@ -74,6 +74,7 @@ import com.linkforge.app.photo.PhotoStore
 import com.linkforge.app.pro.ProState
 import com.linkforge.app.session.ConnectionState
 import com.linkforge.app.sms.SmsStore
+import com.linkforge.app.update.UpdateState
 import kotlinx.coroutines.awaitCancellation
 import uniffi.linkforge_core.DiscoveredPeerInfo
 
@@ -123,6 +124,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
     val mirroring by viewModel.mirroring.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val proState by viewModel.proState.collectAsStateWithLifecycle()
+    val updateState by viewModel.update.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
 
@@ -151,6 +153,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
             SmsStore.refresh()
         }
         viewModel.refreshPro()
+        viewModel.refreshUpdatePermission()
         viewModel.connectLast()
     }
 
@@ -267,6 +270,11 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
                         proState = proState,
                         onActivatePro = viewModel::activatePro,
                         onOpenShizuku = viewModel::openShizuku,
+                        update = updateState,
+                        onCheckUpdate = viewModel::checkUpdate,
+                        onDownloadUpdate = viewModel::downloadUpdate,
+                        onInstallUpdate = viewModel::installUpdate,
+                        onAllowUpdate = viewModel::openUpdateSettings,
                     )
                     else -> {
                         if (scanning) {
@@ -296,6 +304,11 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
                                 proState = proState,
                                 onActivatePro = viewModel::activatePro,
                                 onOpenShizuku = viewModel::openShizuku,
+                                update = updateState,
+                                onCheckUpdate = viewModel::checkUpdate,
+                                onDownloadUpdate = viewModel::downloadUpdate,
+                                onInstallUpdate = viewModel::installUpdate,
+                                onAllowUpdate = viewModel::openUpdateSettings,
                             )
                         }
                     }
@@ -321,6 +334,11 @@ private fun HomeScreen(
     proState: ProState,
     onActivatePro: () -> Unit,
     onOpenShizuku: () -> Unit,
+    update: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onAllowUpdate: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -330,7 +348,15 @@ private fun HomeScreen(
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         BrandHeader()
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+        UpdateSection(
+            state = update,
+            onCheck = onCheckUpdate,
+            onDownload = onDownloadUpdate,
+            onInstall = onInstallUpdate,
+            onAllow = onAllowUpdate,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
 
         if (state is ConnectionState.Failed) {
             FailureCard(state.message)

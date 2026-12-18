@@ -7,6 +7,7 @@ import com.linkforge.app.mirror.MirrorController
 import com.linkforge.app.phone.PhoneFeatures
 import com.linkforge.app.pro.ProManager
 import com.linkforge.app.session.SessionController
+import com.linkforge.app.update.UpdateManager
 
 /** Dependency holder created once by [com.linkforge.app.LinkForgeApp]. */
 class AppGraph(context: Context) {
@@ -35,4 +36,5 @@ class AppGraph(context: Context) {
         pro,
     )
     val discovery = DiscoveryController()
+    val updates = UpdateManager(appContext)
 }

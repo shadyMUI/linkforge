@@ -1,5 +1,11 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
-import type { AppView, CallLogView, ContactView, Snapshot } from "./types";
+import type {
+  AppView,
+  CallLogView,
+  ContactView,
+  Snapshot,
+  UpdateStatus,
+} from "./types";
 
 /** Calls the desktop shell. `npm run dev` in a browser uses sample data. */
 async function invoke<T>(
@@ -44,6 +50,11 @@ export function startAppWindow(packageName: string, label: string): Promise<Snap
 
 export function stopMirror(): Promise<Snapshot> {
   return invoke<Snapshot>("stop_mirror");
+}
+
+/** Close one app window; other app windows stay open. */
+export function closeAppWindow(packageName: string): Promise<Snapshot> {
+  return invoke<Snapshot>("close_app_window", { package: packageName });
 }
 
 export function requestConversations(): Promise<Snapshot> {
@@ -269,4 +280,19 @@ export function openWindow(): Promise<void> {
 /** End LinkForge on this PC, also the part that keeps the phone connected. */
 export function quit(): Promise<void> {
   return invoke<void>("quit");
+}
+
+/** Last known update state; the shell checks GitHub by itself. */
+export function updateStatus(): Promise<UpdateStatus> {
+  return invoke<UpdateStatus>("update_status");
+}
+
+/** Ask GitHub for a newer release now. */
+export function checkUpdate(): Promise<UpdateStatus> {
+  return invoke<UpdateStatus>("check_update");
+}
+
+/** Download, install and restart LinkForge. */
+export function installUpdate(): Promise<UpdateStatus> {
+  return invoke<UpdateStatus>("install_update");
 }

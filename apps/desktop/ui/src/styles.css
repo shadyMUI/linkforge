@@ -845,6 +845,33 @@ summary {
   color: var(--good);
 }
 
+.bar.update {
+  background: var(--accent-wash);
+}
+
+.bar.update > .icon {
+  color: var(--accent);
+}
+
+.bar.update progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--line);
+}
+
+.bar.update progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.bar.update progress::-webkit-progress-value {
+  background: var(--accent-fill);
+}
+
 .transfers {
   display: grid;
   flex: none;
@@ -1349,6 +1376,59 @@ summary {
 .app-window:hover:not(:disabled) {
   background: var(--surface);
   color: var(--text);
+}
+
+.app-window.open {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.open-windows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.open-windows-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.open-windows ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.window-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.window-chip .icon-button {
+  min-height: 32px;
+  min-width: 32px;
+}
+
+.open-windows .note {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .app-tile:hover:not(:disabled) {

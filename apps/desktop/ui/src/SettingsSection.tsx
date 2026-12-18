@@ -1,7 +1,9 @@
 import { useState } from "react";
 import {
+  checkUpdate,
   disconnect,
   forgetPhones,
+  installUpdate,
   muteApp,
   ping,
   setClipboard,
@@ -9,13 +11,16 @@ import {
 } from "./bridge";
 import {
   chosenLanguage,
+  errorText,
   LANGUAGES,
   rememberLanguage,
   t,
   type Language,
 } from "./i18n";
 import { bytes, clock, Dialog, SectionHead } from "./parts";
+import { updateLine, updatePercent } from "./Updates";
 import type { SectionProps } from "./App";
+import type { UpdateStatus } from "./types";
 
 export function SettingsSection({
   snapshot,
@@ -23,10 +28,30 @@ export function SettingsSection({
   run,
   fail,
   onOpenPro,
-}: SectionProps) {
+  update,
+  onUpdate,
+}: SectionProps & {
+  update: UpdateStatus | null;
+  onUpdate: (status: UpdateStatus) => void;
+}) {
   const { session, settings, device, status } = snapshot;
   const [latency, setLatency] = useState<number | null>(null);
   const [forgetting, setForgetting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [updateProblem, setUpdateProblem] = useState<string | null>(null);
+
+  const check = () => {
+    setChecking(true);
+    setUpdateProblem(null);
+    checkUpdate()
+      .then(onUpdate, (failure) => setUpdateProblem(errorText(failure)))
+      .finally(() => setChecking(false));
+  };
+
+  const install = () => {
+    setUpdateProblem(null);
+    installUpdate().then(onUpdate, (failure) => setUpdateProblem(errorText(failure)));
+  };
 
   const details: [string, string][] = [
     [t.pcName, device.name],
@@ -125,6 +150,40 @@ export function SettingsSection({
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="card setting">
+        <div>
+          <h2>{t.updatesTitle}</h2>
+          <p>{t.updatesBody}</p>
+          <p className="note" role="status">
+            {updateLine(update, device.version)}
+          </p>
+          {update?.phase === "downloading" && (
+            <progress max={100} value={updatePercent(update)} aria-hidden="true" />
+          )}
+          {updateProblem && (
+            <p className="note warn" role="alert">
+              {updateProblem}
+            </p>
+          )}
+        </div>
+        <div className="row">
+          {update?.phase === "available" && (
+            <button className="button primary" onClick={install}>
+              {t.updateNow}
+            </button>
+          )}
+          <button
+            className="button"
+            disabled={checking || update?.phase === "checking"}
+            onClick={check}
+          >
+            {checking || update?.phase === "checking"
+              ? t.checkingUpdates
+              : t.checkUpdates}
+          </button>
+        </div>
       </div>
 
       <div className="card">

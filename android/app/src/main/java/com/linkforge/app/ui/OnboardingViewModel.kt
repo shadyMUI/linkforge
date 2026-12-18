@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.linkforge.app.LinkForgeApp
 import com.linkforge.app.data.Pin
 import com.linkforge.app.data.addressOf
+import com.linkforge.app.update.UpdateState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +16,16 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
 
     private val graph = (application as LinkForgeApp).graph
 
+    init {
+        graph.updates.autoCheck()
+    }
+
     val connection = graph.session.state
     val peers = graph.discovery.peers
     val mirroring = graph.mirror.active
     val remoteEnabled = graph.remote.enabled
     val proState = graph.pro.state
+    val update = graph.updates.state
 
     private val _pins = MutableStateFlow(graph.pinStore.all())
     val pins: StateFlow<List<Pin>> = _pins.asStateFlow()
@@ -75,6 +81,31 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
 
     fun openShizuku() {
         graph.pro.openShizuku()
+    }
+
+    fun checkUpdate() {
+        graph.updates.check()
+    }
+
+    fun downloadUpdate() {
+        graph.updates.download()
+    }
+
+    fun installUpdate() {
+        val current = update.value
+        when (current) {
+            is UpdateState.Ready -> graph.updates.install(current.file)
+            is UpdateState.NeedsPermission -> graph.updates.install(current.file)
+            else -> Unit
+        }
+    }
+
+    fun openUpdateSettings() {
+        graph.updates.openInstallSettings()
+    }
+
+    fun refreshUpdatePermission() {
+        graph.updates.refreshPermission()
     }
 
     override fun onCleared() {

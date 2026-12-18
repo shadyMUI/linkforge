@@ -35,6 +35,7 @@ use core_net::session::{
 use core_proto::{envelope, Envelope};
 use projection::{
     ConversationView, DeviceView, FileView, MirrorView, NotificationView, PairingView, PhotoView,
+    WindowView,
     SessionView, SmsView, Snapshot, APP_VERSION,
 };
 use rustls::server::danger::ClientCertVerifier;
@@ -825,14 +826,28 @@ impl Daemon {
         });
         // While a display request waits for the phone's consent the slot is
         // held; report no mirror instead of blocking the status call.
-        let mirror = self.mirrors.try_lock().ok().and_then(|slot| {
-            slot.iter()
-                .find(|mirror| mirror.app_package().is_empty() && mirror.window_open())
-                .map(|mirror| MirrorView {
-                    session_id: mirror.session_id().to_owned(),
-                    latency: mirror.latency(),
-                })
-        });
+        let (mirror, windows) = match self.mirrors.try_lock() {
+            Ok(slot) => {
+                let mirror = slot
+                    .iter()
+                    .find(|mirror| mirror.app_package().is_empty() && mirror.window_open())
+                    .map(|mirror| MirrorView {
+                        session_id: mirror.session_id().to_owned(),
+                        latency: mirror.latency(),
+                    });
+                let windows = slot
+                    .iter()
+                    .filter(|mirror| !mirror.app_package().is_empty() && mirror.window_open())
+                    .map(|mirror| WindowView {
+                        package: mirror.app_package().to_owned(),
+                        label: mirror.label().to_owned(),
+                        session_id: mirror.session_id().to_owned(),
+                    })
+                    .collect();
+                (mirror, windows)
+            }
+            Err(_) => (None, Vec::new()),
+        };
         let settings = self.settings.read().await.clone();
         let shown = |item: &&NotificationView| {
             !settings
@@ -893,6 +908,7 @@ impl Daemon {
             pairing,
             session,
             mirror,
+            windows,
             notifications,
             history,
             conversations,
@@ -1950,12 +1966,18 @@ impl Daemon {
             true => pro_token,
             false => pro_token.or_else(pro::load_token),
         };
+        let label = label.trim().to_owned();
+        let shown_label = if label.is_empty() {
+            app_package.clone()
+        } else {
+            label.clone()
+        };
         let title = if app_package.is_empty() {
             active.peer_name.clone()
-        } else if label.trim().is_empty() {
+        } else if label.is_empty() {
             format!("{} · {}", app_package, active.peer_name)
         } else {
-            format!("{} · {}", label.trim(), active.peer_name)
+            format!("{} · {}", label, active.peer_name)
         };
         let notice = Arc::new(video_player::WindowNotice::default());
         let drops = Arc::new(DropUploader {
@@ -1965,8 +1987,11 @@ impl Daemon {
         });
         let session = mirror::start(
             Arc::clone(&active.session),
-            title,
-            app_package,
+            mirror::WindowSpec {
+                title,
+                app_package,
+                label: shown_label,
+            },
             Arc::new(AtomicBool::new(false)),
             token,
             drops,
@@ -2009,6 +2034,36 @@ impl Daemon {
         }
         drop(ended);
         if now_empty {
+            schedule_trim();
+        }
+    }
+
+    /// Close one app window. Other app windows and the phone screen stay open.
+    pub(crate) async fn close_app_window(&self, package: &str) {
+        let package = package.trim();
+        if package.is_empty() {
+            return;
+        }
+        let removed: Vec<mirror::MirrorSession> = {
+            let mut mirrors = self.mirrors.lock().await;
+            let (matching, rest): (Vec<_>, Vec<_>) = mirrors
+                .drain(..)
+                .partition(|mirror| mirror.app_package() == package);
+            *mirrors = rest;
+            matching
+        };
+        if removed.is_empty() {
+            return;
+        }
+        let active = self.session.lock().await.clone();
+        for session in removed {
+            session.stop();
+            if let Some(active) = &active {
+                mirror::send_end(&active.session, session.session_id(), "window closed").await;
+            }
+        }
+        let empty = self.mirrors.lock().await.is_empty();
+        if empty {
             schedule_trim();
         }
     }

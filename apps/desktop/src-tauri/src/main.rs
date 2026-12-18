@@ -9,6 +9,7 @@
 mod bridge;
 mod daemon;
 mod tray;
+mod update;
 
 use tauri::{Manager, RunEvent, WindowEvent};
 
@@ -30,6 +31,7 @@ fn main() {
             }
         }))
         .manage(tray::CardState::default())
+        .manage(update::UpdateHandle::new())
         .setup(move |app| {
             let app = app.handle();
             if let Err(error) = tray::create(app) {
@@ -39,6 +41,8 @@ fn main() {
             if !in_background {
                 tray::show_main(app);
             }
+            let updates = app.state::<update::UpdateHandle>().inner().clone();
+            update::start_checker(updates);
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -97,6 +101,10 @@ fn main() {
             bridge::call_log,
             bridge::search_contacts,
             bridge::wallpapers,
+            bridge::close_app_window,
+            update::update_status,
+            update::check_update,
+            update::install_update,
             tray::fit_card,
             tray::close_card,
             tray::open_window,

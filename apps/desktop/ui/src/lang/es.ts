@@ -145,6 +145,13 @@ export const es: Texts = {
   openAppWindow: (name) => `Abrir ${name} en una ventana propia`,
   appWindowOpened: (name) => `${name} está abierta en una ventana propia.`,
   appsHint: "La app se abre en el teléfono y la ves en la ventana de la pantalla.",
+  appsHintPro:
+    "Modo Pro: cada app se abre en su propia ventana. Abre más de una para usar apps distintas al mismo tiempo.",
+  openWindows: "Ventanas de apps abiertas",
+  closeWindow: (name) => `Cerrar ${name}`,
+  windowOpen: "Abierta",
+  windowsHint:
+    "Cada ventana es una app en directo. Funcionan a la vez; ciérralas aquí o desde su ventana.",
 
   noPhotos: "Aún no hay fotos",
   noPhotosHint: "Para ver aquí tu galería, permite «Fotos» en LinkForge, en el teléfono.",
@@ -234,6 +241,18 @@ export const es: Texts = {
   disconnect: "Desconectar",
   disconnectHint: "El teléfono sigue en la lista y puede volver a conectarse.",
   freeSpace: (size) => `${size} libres en el teléfono`,
+  updatesTitle: "Actualizaciones",
+  updatesBody:
+    "LinkForge comprueba en GitHub si hay una versión nueva al iniciarse y cada seis horas.",
+  checkUpdates: "Buscar actualizaciones",
+  checkingUpdates: "Buscando actualizaciones…",
+  upToDate: "Tienes la última versión.",
+  updateAvailable: (version) => `La versión ${version} está disponible.`,
+  updateNow: "Actualizar ahora",
+  downloadingUpdate: (percent) => `Descargando la actualización… ${percent}%`,
+  installingUpdate:
+    "Instalando la actualización. LinkForge se cierra y se vuelve a abrir solo.",
+  updateFailed: "La actualización no funcionó. Inténtalo más tarde.",
   clipboardTitle: "Compartir texto e imágenes copiados",
   clipboardBody:
     "El texto y las imágenes que copias en el PC llegan también al teléfono, y al revés. Lo que un gestor de contraseñas marca como secreto nunca se envía.",

@@ -180,6 +180,9 @@ pub struct Snapshot {
     /// Open mirror window, if any.
     #[serde(default)]
     pub mirror: Option<MirrorView>,
+    /// Open Pro Mode app windows, in the order they opened.
+    #[serde(default)]
+    pub windows: Vec<WindowView>,
     /// Active notifications from the phone, newest first.
     #[serde(default)]
     pub notifications: Vec<NotificationView>,
@@ -246,6 +249,18 @@ pub struct MirrorView {
     pub latency: Option<crate::mirror::LatencyEstimate>,
 }
 
+/// One open app window.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowView {
+    /// Package name of the app shown in the window.
+    pub package: String,
+    /// App name shown in the title bar.
+    pub label: String,
+    /// Display session id chosen by the phone.
+    pub session_id: String,
+}
+
 /// Encode a URI as a QR matrix.
 pub fn qr_matrix(uri: &str) -> Result<QrMatrix, String> {
     let code = qrcode::QrCode::new(uri.as_bytes()).map_err(|err| err.to_string())?;
@@ -289,6 +304,7 @@ mod tests {
             pairing: None,
             session: None,
             mirror: None,
+            windows: Vec::new(),
             notifications: Vec::new(),
             history: Vec::new(),
             conversations: Vec::new(),

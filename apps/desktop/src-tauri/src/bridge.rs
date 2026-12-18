@@ -89,6 +89,12 @@ pub async fn stop_mirror() -> Result<Value, String> {
     snapshot(request(json!({ "cmd": "stop_mirror" })).await?)
 }
 
+/// Close one app window; other app windows stay open.
+#[tauri::command]
+pub async fn close_app_window(package: String) -> Result<Value, String> {
+    snapshot(request(json!({ "cmd": "close_app_window", "package": package })).await?)
+}
+
 /// Ask the phone for its conversation list.
 #[tauri::command]
 pub async fn request_conversations() -> Result<Value, String> {

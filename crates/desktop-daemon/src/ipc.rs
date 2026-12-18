@@ -45,6 +45,11 @@ pub enum Request {
     },
     /// Close the mirror window.
     StopMirror,
+    /// Close one app window.
+    CloseAppWindow {
+        /// Package name of the app shown in the window.
+        package: String,
+    },
     /// Dismiss one notification on the phone.
     DismissNotification {
         /// Notification key from the last snapshot.
@@ -539,6 +544,12 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
         }
         Request::StopMirror => {
             daemon.stop_mirror().await;
+            Response::Snapshot {
+                snapshot: daemon.snapshot().await,
+            }
+        }
+        Request::CloseAppWindow { package } => {
+            daemon.close_app_window(&package).await;
             Response::Snapshot {
                 snapshot: daemon.snapshot().await,
             }

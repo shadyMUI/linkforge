@@ -24,7 +24,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.7"
+version = "0.1.8"
 edition = "2021"
 rust-version = "1.85.0"
 license = "MIT OR Apache-2.0"
@@ -130,6 +130,7 @@ tauri-build = "2.8.0"
 keyring = "4.2.0"
 arboard = "3.7.0"
 notify-rust = "4.19.0"
+ureq = { version = "3.1.4", default-features = false, features = ["rustls"] }
 image = { version = "0.25.10", default-features = false, features = [
     "png",
     "jpeg",

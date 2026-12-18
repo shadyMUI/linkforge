@@ -95,12 +95,37 @@ export type MirrorView = {
   sessionId: string;
 };
 
+export type WindowView = {
+  package: string;
+  label: string;
+  sessionId: string;
+};
+
+export type UpdateStatus = {
+  phase:
+    | "idle"
+    | "checking"
+    | "available"
+    | "downloading"
+    | "installing"
+    | "uptodate"
+    | "error";
+  current: string;
+  version: string | null;
+  notes: string;
+  progress: number;
+  total: number;
+  error: string | null;
+  checkedAtUnix?: number | null;
+};
+
 export type Snapshot = {
   device: DeviceView;
   pins: number;
   pairing: PairingView | null;
   session: SessionView | null;
   mirror: MirrorView | null;
+  windows: WindowView[];
   notifications: NotificationView[];
   history: NotificationView[];
   conversations: ConversationView[];

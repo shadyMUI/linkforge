@@ -145,6 +145,13 @@ export const it: Texts = {
   openAppWindow: (name) => `Apri ${name} in una finestra separata`,
   appWindowOpened: (name) => `${name} è aperta in una finestra separata.`,
   appsHint: "L’app si apre sul telefono e la vedi nella finestra dello schermo.",
+  appsHintPro:
+    "Con la Pro Mode ogni app si apre in una finestra separata. Aprine più di una per usare app diverse nello stesso momento.",
+  openWindows: "Finestre aperte",
+  closeWindow: (name) => `Chiudi ${name}`,
+  windowOpen: "Aperta",
+  windowsHint:
+    "Ogni finestra è un’app dal vivo. Funzionano nello stesso momento; chiudile qui o dalla loro finestra.",
 
   noPhotos: "Ancora nessuna foto",
   noPhotosHint: "Per vedere qui la galleria, consenti “Foto” in LinkForge sul telefono.",
@@ -234,6 +241,18 @@ export const it: Texts = {
   disconnect: "Scollega",
   disconnectHint: "Il telefono resta nell’elenco e può ricollegarsi.",
   freeSpace: (size) => `${size} liberi sul telefono`,
+  updatesTitle: "Aggiornamenti",
+  updatesBody:
+    "LinkForge controlla su GitHub se c’è una nuova versione all’avvio e ogni sei ore.",
+  checkUpdates: "Controlla aggiornamenti",
+  checkingUpdates: "Controllo aggiornamenti…",
+  upToDate: "Hai l’ultima versione.",
+  updateAvailable: (version) => `La versione ${version} è disponibile.`,
+  updateNow: "Aggiorna ora",
+  downloadingUpdate: (percent) => `Scarico l’aggiornamento… ${percent}%`,
+  installingUpdate:
+    "Installazione dell’aggiornamento. LinkForge si chiude e si riapre da solo.",
+  updateFailed: "L’aggiornamento non è riuscito. Riprova più tardi.",
   clipboardTitle: "Condividi testo e immagini copiati",
   clipboardBody:
     "Il testo e le immagini che copi sul PC arrivano anche al telefono, e viceversa. Quello che un gestore di password segna come segreto non viene mai inviato.",

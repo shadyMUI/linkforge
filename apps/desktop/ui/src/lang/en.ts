@@ -154,6 +154,13 @@ export const en = {
   openAppWindow: (name: string) => `Open ${name} in its own window`,
   appWindowOpened: (name: string) => `${name} is open in its own window.`,
   appsHint: "An app opens on the phone and shows in the phone screen window.",
+  appsHintPro:
+    "Pro Mode: each app opens in its own window. Open more than one to use different apps at the same time.",
+  openWindows: "Open app windows",
+  closeWindow: (name: string) => `Close ${name}`,
+  windowOpen: "Open",
+  windowsHint:
+    "Every window is a live app. They work at the same time; close one here or from its own window.",
 
   // Photos
   noPhotos: "No photos yet",
@@ -247,6 +254,18 @@ export const en = {
   disconnect: "Disconnect",
   disconnectHint: "The phone stays in the list and can connect again.",
   freeSpace: (size: string) => `${size} free on the phone`,
+  updatesTitle: "Updates",
+  updatesBody:
+    "LinkForge checks GitHub for a new release when it starts and every six hours.",
+  checkUpdates: "Check for updates",
+  checkingUpdates: "Checking for updates…",
+  upToDate: "You have the newest version.",
+  updateAvailable: (version: string) => `Version ${version} is available.`,
+  updateNow: "Update now",
+  downloadingUpdate: (percent: number) => `Downloading the update… ${percent}%`,
+  installingUpdate:
+    "Installing the update. LinkForge closes and opens again by itself.",
+  updateFailed: "The update did not work. Try again later.",
   clipboardTitle: "Share copied text and images",
   clipboardBody:
     "Text and images you copy on the PC also reach the phone, and the other way round. Content that a password manager marks as secret is never sent.",

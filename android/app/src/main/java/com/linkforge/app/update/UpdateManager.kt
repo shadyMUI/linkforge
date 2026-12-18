@@ -1,0 +1,315 @@
+package com.linkforge.app.update
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.linkforge.app.BuildConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/** Where the phone is with the newest GitHub release. */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val version: String, val notes: String) : UpdateState
+    data class Downloading(val version: String, val done: Long, val total: Long) : UpdateState
+    data class Ready(val version: String, val file: File) : UpdateState
+    data class NeedsPermission(val version: String, val file: File) : UpdateState
+    data class Failed(val message: String) : UpdateState
+}
+
+/** One version number, compared as numbers and not as text. */
+internal data class AppVersion(val major: Int, val minor: Int, val patch: Int) :
+    Comparable<AppVersion> {
+    override fun compareTo(other: AppVersion): Int =
+        compareValuesBy(this, other, AppVersion::major, AppVersion::minor, AppVersion::patch)
+
+    override fun toString(): String = "$major.$minor.$patch"
+}
+
+/** `v0.1.8` and `0.1.8` both become the same version; suffixes are ignored. */
+internal fun parseUpdateVersion(text: String): AppVersion? {
+    val clean = text.trim().trimStart('v', 'V')
+    val core = clean.substringBefore('-').substringBefore('+')
+    if (core.isEmpty()) {
+        return null
+    }
+    val parts = core.split('.')
+    val major = parts.getOrNull(0)?.toIntOrNull() ?: return null
+    val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+    return AppVersion(major, minor, patch)
+}
+
+internal fun isNewerVersion(candidate: String, current: String): Boolean {
+    val next = parseUpdateVersion(candidate) ?: return false
+    val now = parseUpdateVersion(current) ?: return false
+    return next > now
+}
+
+/**
+ * Updates the app from GitHub releases until the Play Store signs it.
+ *
+ * The phone looks for the newest release with an `_android.apk` asset, checks
+ * the SHA-256 that the GitHub API reports, and downloads the file to the
+ * cache. Android always asks the user to confirm the install; on Android 8 and
+ * later the first time also needs the "install unknown apps" switch for
+ * LinkForge. Nothing is uploaded and no account is used.
+ */
+class UpdateManager(context: Context) {
+    private val context = context.applicationContext
+    private val prefs = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val state: StateFlow<UpdateState> = _state.asStateFlow()
+
+    @Volatile
+    private var latest: Asset? = null
+
+    @Volatile
+    private var working = false
+
+    private data class Asset(
+        val version: String,
+        val url: String,
+        val size: Long,
+        val digest: String?,
+        val notes: String,
+    )
+
+    /** Check once when the app starts, at most every six hours. */
+    fun autoCheck() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_INTERVAL_MS) {
+            return
+        }
+        check()
+    }
+
+    /** Look for a newer release on GitHub now. */
+    fun check() {
+        if (working) {
+            return
+        }
+        working = true
+        _state.value = UpdateState.Checking
+        Thread({
+            try {
+                val found = findNewest()
+                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+                latest = found
+                _state.value = if (found == null) {
+                    UpdateState.UpToDate
+                } else {
+                    UpdateState.Available(found.version, found.notes)
+                }
+            } catch (error: Exception) {
+                _state.value = UpdateState.Failed(error.message ?: "update check failed")
+            } finally {
+                working = false
+            }
+        }, "linkforge-update-check").start()
+    }
+
+    /** Download the update found by [check] into the app cache. */
+    fun download() {
+        val asset = latest ?: return
+        if (working) {
+            return
+        }
+        working = true
+        _state.value = UpdateState.Downloading(asset.version, 0, asset.size)
+        Thread({
+            try {
+                val folder = File(context.cacheDir, "updates").apply { mkdirs() }
+                val target = File(folder, "LinkForge_${asset.version}.apk")
+                val partial = File(folder, "LinkForge_${asset.version}.apk.part")
+                fetch(asset, partial)
+                if (target.exists()) {
+                    target.delete()
+                }
+                if (!partial.renameTo(target)) {
+                    throw IOException("cannot save the update")
+                }
+                _state.value = if (canInstall()) {
+                    UpdateState.Ready(asset.version, target)
+                } else {
+                    UpdateState.NeedsPermission(asset.version, target)
+                }
+            } catch (error: Exception) {
+                _state.value = UpdateState.Failed(error.message ?: "download failed")
+            } finally {
+                working = false
+            }
+        }, "linkforge-update-download").start()
+    }
+
+    /** True when Android lets this app ask to install a package. */
+    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
+
+    /** Show the permission again after the user allowed installs in Settings. */
+    fun refreshPermission() {
+        val current = _state.value
+        if (current is UpdateState.NeedsPermission && canInstall()) {
+            _state.value = UpdateState.Ready(current.version, current.file)
+        }
+    }
+
+    /** Open the system switch that allows installs from LinkForge. */
+    fun openInstallSettings() {
+        val direct = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(direct)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (_: Exception) {
+                // The system has no such page; the app stays as it is.
+            }
+        }
+    }
+
+    /** Hand the downloaded APK to Android's installer. */
+    fun install(file: File) {
+        if (!canInstall()) {
+            val version = latest?.version
+                ?: file.name.removePrefix("LinkForge_").removeSuffix(".apk")
+            _state.value = UpdateState.NeedsPermission(version, file)
+            openInstallSettings()
+            return
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            context.startActivity(intent)
+        } catch (error: Exception) {
+            _state.value = UpdateState.Failed(error.message ?: "cannot open the installer")
+        }
+    }
+
+    private fun findNewest(): Asset? {
+        val releases = JSONArray(readText(RELEASES_URL))
+        val current = parseUpdateVersion(BuildConfig.VERSION_NAME) ?: return null
+        var best: Asset? = null
+        var bestVersion: AppVersion? = null
+        for (index in 0 until releases.length()) {
+            val release = releases.optJSONObject(index) ?: continue
+            if (release.optBoolean("draft", false)) {
+                continue
+            }
+            val version = parseUpdateVersion(release.optString("tag_name")) ?: continue
+            if (version <= current) {
+                continue
+            }
+            val assets = release.optJSONArray("assets") ?: continue
+            var apk: JSONObject? = null
+            for (assetIndex in 0 until assets.length()) {
+                val asset = assets.optJSONObject(assetIndex) ?: continue
+                val name = asset.optString("name")
+                if (name.startsWith("LinkForge_") && name.endsWith("_android.apk")) {
+                    apk = asset
+                    break
+                }
+            }
+            apk ?: continue
+            if (bestVersion == null || version > bestVersion) {
+                val digest = apk.optString("digest").removePrefix("sha256:")
+                    .takeIf { it.length == 64 }
+                bestVersion = version
+                best = Asset(
+                    version = version.toString(),
+                    url = apk.optString("browser_download_url"),
+                    size = apk.optLong("size"),
+                    digest = digest,
+                    notes = release.optString("body").trim(),
+                )
+            }
+        }
+        return best
+    }
+
+    private fun open(url: String): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "LinkForge-Android")
+            setRequestProperty("Accept", "application/vnd.github+json")
+        }
+
+    private fun readText(url: String): String {
+        val connection = open(url)
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                throw IOException("GitHub answered $code")
+            }
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun fetch(asset: Asset, target: File) {
+        val connection = open(asset.url)
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                throw IOException("download answered $code")
+            }
+            val total = connection.contentLengthLong.takeIf { it > 0 } ?: asset.size
+            val digest = MessageDigest.getInstance("SHA-256")
+            connection.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) {
+                            break
+                        }
+                        output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                        done += read
+                        _state.value = UpdateState.Downloading(asset.version, done, total)
+                    }
+                }
+            }
+            val expected = asset.digest
+            if (expected != null) {
+                val got = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!got.equals(expected, ignoreCase = true)) {
+                    target.delete()
+                    throw IOException("the downloaded file does not match GitHub")
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private companion object {
+        const val RELEASES_URL =
+            "https://api.github.com/repos/shadyMUI/linkforge/releases?per_page=20"
+        const val PREFS = "updates"
+        const val KEY_LAST_CHECK = "last_check"
+        const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    }
+}

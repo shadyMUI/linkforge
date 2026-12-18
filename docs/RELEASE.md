@@ -13,9 +13,31 @@ no code-signing certificate.
 | Android APK | `android/app` | Release build, signed with the debug key |
 | `linkforge-shell.dex` | `android-shell-server` | Built, attached to the release |
 
-Every part has version `0.1.7`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.8`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 8). Raise `versionCode` too for the next APK.
+`versionCode` 9). Raise `versionCode` too for the next APK.
+
+## Updates from GitHub
+
+Until LinkForge is on the Play Store, both apps update from GitHub releases.
+The desktop window and the phone app read
+`https://api.github.com/repos/shadyMUI/linkforge/releases?per_page=20` at start
+and every six hours, pick the highest semver tag that is not a draft, and
+compare it with their own version. So a new release only needs the usual assets
+(`LinkForge_<version>_x64-setup.exe` or `LinkForge_<version>_amd64.AppImage`
+on Linux, and `LinkForge_<version>_android.apk`); a pre-release tag works too.
+
+- Desktop: downloads to `%TEMP%/linkforge-update`, checks the SHA-256 from the
+  GitHub API, and installs only when the user clicks "Update now". Windows runs
+the NSIS installer silently and opens the app again; Linux replaces the
+  AppImage or installs the `.deb` with `pkexec apt-get install -y`.
+- Phone: downloads the APK to `cacheDir/updates`, checks the SHA-256, and
+  opens Android's installer through a `FileProvider`. Android always asks the
+  user to confirm; the first time also needs the "install unknown apps" switch
+  for LinkForge (`REQUEST_INSTALL_PACKAGES`).
+
+When the Play Store version starts, remove the phone updater and release the
+APK only through the store.
 
 The Android app also starts the shell server from the phone through Shizuku.
 Its classes come from `android-shell-server/src/main/java` and are compiled
@@ -217,7 +239,7 @@ session there needs QR pairing. Android 12 remains untested.
 ## Missing before a public release
 
 - Device verification on a Windows 11 PC, a Linux PC and Android 11-16 phones.
-- Installers, an update channel and uninstall tests.
+- Uninstall tests; the GitHub update path has not run on a real phone yet.
 - Code signing for the Windows bundle and the APK.
 - A full icon set and store metadata.
 - Store metadata and screenshots that match the current window.

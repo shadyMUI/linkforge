@@ -55,6 +55,7 @@ pub struct LatencyEstimate {
 pub struct MirrorSession {
     session_id: String,
     app_package: String,
+    label: String,
     stop: Arc<AtomicBool>,
     player: std::thread::JoinHandle<()>,
     control: tokio::task::JoinHandle<()>,
@@ -87,6 +88,11 @@ impl MirrorSession {
     /// App shown in this window; empty for the full-screen mirror.
     pub fn app_package(&self) -> &str {
         &self.app_package
+    }
+
+    /// App name shown in the title bar; empty for the full-screen mirror.
+    pub fn label(&self) -> &str {
+        &self.label
     }
 
     /// The most recent latency estimate, once the phone sent its first report.
@@ -215,16 +221,27 @@ impl InputSink for WireInput {
     }
 }
 
+/// Title and app of one mirror window. A full-screen mirror has an empty package.
+pub struct WindowSpec {
+    pub title: String,
+    pub app_package: String,
+    pub label: String,
+}
+
 /// Accept the phone's video stream and open the window.
 pub async fn start(
     session: Arc<Session>,
-    title: String,
-    app_package: String,
+    window: WindowSpec,
     stop: Arc<AtomicBool>,
     shell_token: Option<String>,
     drops: Arc<dyn DropSink>,
     notice: Arc<WindowNotice>,
 ) -> Result<MirrorSession, String> {
+    let WindowSpec {
+        title,
+        app_package,
+        label,
+    } = window;
     let pro = shell_token.is_some();
     let request = Envelope {
         msg_id: 0,
@@ -357,6 +374,7 @@ pub async fn start(
     Ok(MirrorSession {
         session_id: display.session_id,
         app_package,
+        label,
         stop,
         player,
         control,

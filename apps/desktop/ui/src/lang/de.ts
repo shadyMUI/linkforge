@@ -145,6 +145,13 @@ export const de: Texts = {
   openAppWindow: (name) => `${name} in einem eigenen Fenster öffnen`,
   appWindowOpened: (name) => `${name} ist in einem eigenen Fenster geöffnet.`,
   appsHint: "Eine App öffnet sich auf dem Telefon und ist im Fenster des Telefonbildschirms zu sehen.",
+  appsHintPro:
+    "Pro Mode: Jede App öffnet sich in einem eigenen Fenster. Öffne mehrere, um verschiedene Apps gleichzeitig zu nutzen.",
+  openWindows: "Offene App-Fenster",
+  closeWindow: (name) => `${name} schließen`,
+  windowOpen: "Offen",
+  windowsHint:
+    "Jedes Fenster ist eine laufende App. Sie arbeiten gleichzeitig; schließe sie hier oder in ihrem Fenster.",
 
   noPhotos: "Noch keine Fotos",
   noPhotosHint: "Um deine Galerie hier zu sehen, erlaube „Fotos“ in LinkForge auf dem Telefon.",
@@ -235,6 +242,18 @@ export const de: Texts = {
   disconnect: "Trennen",
   disconnectHint: "Das Telefon bleibt in der Liste und kann sich wieder verbinden.",
   freeSpace: (size) => `${size} auf dem Telefon frei`,
+  updatesTitle: "Updates",
+  updatesBody:
+    "LinkForge prüft beim Start und alle sechs Stunden auf GitHub nach einer neuen Version.",
+  checkUpdates: "Nach Updates suchen",
+  checkingUpdates: "Suche nach Updates…",
+  upToDate: "Du hast die neueste Version.",
+  updateAvailable: (version) => `Version ${version} ist verfügbar.`,
+  updateNow: "Jetzt aktualisieren",
+  downloadingUpdate: (percent) => `Update wird heruntergeladen… ${percent}%`,
+  installingUpdate:
+    "Das Update wird installiert. LinkForge schließt sich und öffnet sich von selbst wieder.",
+  updateFailed: "Das Update hat nicht geklappt. Versuche es später noch einmal.",
   clipboardTitle: "Kopierten Text und Bilder teilen",
   clipboardBody:
     "Text und Bilder, die du auf dem PC kopierst, kommen auch auf dem Telefon an und umgekehrt. Inhalte, die ein Passwortmanager als geheim markiert, werden nie gesendet.",

@@ -17,10 +17,10 @@ Download the files from the
 
 | File | For |
 |---|---|
-| `LinkForge_0.1.1_x64-setup.exe` | Windows |
-| `LinkForge_0.1.1_android.apk` | Android phone |
-| `LinkForge_0.1.1_amd64.deb` | Ubuntu 24.04 |
-| `LinkForge_0.1.1_amd64.AppImage` | Other Linux desktops |
+| `LinkForge_0.1.8_x64-setup.exe` | Windows |
+| `LinkForge_0.1.8_android.apk` | Android phone |
+| `LinkForge_0.1.8_amd64.deb` | Ubuntu 24.04 |
+| `LinkForge_0.1.8_amd64.AppImage` | Other Linux desktops |
 
 1. Install LinkForge on the PC and on the phone, both on the same Wi-Fi.
 2. On the PC choose "Show the QR code", then scan it with the phone app.
@@ -43,12 +43,13 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Reconnection | The phone keeps the link while its screen is off and returns by itself when it breaks, with no time limit. "Disconnect" stays disconnected. After a phone reboot it starts the link again by itself when the last desktop was connected |
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. "Find phone" rings it for up to 120 seconds (30 by default) |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
-| Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode each app also has a Window button that opens it in its own window |
+| Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode a click opens the app in its own live window, so several apps work at the same time; the "Open app windows" list closes each one |
+| Updates | Until the Play Store signs the app: the desktop window and the phone app check GitHub at start and every six hours, verify the SHA-256 and install the new release. On the PC click "Update now"; on the phone confirm in Android's installer (allow installs from LinkForge once) |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone; call audio over Bluetooth HFP is not connected to the app. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
 | Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |
 | Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off. The phone can also start it with Shizuku, without a PC, and starts the shell server again by itself when Shizuku comes back if Pro Mode was already on. Both apps have an in-app guide page; the same guide is on the site in `site/pro-mode.html` |
-| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen (bar not tried with a live phone yet). Several Pro Mode windows can stay open together and each closes its own phone session |
+| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen (bar not tried with a live phone yet). Several Pro Mode windows can stay open together, each with its own app, and each closes its own phone session |
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
 | Messages | SMS conversation list, thread view and send from the desktop window, to a contact or to a typed number. Long SMS are sent as multiple parts and the composer shows the part count. MMS is not supported |
 | Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |

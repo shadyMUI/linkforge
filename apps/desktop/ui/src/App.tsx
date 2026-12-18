@@ -24,6 +24,7 @@ import { PhotosSection } from "./PhotosSection";
 import { ProSection } from "./ProSection";
 import { SettingsSection } from "./SettingsSection";
 import { TransfersPanel } from "./TransfersPanel";
+import { UpdateBar, useUpdateStatus } from "./Updates";
 import type { CallView, PairingView, Snapshot } from "./types";
 
 const POLL_MS = 1000;
@@ -82,6 +83,7 @@ export default function App() {
   );
   const [compose, setCompose] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [update, setUpdate] = useUpdateStatus();
 
   const refresh = useCallback(async () => {
     try {
@@ -257,6 +259,7 @@ export default function App() {
         )}
 
         {snapshot?.call && <CallBar call={snapshot.call} busy={busy} run={run} />}
+        <UpdateBar status={update} onChange={setUpdate} />
 
         {offline && (
           <div className="bar problem" role="alert">
@@ -286,7 +289,7 @@ export default function App() {
           (showPro ? (
             <ProSection {...props} />
           ) : showSettings ? (
-            <SettingsSection {...props} />
+            <SettingsSection {...props} update={update} onUpdate={setUpdate} />
           ) : !connected ? (
             <Connect
               snapshot={props.snapshot}

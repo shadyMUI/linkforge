@@ -145,6 +145,13 @@ export const fr: Texts = {
   openAppWindow: (name) => `Ouvrir ${name} dans sa propre fenêtre`,
   appWindowOpened: (name) => `${name} est ouverte dans sa propre fenêtre.`,
   appsHint: "L’appli s’ouvre sur le téléphone et s’affiche dans la fenêtre de l’écran.",
+  appsHintPro:
+    "Mode Pro : chaque appli s’ouvre dans sa propre fenêtre. Ouvrez-en plusieurs pour utiliser des applis différentes en même temps.",
+  openWindows: "Fenêtres d’applis ouvertes",
+  closeWindow: (name) => `Fermer ${name}`,
+  windowOpen: "Ouverte",
+  windowsHint:
+    "Chaque fenêtre est une appli en direct. Elles fonctionnent en même temps ; fermez-les ici ou depuis leur fenêtre.",
 
   noPhotos: "Aucune photo pour l’instant",
   noPhotosHint: "Pour voir votre galerie ici, autorisez « Photos » dans LinkForge sur le téléphone.",
@@ -235,6 +242,18 @@ export const fr: Texts = {
   disconnect: "Déconnecter",
   disconnectHint: "Le téléphone reste dans la liste et peut se reconnecter.",
   freeSpace: (size) => `${size} libres sur le téléphone`,
+  updatesTitle: "Mises à jour",
+  updatesBody:
+    "LinkForge vérifie sur GitHub s’il existe une nouvelle version au démarrage et toutes les six heures.",
+  checkUpdates: "Rechercher des mises à jour",
+  checkingUpdates: "Recherche de mises à jour…",
+  upToDate: "Vous avez la dernière version.",
+  updateAvailable: (version) => `La version ${version} est disponible.`,
+  updateNow: "Mettre à jour",
+  downloadingUpdate: (percent) => `Téléchargement de la mise à jour… ${percent}%`,
+  installingUpdate:
+    "Installation de la mise à jour. LinkForge se ferme et se rouvre tout seul.",
+  updateFailed: "La mise à jour n’a pas abouti. Réessayez plus tard.",
   clipboardTitle: "Partager le texte et les images copiés",
   clipboardBody:
     "Le texte et les images copiés sur le PC arrivent aussi sur le téléphone, et inversement. Le contenu qu’un gestionnaire de mots de passe marque comme secret n’est jamais envoyé.",

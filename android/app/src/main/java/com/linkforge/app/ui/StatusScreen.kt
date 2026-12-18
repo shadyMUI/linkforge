@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.linkforge.app.R
 import com.linkforge.app.pro.ProState
 import com.linkforge.app.session.ConnectionState
+import com.linkforge.app.update.UpdateState
 
 /** Live session view: the desktop, the clipboard and what is still off. */
 @Composable
@@ -46,6 +47,11 @@ fun StatusScreen(
     proState: ProState,
     onActivatePro: () -> Unit,
     onOpenShizuku: () -> Unit,
+    update: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onAllowUpdate: () -> Unit,
 ) {
     val info = state.info
     Column(
@@ -69,6 +75,14 @@ fun StatusScreen(
             text = stringResource(R.string.connected_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        UpdateSection(
+            state = update,
+            onCheck = onCheckUpdate,
+            onDownload = onDownloadUpdate,
+            onInstall = onInstallUpdate,
+            onAllow = onAllowUpdate,
         )
 
         if (mirroring) {

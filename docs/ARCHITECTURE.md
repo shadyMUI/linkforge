@@ -241,6 +241,7 @@ All pins were resolved from crates.io / Google Maven on **2026-12-11**.
 | OS integration | `keyring` 4.2.0, `arboard` 3.7.0, `notify-rust` 4.19.0, `image` 0.25.10, `windows` 0.101.0 | — | desktop-daemon |
 | Linux BT | `zbus` 6.6.0, `pipewire` 0.10.1 | feature `bt-hfp` only | bt-hfp |
 | support | `thiserror` 2.0.21, `anyhow` 1.0.105, `tracing` 0.1.44, `tracing-subscriber` 0.3.23, `tempfile` 3.27.0, `criterion` 0.8.2 | — | all |
+| updates | `ureq` 3.6.0 (`rustls`, no default features) | GitHub release download in `linkforge-desktop`; the one outbound HTTPS call, only for updates | — |
 
 **Note on `uniffi`.** The brief locks UniFFI at `0.28`. The newest release at the
 date of writing is `0.33.0`; this workspace stays on `0.28` until an explicit

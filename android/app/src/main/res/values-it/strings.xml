@@ -106,4 +106,15 @@
     <string name="failed_closed">Il collegamento è stato chiuso.</string>
     <string name="failed_code">Questo codice non è valido o è già stato usato. Mostrane uno nuovo sul PC.</string>
     <string name="camera_unavailable">La fotocamera non è disponibile.</string>
+    <string name="updates_available">La versione %1$s è disponibile su GitHub.</string>
+    <string name="updates_download">Scarica e installa</string>
+    <string name="updates_downloading">Scarico l’aggiornamento… %1$d%%</string>
+    <string name="updates_ready">Aggiornamento scaricato. Tocca Installa e conferma su Android.</string>
+    <string name="updates_install">Installa</string>
+    <string name="updates_permission">Consenti a LinkForge di installare app nelle impostazioni, poi torna qui.</string>
+    <string name="updates_open_settings">Apri impostazioni</string>
+    <string name="updates_check">Controlla aggiornamenti</string>
+    <string name="updates_checking">Controllo aggiornamenti…</string>
+    <string name="updates_version">Versione %1$s</string>
+    <string name="updates_failed">L’aggiornamento non è riuscito.</string>
 </resources>

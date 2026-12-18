@@ -2,7 +2,7 @@
 // loads this file. `?state=idle`, `?state=waiting` and `?state=pairing` show
 // the screens without a phone; `?call=1` shows an incoming call.
 
-import type { Snapshot } from "./types";
+import type { Snapshot, UpdateStatus } from "./types";
 
 const now = Date.now();
 const query = new URLSearchParams(location.search);
@@ -29,6 +29,7 @@ const snapshot: Snapshot = {
     tier: "base",
   },
   mirror: null,
+  windows: [],
   notifications: [
     { key: "1", app: "Chat", package: "example.chat", title: "Giulia", text: "Ci vediamo alle 18 davanti alla stazione?", postedAtUnixMs: minutes(2), ongoing: false, replyActionIndex: 0 },
     { key: "2", app: "Calendario", package: "example.calendar", title: "Dentista", text: "Domani alle 9:30", postedAtUnixMs: minutes(48), ongoing: false, replyActionIndex: -1 },
@@ -59,6 +60,7 @@ const snapshot: Snapshot = {
   settings: { clipboard: true, mutedApps: [] },
 };
 
+if (query.get("pro")) snapshot.session!.tier = "pro";
 const state = query.get("state");
 if (state) {
   snapshot.session = null;
@@ -107,6 +109,23 @@ async function scene(light: number): Promise<string> {
   context.arc(420, 820, 90, 0, 7);
   context.fill();
   return canvas.toDataURL("image/webp").split(",")[1];
+}
+
+let updatePhase: UpdateStatus["phase"] = query.get("update") ? "available" : "uptodate";
+function updateSample(): UpdateStatus {
+  if (updatePhase === "downloading") {
+    updatePhase = "installing";
+  }
+  return {
+    phase: updatePhase,
+    current: "0.1.8",
+    version: "0.1.9",
+    notes: "",
+    progress: updatePhase === "installing" ? 5_900_000 : 0,
+    total: 5_900_000,
+    error: null,
+    checkedAtUnix: Math.floor(now / 1000),
+  };
 }
 
 export async function sampleInvoke(
@@ -172,7 +191,19 @@ export async function sampleInvoke(
     case "start_mirror":
       snapshot.mirror = { sessionId: "m" };
       break;
-    case "start_app_window":
+    case "start_app_window": {
+      const packageName = String(args.package);
+      if (!snapshot.windows.some((item) => item.package === packageName)) {
+        snapshot.windows.push({
+          package: packageName,
+          label: String(args.label || packageName),
+          sessionId: `w${snapshot.windows.length + 1}`,
+        });
+      }
+      break;
+    }
+    case "close_app_window":
+      snapshot.windows = snapshot.windows.filter((item) => item.package !== String(args.package));
       break;
     case "stop_mirror":
       snapshot.mirror = null;
@@ -238,6 +269,14 @@ export async function sampleInvoke(
       break;
     case "dial":
       throw new Error("Allow phone calls for LinkForge on the phone, then try again.");
+    case "update_status":
+      return updateSample();
+    case "check_update":
+      if (updatePhase === "downloading" || updatePhase === "installing") updatePhase = "available";
+      return updateSample();
+    case "install_update":
+      updatePhase = "installing";
+      return updateSample();
   }
   return structuredClone(snapshot);
 }

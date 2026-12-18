@@ -14,6 +14,7 @@ export const en = {
   apps: "Apps",
   photos: "Photos",
   files: "Files",
+  pro: "Pro Mode",
   settings: "Settings",
   close: "Close",
   cancel: "Cancel",
@@ -265,6 +266,51 @@ export const en = {
   proGuideBody:
     "Removes the screen-sharing request and opens apps in separate windows. It needs the phone on USB with the PC; the guide shows the steps on the phone and on the PC.",
   proGuideButton: "Open the Pro Mode guide",
+  proIntro:
+    "Pro Mode removes the screen-sharing request and opens apps in separate windows. Do the phone steps once, then the PC steps with the phone on USB. After a phone restart, repeat only the PC steps.",
+  proPhoneTitle: "On the phone",
+  proPhoneSub: "Do this once. USB debugging stays on.",
+  proPhoneSteps: [
+    "Open Settings, go to About phone and tap Build number 7 times. On Xiaomi and HyperOS tap HyperOS version or MIUI version. You should see “You are now a developer”.",
+    "Go back, open Developer options and turn on USB debugging.",
+    "Connect the phone to the PC with a USB data cable and unlock the screen. If asked “Allow USB debugging?”, tap Allow.",
+  ],
+  proPhoneTip:
+    "Xiaomi / HyperOS: also turn on “USB debugging (Security settings)” and “Install via USB”. If no prompt appears, try another cable or USB port.",
+  proPcTitle: "On the PC",
+  proPcSub: "Repeat this after every phone restart.",
+  proPcSteps: [
+    "Install LinkForge on the PC and download linkforge-shell.dex from the releases page. Put it in the Downloads folder.",
+    "Quit LinkForge from the icon beside the clock (Quit). Close other programs that use the phone over USB, such as Android Studio or an ADB server.",
+    "Open PowerShell in the Downloads folder (right click → Open in Terminal) and run these commands:",
+    "Wait for “The shell server is running as UID 2000”. If the phone asks for permission, tap Allow. Then open LinkForge and connect the phone.",
+  ],
+  proPcSource: "Have the source code? Run this in the project folder:",
+  proCheckTitle: "How to check that it is on",
+  proChecks: [
+    "Opening the phone screen from the PC no longer asks to share the screen.",
+    "In Apps, each app also has a button to open it in its own window.",
+    "The phone shows “Pro Mode” while it is connected to the PC.",
+  ],
+  proFaqTitle: "Common problems",
+  proFaq: [
+    {
+      q: "The command stops and does not finish",
+      a: "Check the phone screen: there may be an “Allow USB debugging?” prompt to accept. If not, unplug and plug the USB cable again.",
+    },
+    {
+      q: "It says “failed to open device (error 5)”",
+      a: "Another program is using the phone over USB. Quit LinkForge, Android Studio and other ADB tools, run adb kill-server and try again.",
+    },
+    {
+      q: "After a phone restart Pro Mode is gone",
+      a: "This is normal. Repeat only the PC steps. The phone settings stay on.",
+    },
+    {
+      q: "Can I turn it on from the phone alone?",
+      a: "Not yet. The phone cannot start the system component by itself: it needs a PC connected over USB.",
+    },
+  ],
   technical: "Technical details",
   technicalHint: "Useful when something does not connect.",
   pcName: "PC name",

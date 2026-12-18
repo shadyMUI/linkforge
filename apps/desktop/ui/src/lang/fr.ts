@@ -12,6 +12,7 @@ export const fr: Texts = {
   apps: "Applis",
   photos: "Photos",
   files: "Fichiers",
+  pro: "Pro Mode",
   settings: "Paramètres",
   close: "Fermer",
   cancel: "Annuler",
@@ -253,6 +254,51 @@ export const fr: Texts = {
   proGuideBody:
     "Supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Il faut le téléphone branché au PC en USB ; le guide montre les étapes sur le téléphone et sur le PC.",
   proGuideButton: "Ouvrir le guide Pro Mode",
+  proIntro:
+    "Le mode Pro supprime la demande de partage d’écran et ouvre les applis dans des fenêtres séparées. Faites une fois les étapes sur le téléphone, puis les étapes sur le PC avec le téléphone en USB. Après un redémarrage du téléphone, refaites seulement les étapes sur le PC.",
+  proPhoneTitle: "Sur le téléphone",
+  proPhoneSub: "À faire une seule fois. Le débogage USB reste activé.",
+  proPhoneSteps: [
+    "Ouvrez Paramètres, allez dans À propos du téléphone et touchez Numéro de build 7 fois. Sur Xiaomi et HyperOS, touchez Version HyperOS ou Version MIUI. Le message « Vous êtes maintenant développeur » apparaît.",
+    "Revenez en arrière, ouvrez Options pour les développeurs et activez Débogage USB.",
+    "Branchez le téléphone au PC avec un câble USB de données et déverrouillez l’écran. Si « Autoriser le débogage USB ? » apparaît, touchez Autoriser.",
+  ],
+  proPhoneTip:
+    "Xiaomi / HyperOS : activez aussi « Débogage USB (paramètres de sécurité) » et « Installer via USB ». Si la demande n’apparaît pas, essayez un autre câble ou port USB.",
+  proPcTitle: "Sur le PC",
+  proPcSub: "À refaire après chaque redémarrage du téléphone.",
+  proPcSteps: [
+    "Installez LinkForge sur le PC et téléchargez linkforge-shell.dex depuis la page des versions. Placez-le dans le dossier Téléchargements.",
+    "Quittez LinkForge depuis l’icône près de l’horloge (Quitter). Fermez aussi les autres programmes qui utilisent le téléphone en USB, comme Android Studio ou un serveur ADB.",
+    "Ouvrez PowerShell dans le dossier Téléchargements (clic droit → Ouvrir dans le Terminal) et collez ces commandes :",
+    "Attendez le message « The shell server is running as UID 2000 ». Si le téléphone demande une autorisation, touchez Autoriser. Ouvrez ensuite LinkForge et connectez le téléphone.",
+  ],
+  proPcSource: "Vous avez le code source ? Exécutez ceci dans le dossier du projet :",
+  proCheckTitle: "Comment vérifier qu’il est actif",
+  proChecks: [
+    "En ouvrant l’écran du téléphone depuis le PC, la demande de partage d’écran n’apparaît plus.",
+    "Dans Applis, chaque appli a aussi un bouton pour l’ouvrir dans une fenêtre séparée.",
+    "Le téléphone affiche « Pro Mode » pendant qu’il est connecté au PC.",
+  ],
+  proFaqTitle: "Problèmes courants",
+  proFaq: [
+    {
+      q: "La commande s’arrête et ne finit pas",
+      a: "Regardez l’écran du téléphone : une demande « Autoriser le débogage USB ? » attend peut-être votre accord. Sinon, débranchez et rebranchez le câble USB.",
+    },
+    {
+      q: "Le message « failed to open device (error 5) » apparaît",
+      a: "Un autre programme utilise le téléphone en USB. Fermez LinkForge, Android Studio et les autres outils ADB, exécutez adb kill-server et réessayez.",
+    },
+    {
+      q: "Après un redémarrage du téléphone, le mode Pro n’est plus là",
+      a: "C’est normal. Refaites seulement les étapes sur le PC. Les réglages du téléphone restent actifs.",
+    },
+    {
+      q: "Puis-je l’activer seulement depuis le téléphone, sans PC ?",
+      a: "Pas encore. Le téléphone ne peut pas démarrer seul le composant système : il faut un PC branché en USB.",
+    },
+  ],
   technical: "Détails techniques",
   technicalHint: "Utiles quand quelque chose ne se connecte pas.",
   pcName: "Nom du PC",

@@ -299,41 +299,6 @@ pub async fn show_in_folder(path: String) -> Result<(), String> {
         .map_err(|err| err.to_string())?
 }
 
-/// Public guide that explains how to turn on Pro Mode.
-const PRO_GUIDE_URL: &str = "https://shadymui.github.io/linkforge/pro-mode.html";
-
-/// Open the Pro Mode guide in the default browser.
-#[tauri::command]
-pub async fn open_pro_guide() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| open_url(PRO_GUIDE_URL))
-        .await
-        .map_err(|err| err.to_string())?
-}
-
-fn open_url(url: &str) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    let spawned = {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", url])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-    };
-    #[cfg(target_os = "macos")]
-    let spawned = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let spawned = std::process::Command::new("xdg-open").arg(url).spawn();
-    #[cfg(not(any(windows, unix)))]
-    let spawned: std::io::Result<std::process::Child> = Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "opening links is not supported on this system",
-    ));
-    spawned
-        .map(|_| ())
-        .map_err(|err| format!("Cannot open the guide: {err}"))
-}
-
 fn open_folder(path: &str) -> Result<(), String> {
     let target = std::path::Path::new(path);
     let folder = if target.is_dir() {

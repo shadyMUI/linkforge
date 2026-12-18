@@ -12,6 +12,7 @@ export const it: Texts = {
   apps: "App",
   photos: "Foto",
   files: "File",
+  pro: "Pro Mode",
   settings: "Impostazioni",
   close: "Chiudi",
   cancel: "Annulla",
@@ -252,6 +253,51 @@ export const it: Texts = {
   proGuideBody:
     "Toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Serve il telefono collegato al PC via USB: la guida mostra i passaggi sul telefono e sul PC.",
   proGuideButton: "Apri la guida della Pro Mode",
+  proIntro:
+    "La Pro Mode toglie la richiesta di condivisione dello schermo e apre le app in finestre separate. Fai una volta i passaggi sul telefono, poi quelli sul PC con il telefono via USB. Dopo un riavvio del telefono ripeti solo i passaggi sul PC.",
+  proPhoneTitle: "Sul telefono",
+  proPhoneSub: "Da fare una volta sola. Il debug USB resta attivo.",
+  proPhoneSteps: [
+    "Apri Impostazioni, vai su Info telefono e tocca 7 volte Numero build. Su Xiaomi e HyperOS tocca Versione HyperOS o Versione MIUI. Compare “Ora sei uno sviluppatore”.",
+    "Torna indietro, apri Opzioni sviluppatore e attiva Debug USB.",
+    "Collega il telefono al PC con un cavo USB dati e sblocca lo schermo. Se compare “Consentire il debug USB?”, tocca Consenti.",
+  ],
+  proPhoneTip:
+    "Xiaomi / HyperOS: attiva anche “Debug USB (impostazioni di sicurezza)” e “Installa tramite USB”. Se non compare la richiesta, prova un altro cavo o una porta USB diversa.",
+  proPcTitle: "Sul PC",
+  proPcSub: "Da ripetere dopo ogni riavvio del telefono.",
+  proPcSteps: [
+    "Installa LinkForge sul PC e scarica linkforge-shell.dex dalla pagina delle release. Mettilo nella cartella Download.",
+    "Chiudi LinkForge dall’icona vicino all’orologio (Esci). Chiudi anche altri programmi che usano il telefono via USB, come Android Studio o un server ADB.",
+    "Apri PowerShell nella cartella Download (tasto destro → Apri nel terminale) e incolla questi comandi:",
+    "Aspetta il messaggio “The shell server is running as UID 2000”. Se il telefono chiede un permesso, tocca Consenti. Poi apri LinkForge e collega il telefono.",
+  ],
+  proPcSource: "Hai il codice sorgente? Esegui questo nella cartella del progetto:",
+  proCheckTitle: "Come capire che è attiva",
+  proChecks: [
+    "Aprendo lo schermo del telefono dal PC non compare più la richiesta di condivisione.",
+    "Nella sezione App, ogni app ha anche il pulsante per aprirla in una finestra separata.",
+    "Il telefono mostra “Pro Mode” mentre è collegato al PC.",
+  ],
+  proFaqTitle: "Problemi comuni",
+  proFaq: [
+    {
+      q: "Il comando si ferma e non finisce",
+      a: "Controlla lo schermo del telefono: potrebbe esserci la richiesta “Consentire il debug USB?” da accettare. Se non c’è, scollega e ricollega il cavo USB.",
+    },
+    {
+      q: "Compare “failed to open device (error 5)”",
+      a: "Un altro programma sta usando il telefono via USB. Chiudi LinkForge, Android Studio e gli altri strumenti ADB, esegui adb kill-server e riprova.",
+    },
+    {
+      q: "Dopo il riavvio del telefono la Pro Mode non c’è più",
+      a: "È normale. Rifai solo i passaggi sul PC. Le impostazioni del telefono restano attive.",
+    },
+    {
+      q: "Posso attivarla solo dal telefono, senza PC?",
+      a: "Per ora no. Il telefono non può avviare da solo il componente di sistema: serve un PC collegato via USB.",
+    },
+  ],
   technical: "Dettagli tecnici",
   technicalHint: "Utili quando qualcosa non si collega.",
   pcName: "Nome del PC",

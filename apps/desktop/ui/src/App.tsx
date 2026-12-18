@@ -7,6 +7,7 @@ import {
   callAction,
   cancelPairing,
   getSnapshot,
+  isDesktop,
   startMirror,
   startPairing,
   stopMirror,
@@ -20,6 +21,7 @@ import { MessagesSection } from "./MessagesSection";
 import { clock, Icon, type IconName } from "./parts";
 import { PhonePane } from "./PhonePane";
 import { PhotosSection } from "./PhotosSection";
+import { ProSection } from "./ProSection";
 import { SettingsSection } from "./SettingsSection";
 import { TransfersPanel } from "./TransfersPanel";
 import type { CallView, PairingView, Snapshot } from "./types";
@@ -47,6 +49,8 @@ export type SectionProps = {
   /** Show a failure, or clear the bar with null. */
   fail: (failure: unknown) => void;
   toast: (toast: Toast) => void;
+  /** Open the in-app Pro Mode guide. */
+  onOpenPro: () => void;
 };
 
 const SECTIONS = [
@@ -55,6 +59,7 @@ const SECTIONS = [
   ["apps", "apps"],
   ["photos", "photos"],
   ["files", "files"],
+  ["pro", "window"],
   ["settings", "settings"],
 ] as const satisfies readonly (readonly [string, IconName])[];
 
@@ -68,7 +73,12 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [section, setSection] = useState<SectionName>(
     // Picking a language loads the window again: stay in Settings then.
-    () => (window.location.hash === "#settings" ? "settings" : "messages"),
+    () =>
+      window.location.hash === "#settings"
+        ? "settings"
+        : window.location.hash === "#pro"
+          ? "pro"
+          : "messages",
   );
   const [compose, setCompose] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -138,6 +148,7 @@ export default function App() {
   }, [connected]);
 
   useEffect(() => {
+    if (!isDesktop()) return;
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void getCurrentWebview()
@@ -202,8 +213,16 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [run]);
 
-  const props = snapshot && { snapshot, busy, run, fail, toast: setToast };
+  const props = snapshot && {
+    snapshot,
+    busy,
+    run,
+    fail,
+    toast: setToast,
+    onOpenPro: () => setSection("pro"),
+  };
   const showSettings = section === "settings";
+  const showPro = section === "pro";
 
   return (
     <div className={connected ? "app" : "app solo"}>
@@ -211,10 +230,15 @@ export default function App() {
         {t.skipToContent}
       </a>
       {snapshot && connected && (
-        <PhonePane snapshot={snapshot} busy={busy} run={run} />
+        <PhonePane
+          snapshot={snapshot}
+          busy={busy}
+          run={run}
+          onOpenPro={() => setSection("pro")}
+        />
       )}
       <main id="content" tabIndex={-1}>
-        {(connected || (snapshot && showSettings)) && (
+        {(connected || (snapshot && (showSettings || showPro))) && (
           <nav className="tabs" aria-label={t.sections}>
             {SECTIONS.map(([name, icon], index) => (
               <button
@@ -259,7 +283,9 @@ export default function App() {
         {props && <TransfersPanel {...props} />}
 
         {props &&
-          (showSettings ? (
+          (showPro ? (
+            <ProSection {...props} />
+          ) : showSettings ? (
             <SettingsSection {...props} />
           ) : !connected ? (
             <Connect
@@ -267,6 +293,7 @@ export default function App() {
               busy={busy}
               run={run}
               onSettings={() => setSection("settings")}
+              onPro={() => setSection("pro")}
             />
           ) : section === "messages" ? (
             <MessagesSection
@@ -386,11 +413,13 @@ function Connect({
   busy,
   run,
   onSettings,
+  onPro,
 }: {
   snapshot: Snapshot;
   busy: string | null;
   run: Run;
   onSettings: () => void;
+  onPro: () => void;
 }) {
   if (snapshot.pairing) {
     return (
@@ -425,6 +454,9 @@ function Connect({
             disabled={busy === "pair"}
           >
             {busy === "pair" ? t.opening : known ? t.pairAnother : t.showCode}
+          </button>
+          <button className="button quiet" onClick={onPro}>
+            {t.proGuideTitle}
           </button>
           <button className="button quiet" onClick={onSettings}>
             {t.settings}

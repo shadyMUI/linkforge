@@ -41,6 +41,7 @@ fun StatusScreen(
     mirroring: Boolean,
     onStopMirror: () -> Unit,
     permissions: List<PermissionItem>,
+    onOpenPro: () -> Unit,
 ) {
     val info = state.info
     Column(
@@ -97,7 +98,7 @@ fun StatusScreen(
         PermissionChecklist(items = permissions)
 
         Spacer(modifier = Modifier.height(16.dp))
-        ProModeCard()
+        ProModeCard(onOpen = onOpenPro)
 
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(

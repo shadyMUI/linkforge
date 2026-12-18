@@ -3,7 +3,6 @@ import {
   disconnect,
   forgetPhones,
   muteApp,
-  openProGuide,
   ping,
   setClipboard,
   setLanguage,
@@ -18,7 +17,13 @@ import {
 import { bytes, clock, Dialog, SectionHead } from "./parts";
 import type { SectionProps } from "./App";
 
-export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
+export function SettingsSection({
+  snapshot,
+  busy,
+  run,
+  fail,
+  onOpenPro,
+}: SectionProps) {
   const { session, settings, device, status } = snapshot;
   const [latency, setLatency] = useState<number | null>(null);
   const [forgetting, setForgetting] = useState(false);
@@ -38,7 +43,7 @@ export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
   details.push([t.version, device.version]);
 
   const shortcuts: [string, string][] = [
-    ["Ctrl + 1 … 6", t.shortcutSections],
+    ["Ctrl + 1 … 7", t.shortcutSections],
     ["Ctrl + P", t.shortcutScreen],
     ["F11", t.shortcutFull],
     ["Ctrl + Shift + B", t.shortcutBack],
@@ -165,7 +170,7 @@ export function SettingsSection({ snapshot, busy, run, fail }: SectionProps) {
           <h2>{t.proGuideTitle}</h2>
           <p>{t.proGuideBody}</p>
         </div>
-        <button className="button" onClick={() => void openProGuide().catch(fail)}>
+        <button className="button" onClick={onOpenPro}>
           {t.proGuideButton}
         </button>
       </div>

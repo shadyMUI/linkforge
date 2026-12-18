@@ -12,6 +12,7 @@ export const de: Texts = {
   apps: "Apps",
   photos: "Fotos",
   files: "Dateien",
+  pro: "Pro Mode",
   settings: "Einstellungen",
   close: "Schließen",
   cancel: "Abbrechen",
@@ -253,6 +254,51 @@ export const de: Texts = {
   proGuideBody:
     "Entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Dafür muss das Telefon per USB am PC hängen; die Anleitung zeigt die Schritte am Telefon und am PC.",
   proGuideButton: "Pro-Mode-Anleitung öffnen",
+  proIntro:
+    "Die Pro Mode entfernt die Bildschirmfreigabe-Abfrage und öffnet Apps in eigenen Fenstern. Mach die Schritte am Telefon einmal, dann die Schritte am PC mit dem Telefon per USB. Nach einem Neustart des Telefons wiederholst du nur die Schritte am PC.",
+  proPhoneTitle: "Am Telefon",
+  proPhoneSub: "Einmal machen. USB-Debugging bleibt aktiv.",
+  proPhoneSteps: [
+    "Öffne Einstellungen, gehe zu Über das Telefon und tippe 7-mal auf Build-Nummer. Bei Xiaomi und HyperOS tippe auf HyperOS-Version oder MIUI-Version. Du siehst „Du bist jetzt Entwickler“.",
+    "Gehe zurück, öffne Entwickleroptionen und schalte USB-Debugging ein.",
+    "Verbinde das Telefon mit einem USB-Datenkabel mit dem PC und entsperre den Bildschirm. Wenn „USB-Debugging zulassen?“ erscheint, tippe auf Zulassen.",
+  ],
+  proPhoneTip:
+    "Xiaomi / HyperOS: schalte auch „USB-Debugging (Sicherheitseinstellungen)“ und „Installation über USB“ ein. Wenn keine Abfrage erscheint, probiere ein anderes Kabel oder einen anderen USB-Anschluss.",
+  proPcTitle: "Am PC",
+  proPcSub: "Nach jedem Neustart des Telefons wiederholen.",
+  proPcSteps: [
+    "Installiere LinkForge auf dem PC und lade linkforge-shell.dex von der Release-Seite herunter. Lege die Datei in den Ordner Downloads.",
+    "Beende LinkForge über das Symbol neben der Uhr (Beenden). Schließe auch andere Programme, die das Telefon per USB nutzen, wie Android Studio oder einen ADB-Server.",
+    "Öffne PowerShell im Ordner Downloads (Rechtsklick → Im Terminal öffnen) und führe diese Befehle aus:",
+    "Warte auf „The shell server is running as UID 2000“. Wenn das Telefon nach einer Erlaubnis fragt, tippe auf Zulassen. Öffne dann LinkForge und verbinde das Telefon.",
+  ],
+  proPcSource: "Hast du den Quellcode? Führe dies im Projektordner aus:",
+  proCheckTitle: "So prüfst du, ob sie aktiv ist",
+  proChecks: [
+    "Beim Öffnen des Telefonbildschirms am PC erscheint keine Freigabe-Abfrage mehr.",
+    "Unter Apps hat jede App auch eine Schaltfläche, um sie in einem eigenen Fenster zu öffnen.",
+    "Das Telefon zeigt „Pro Mode“, während es mit dem PC verbunden ist.",
+  ],
+  proFaqTitle: "Häufige Probleme",
+  proFaq: [
+    {
+      q: "Der Befehl bleibt stehen und endet nicht",
+      a: "Prüfe den Telefonbildschirm: Vielleicht wartet dort „USB-Debugging zulassen?“ auf deine Bestätigung. Wenn nicht, ziehe das USB-Kabel ab und stecke es wieder ein.",
+    },
+    {
+      q: "Es erscheint „failed to open device (error 5)“",
+      a: "Ein anderes Programm nutzt das Telefon per USB. Beende LinkForge, Android Studio und andere ADB-Werkzeuge, führe adb kill-server aus und versuche es erneut.",
+    },
+    {
+      q: "Nach einem Neustart des Telefons ist die Pro Mode weg",
+      a: "Das ist normal. Wiederhole nur die Schritte am PC. Die Einstellungen am Telefon bleiben aktiv.",
+    },
+    {
+      q: "Kann ich sie nur am Telefon einschalten, ohne PC?",
+      a: "Noch nicht. Das Telefon kann die Systemkomponente nicht allein starten: Es braucht einen PC per USB.",
+    },
+  ],
   technical: "Technische Details",
   technicalHint: "Nützlich, wenn sich etwas nicht verbindet.",
   pcName: "PC-Name",

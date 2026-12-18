@@ -79,7 +79,6 @@ fn main() {
             bridge::pick_file,
             bridge::pick_folder,
             bridge::show_in_folder,
-            bridge::open_pro_guide,
             bridge::ping,
             bridge::send_new_sms,
             bridge::clear_notifications,

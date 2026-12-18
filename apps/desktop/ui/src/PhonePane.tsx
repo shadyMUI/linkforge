@@ -7,7 +7,6 @@ import {
   dismissNotification,
   mediaControl,
   muteApp,
-  openProGuide,
   phoneKey,
   quickControl,
   replyNotification,
@@ -24,10 +23,12 @@ export function PhonePane({
   snapshot,
   busy,
   run,
+  onOpenPro,
 }: {
   snapshot: Snapshot;
   busy: string | null;
   run: Run;
+  onOpenPro: () => void;
 }) {
   const { session, mirror, status, media } = snapshot;
   const wallpaper = useWallpaper(session?.peerId ?? "", status?.wallpaper ?? "");
@@ -85,10 +86,7 @@ export function PhonePane({
             : t.openScreen}
       </button>
       {busy === "screen" && !mirror && <p className="note">{t.screenPrompt}</p>}
-      <button
-        className="button wide-button"
-        onClick={() => void openProGuide()}
-      >
+      <button className="button wide-button" onClick={onOpenPro}>
         <Icon name="window" />
         {t.proGuideButton}
       </button>

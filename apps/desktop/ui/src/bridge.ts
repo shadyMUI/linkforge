@@ -266,8 +266,3 @@ export function openWindow(): Promise<void> {
 export function quit(): Promise<void> {
   return invoke<void>("quit");
 }
-
-/** Open the Pro Mode guide in the default browser. */
-export function openProGuide(): Promise<void> {
-  return invoke<void>("open_pro_guide");
-}

@@ -12,6 +12,7 @@ export const es: Texts = {
   apps: "Apps",
   photos: "Fotos",
   files: "Archivos",
+  pro: "Pro Mode",
   settings: "Ajustes",
   close: "Cerrar",
   cancel: "Cancelar",
@@ -252,6 +253,51 @@ export const es: Texts = {
   proGuideBody:
     "Quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Hace falta el teléfono conectado al PC por USB; la guía muestra los pasos en el teléfono y en el PC.",
   proGuideButton: "Abrir la guía de Pro Mode",
+  proIntro:
+    "El modo Pro quita la petición para compartir la pantalla y abre las apps en ventanas separadas. Haz una vez los pasos en el teléfono y luego los pasos en el PC con el teléfono por USB. Después de reiniciar el teléfono, repite solo los pasos en el PC.",
+  proPhoneTitle: "En el teléfono",
+  proPhoneSub: "Hazlo una sola vez. La depuración USB queda activada.",
+  proPhoneSteps: [
+    "Abre Ajustes, entra en Información del teléfono y toca 7 veces Número de compilación. En Xiaomi y HyperOS toca Versión de HyperOS o Versión de MIUI. Verás “Ya eres desarrollador”.",
+    "Vuelve atrás, abre Opciones de desarrollador y activa Depuración USB.",
+    "Conecta el teléfono al PC con un cable USB de datos y desbloquea la pantalla. Si aparece “¿Permitir depuración USB?”, toca Permitir.",
+  ],
+  proPhoneTip:
+    "Xiaomi / HyperOS: activa también “Depuración USB (ajustes de seguridad)” e “Instalar por USB”. Si no aparece la petición, prueba otro cable o puerto USB.",
+  proPcTitle: "En el PC",
+  proPcSub: "Repítelo después de cada reinicio del teléfono.",
+  proPcSteps: [
+    "Instala LinkForge en el PC y descarga linkforge-shell.dex desde la página de versiones. Ponlo en la carpeta Descargas.",
+    "Cierra LinkForge desde el icono junto al reloj (Salir). Cierra también otros programas que usen el teléfono por USB, como Android Studio o un servidor ADB.",
+    "Abre PowerShell en la carpeta Descargas (clic derecho → Abrir en Terminal) y pega estos comandos:",
+    "Espera el mensaje “The shell server is running as UID 2000”. Si el teléfono pide permiso, toca Permitir. Luego abre LinkForge y conecta el teléfono.",
+  ],
+  proPcSource: "¿Tienes el código fuente? Ejecuta esto en la carpeta del proyecto:",
+  proCheckTitle: "Cómo comprobar que está activo",
+  proChecks: [
+    "Al abrir la pantalla del teléfono desde el PC ya no aparece la petición de compartir pantalla.",
+    "En Apps, cada app tiene también un botón para abrirla en una ventana separada.",
+    "El teléfono muestra “Pro Mode” mientras está conectado al PC.",
+  ],
+  proFaqTitle: "Problemas comunes",
+  proFaq: [
+    {
+      q: "El comando se queda parado y no termina",
+      a: "Mira la pantalla del teléfono: puede haber una petición “¿Permitir depuración USB?” que aceptar. Si no está, desconecta y vuelve a conectar el cable USB.",
+    },
+    {
+      q: "Aparece “failed to open device (error 5)”",
+      a: "Otro programa está usando el teléfono por USB. Cierra LinkForge, Android Studio y otras herramientas ADB, ejecuta adb kill-server y vuelve a intentarlo.",
+    },
+    {
+      q: "Después de reiniciar el teléfono el modo Pro ya no está",
+      a: "Es normal. Repite solo los pasos en el PC. Los ajustes del teléfono siguen activos.",
+    },
+    {
+      q: "¿Puedo activarlo solo desde el teléfono, sin PC?",
+      a: "Por ahora no. El teléfono no puede iniciar solo el componente del sistema: necesita un PC conectado por USB.",
+    },
+  ],
   technical: "Detalles técnicos",
   technicalHint: "Útiles cuando algo no se conecta.",
   pcName: "Nombre del PC",

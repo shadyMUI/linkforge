@@ -125,6 +125,7 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
     val context = LocalContext.current
 
     var scanning by rememberSaveable { mutableStateOf(false) }
+    var showProGuide by rememberSaveable { mutableStateOf(false) }
     var cameraGranted by remember { mutableStateOf(context.hasCameraPermission()) }
     var notificationsGranted by remember { mutableStateOf(context.hasNotificationPermission()) }
     var notificationAccess by remember { mutableStateOf(context.hasNotificationAccess()) }
@@ -247,46 +248,52 @@ private fun OnboardingFlow(viewModel: OnboardingViewModel) {
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            when (val current = state) {
-                is ConnectionState.Connected -> StatusScreen(
-                    state = current,
-                    onDisconnect = viewModel::disconnect,
-                    onSendClipboard = viewModel::sendClipboard,
-                    mirroring = mirroring,
-                    onStopMirror = viewModel::stopMirror,
-                    permissions = permissions,
-                )
-                else -> {
-                    if (scanning) {
-                        QrScannerScreen(
-                            onDecoded = { uri ->
-                                scanning = false
-                                viewModel.connect(uri)
-                            },
-                            onClose = { scanning = false },
-                        )
-                    } else {
-                        HomeScreen(
-                            state = current,
-                            pins = pins,
-                            peers = peers,
-                            permissions = permissions,
-                            onScan = {
-                                if (cameraGranted) {
-                                    scanning = true
-                                } else {
-                                    ask(Manifest.permission.CAMERA)
-                                }
-                            },
-                            onConnectPin = viewModel::connect,
-                            onRetry = viewModel::retryNow,
-                        )
+        if (showProGuide) {
+            ProGuideScreen(onClose = { showProGuide = false })
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (val current = state) {
+                    is ConnectionState.Connected -> StatusScreen(
+                        state = current,
+                        onDisconnect = viewModel::disconnect,
+                        onSendClipboard = viewModel::sendClipboard,
+                        mirroring = mirroring,
+                        onStopMirror = viewModel::stopMirror,
+                        permissions = permissions,
+                        onOpenPro = { showProGuide = true },
+                    )
+                    else -> {
+                        if (scanning) {
+                            QrScannerScreen(
+                                onDecoded = { uri ->
+                                    scanning = false
+                                    viewModel.connect(uri)
+                                },
+                                onClose = { scanning = false },
+                            )
+                        } else {
+                            HomeScreen(
+                                state = current,
+                                pins = pins,
+                                peers = peers,
+                                permissions = permissions,
+                                onScan = {
+                                    if (cameraGranted) {
+                                        scanning = true
+                                    } else {
+                                        ask(Manifest.permission.CAMERA)
+                                    }
+                                },
+                                onConnectPin = viewModel::connect,
+                                onRetry = viewModel::retryNow,
+                                onOpenPro = { showProGuide = true },
+                            )
+                        }
                     }
                 }
-            }
-            if (state is ConnectionState.Connecting) {
-                ConnectingBar((state as ConnectionState.Connecting).label)
+                if (state is ConnectionState.Connecting) {
+                    ConnectingBar((state as ConnectionState.Connecting).label)
+                }
             }
         }
     }
@@ -301,6 +308,7 @@ private fun HomeScreen(
     onScan: () -> Unit,
     onConnectPin: (Pin) -> Unit,
     onRetry: () -> Unit,
+    onOpenPro: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -370,7 +378,7 @@ private fun HomeScreen(
         PermissionChecklist(items = permissions)
 
         Spacer(modifier = Modifier.height(16.dp))
-        ProModeCard()
+        ProModeCard(onOpen = onOpenPro)
 
         if (peers.isNotEmpty()) {
             Spacer(modifier = Modifier.height(28.dp))

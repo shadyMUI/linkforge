@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -317,73 +315,85 @@ private fun PcControls(
     onZoomReset: () -> Unit,
 ) {
     var combosOpen by remember { mutableStateOf(false) }
-    Row(
+    // Two rows: all controls stay on screen even with "Sposta" on a narrow
+    // phone, so zooming in twice needs no sideways scrolling.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ToolButton(
-            text = stringResource(R.string.pc_keyboard),
-            active = keyboardOpen,
-            onClick = onKeyboard,
-        )
-        Box {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             ToolButton(
-                text = stringResource(R.string.pc_combos) + " \u25BE",
-                active = combosOpen,
-                onClick = { combosOpen = true },
+                text = stringResource(R.string.pc_keyboard),
+                active = keyboardOpen,
+                onClick = onKeyboard,
             )
-            DropdownMenu(expanded = combosOpen, onDismissRequest = { combosOpen = false }) {
-                PcCombos.all.forEach { combo ->
-                    DropdownMenuItem(
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = combo.keys,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.widthIn(min = 112.dp),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = stringResource(combo.label),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        },
-                        onClick = {
-                            combosOpen = false
-                            onCombo(combo.combo)
-                        },
-                    )
+            Box {
+                ToolButton(
+                    text = stringResource(R.string.pc_combos) + " \u25BE",
+                    active = combosOpen,
+                    onClick = { combosOpen = true },
+                )
+                DropdownMenu(expanded = combosOpen, onDismissRequest = { combosOpen = false }) {
+                    PcCombos.all.forEach { combo ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = combo.keys,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.widthIn(min = 112.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = stringResource(combo.label),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                combosOpen = false
+                                onCombo(combo.combo)
+                            },
+                        )
+                    }
                 }
             }
+            if (zoom.scale > 1.01f) {
+                ToolButton(
+                    text = stringResource(R.string.pc_pan),
+                    active = panMode,
+                    onClick = onPanMode,
+                )
+            }
         }
-        if (zoom.scale > 1.01f) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             ToolButton(
-                text = stringResource(R.string.pc_pan),
-                active = panMode,
-                onClick = onPanMode,
+                text = "\u2212",
+                description = stringResource(R.string.pc_zoom_out),
+                onClick = onZoomOut,
+            )
+            ToolButton(
+                text = "${(zoom.scale * 100f).roundToInt()}%",
+                description = stringResource(R.string.pc_zoom_reset),
+                onClick = onZoomReset,
+            )
+            ToolButton(
+                text = "+",
+                description = stringResource(R.string.pc_zoom_in),
+                onClick = onZoomIn,
             )
         }
-        ToolButton(
-            text = "\u2212",
-            description = stringResource(R.string.pc_zoom_out),
-            onClick = onZoomOut,
-        )
-        ToolButton(
-            text = "${(zoom.scale * 100f).roundToInt()}%",
-            description = stringResource(R.string.pc_zoom_reset),
-            onClick = onZoomReset,
-        )
-        ToolButton(
-            text = "+",
-            description = stringResource(R.string.pc_zoom_in),
-            onClick = onZoomIn,
-        )
     }
 }
 

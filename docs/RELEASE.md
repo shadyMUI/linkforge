@@ -13,9 +13,9 @@ no code-signing certificate.
 | Android APK | `android/app` | Release build, signed with the debug key |
 | `linkforge-shell.dex` | `android-shell-server` | Built, attached to the release |
 
-Every part has version `0.1.9`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.10`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 10). Raise `versionCode` too for the next APK.
+`versionCode` 11). Raise `versionCode` too for the next APK.
 
 ## Updates from GitHub
 
@@ -235,6 +235,34 @@ Still not measured: phone battery drain and a real Android 11-12 phone. The API 
 the desktop over mDNS and started the foreground service on Connect; the
 desktop rejected the unpaired emulator at certificate pinning, so a full Base
 session there needs QR pairing. Android 12 remains untested.
+
+## Device test: PC control from the phone, 2026-12-18
+
+Same phone (Redmi Note 10S, Android 17, 1080x2400 at 440 dpi) and Windows 11
+PC, release 0.1.9/0.1.10, APK installed with `adb install -r`.
+
+| Check | Result |
+|---|---|
+| Connection | Existing pin; phone reconnected over mDNS/IPC, RTT 10 ms, tier Pro |
+| Open PC control | Card "Controlla il PC" opens `PcRemoteActivity`; daemon logged `PC screen stream started screen_width=1536 screen_height=864 stream_width=1280 stream_height=720 fps=12` |
+| Live picture | Phone showed the live PC desktop (1280x720 JPEG in a 16:9 band); screen updates appeared within about a second |
+| Zoom and pan | Zoom buttons 100% -> 135% (new `Sposta` button); pan with `Sposta` moved the picture; reset to 100% |
+| Shortcuts menu | `Combinazioni` listed all entries, scrolled down to Win, Win+D, Win+E, Win+L, Ctrl+Shift+Esc, Shift+F10, F5, Stampa, Esc |
+| Android keyboard | `Tastiera` opened the IME (`mInputShown=true`), the toolbar moved above the keyboard and the stream kept running; closing hid it and restored the layout |
+| Screen off/on | After the 60 s screen timeout the daemon logged `phone stopped the PC screen stream`; waking the phone restarted it by itself |
+| Close and reopen | `Chiudi` stopped the stream on the PC and returned to the status screen; reopening started a new stream |
+| No leaks/errors | No app crash or ANR in logcat; no warning or error in the daemon log |
+
+Defect found and fixed for 0.1.10: on a 393 dp wide screen the single-row
+toolbar overflowed, so `+` (and reset once `Sposta` appeared) slipped off
+the right edge. The controls are now two rows and all stay on screen.
+
+Not tested live in this pass: mouse and keyboard injection into the PC (the
+PC was in use on another foreground app during the test, so no SendInput was
+sent), pinch and two-finger gestures (double tap, scroll and right click) and
+rotation, because `adb shell input` has only one pointer and the activity is
+fullSensor (physical rotation needed). Zoom, pan and layout are covered by
+`PcViewMathTest` and `PcCombosTest`.
 
 ## Missing before a public release
 

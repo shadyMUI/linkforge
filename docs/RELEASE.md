@@ -13,16 +13,16 @@ no code-signing certificate.
 | Android APK | `android/app` | Release build, signed with the debug key |
 | `linkforge-shell.dex` | `android-shell-server` | Built, attached to the release |
 
-Every part has version `0.1.10`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.11`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 11). Raise `versionCode` too for the next APK.
+`versionCode` 12). Raise `versionCode` too for the next APK.
 
 ## Updates from GitHub
 
 Until LinkForge is on the Play Store, both apps update from GitHub releases.
 The desktop window and the phone app read
 `https://api.github.com/repos/shadyMUI/linkforge/releases?per_page=20` at start
-and every six hours, pick the highest semver tag that is not a draft, and
+and every 60 minutes, pick the highest semver tag that is not a draft, and
 compare it with their own version. So a new release only needs the usual assets
 (`LinkForge_<version>_x64-setup.exe` or `LinkForge_<version>_amd64.AppImage`
 on Linux, and `LinkForge_<version>_android.apk`); a pre-release tag works too.

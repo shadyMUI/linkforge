@@ -16,10 +16,6 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
 
     private val graph = (application as LinkForgeApp).graph
 
-    init {
-        graph.updates.autoCheck()
-    }
-
     val connection = graph.session.state
     val peers = graph.discovery.peers
     val mirroring = graph.mirror.active

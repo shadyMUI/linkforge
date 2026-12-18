@@ -1,6 +1,6 @@
 //! Update LinkForge from its GitHub releases.
 //!
-//! The window checks automatically when it starts and every six hours. A newer
+//! The window checks automatically when it starts and every hour. A newer
 //! release shows a bar with one button: download, verify the SHA-256 that
 //! GitHub reports for the asset, install, and start the new version.
 //!
@@ -24,7 +24,7 @@ const RELEASES: &str = "https://api.github.com/repos/shadyMUI/linkforge/releases
 const USER_AGENT: &str = "LinkForge-Desktop";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const FIRST_CHECK: Duration = Duration::from_secs(5);
-const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// What the window shows about updates.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -219,7 +219,7 @@ pub async fn install_update(
     Ok(inner.status())
 }
 
-/// Check once when the window starts, then every six hours.
+/// Check once when the window starts, then every hour.
 pub fn start_checker(handle: UpdateHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_CHECK).await;

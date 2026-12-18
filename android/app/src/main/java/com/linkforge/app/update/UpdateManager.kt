@@ -4,11 +4,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.linkforge.app.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -16,6 +23,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the phone is with the newest GitHub release. */
 sealed interface UpdateState {
@@ -69,9 +77,10 @@ internal fun isNewerVersion(candidate: String, current: String): Boolean {
  */
 class UpdateManager(context: Context) {
     private val context = context.applicationContext
-    private val prefs = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val autoCheckStarted = AtomicBoolean(false)
 
     @Volatile
     private var latest: Asset? = null
@@ -87,13 +96,29 @@ class UpdateManager(context: Context) {
         val notes: String,
     )
 
-    /** Check once when the app starts, at most every six hours. */
-    fun autoCheck() {
-        val now = System.currentTimeMillis()
-        if (now - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_INTERVAL_MS) {
+    /** Check at app start and then every 60 minutes while the app runs. */
+    fun startAutoCheck() {
+        if (!autoCheckStarted.compareAndSet(false, true)) {
             return
         }
-        check()
+        scope.launch {
+            while (isActive) {
+                periodicCheck()
+                delay(CHECK_INTERVAL_MS)
+            }
+        }
+    }
+
+    /** A background check never drops an update that is already downloading or ready. */
+    private fun periodicCheck() {
+        when (_state.value) {
+            is UpdateState.Checking,
+            is UpdateState.Downloading,
+            is UpdateState.Ready,
+            is UpdateState.NeedsPermission,
+            -> Unit
+            else -> check()
+        }
     }
 
     /** Look for a newer release on GitHub now. */
@@ -106,14 +131,19 @@ class UpdateManager(context: Context) {
         Thread({
             try {
                 val found = findNewest()
-                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
                 latest = found
+                if (found == null) {
+                    Log.i(TAG, "update check: up to date")
+                } else {
+                    Log.i(TAG, "update check: ${found.version} available")
+                }
                 _state.value = if (found == null) {
                     UpdateState.UpToDate
                 } else {
                     UpdateState.Available(found.version, found.notes)
                 }
             } catch (error: Exception) {
+                Log.w(TAG, "update check failed", error)
                 _state.value = UpdateState.Failed(error.message ?: "update check failed")
             } finally {
                 working = false
@@ -308,8 +338,7 @@ class UpdateManager(context: Context) {
     private companion object {
         const val RELEASES_URL =
             "https://api.github.com/repos/shadyMUI/linkforge/releases?per_page=20"
-        const val PREFS = "updates"
-        const val KEY_LAST_CHECK = "last_check"
-        const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
+        const val TAG = "LinkForgeUpdate"
     }
 }

@@ -17,10 +17,10 @@ Download the files from the
 
 | File | For |
 |---|---|
-| `LinkForge_0.1.10_x64-setup.exe` | Windows |
-| `LinkForge_0.1.10_android.apk` | Android phone |
-| `LinkForge_0.1.10_amd64.deb` | Ubuntu 24.04 |
-| `LinkForge_0.1.10_amd64.AppImage` | Other Linux desktops |
+| `LinkForge_0.1.11_x64-setup.exe` | Windows |
+| `LinkForge_0.1.11_android.apk` | Android phone |
+| `LinkForge_0.1.11_amd64.deb` | Ubuntu 24.04 |
+| `LinkForge_0.1.11_amd64.AppImage` | Other Linux desktops |
 
 1. Install LinkForge on the PC and on the phone, both on the same Wi-Fi.
 2. On the PC choose "Show the QR code", then scan it with the phone app.
@@ -45,7 +45,7 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode a click opens the app in its own live window, so several apps work at the same time; the "Open app windows" list closes each one |
 | PC control | From the phone: the Windows PC screen as JPEG pictures, tap, drag, two-finger scroll, right click, the Android keyboard, a shortcuts menu with Ctrl, Shift, Alt and Win combinations, pinch zoom and pan. Windows PCs only. Streaming, zoom/pan, shortcuts menu, keyboard open/close and screen off/on were tried on the Redmi Note 10S; tap/typing input and pinch/rotation are not tried on a phone yet |
-| Updates | Until the Play Store signs the app: the desktop window and the phone app check GitHub at start and every six hours, verify the SHA-256 and install the new release. On the PC click "Update now"; on the phone confirm in Android's installer (allow installs from LinkForge once) |
+| Updates | Until the Play Store signs the app: the desktop window and the phone app check GitHub at start and every 60 minutes, verify the SHA-256 and install the new release. On the PC click "Update now"; on the phone confirm in Android's installer (allow installs from LinkForge once) |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone; call audio over Bluetooth HFP is not connected to the app. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player. Not tried yet |
 | Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |

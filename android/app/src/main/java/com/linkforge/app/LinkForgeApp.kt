@@ -16,6 +16,7 @@ class LinkForgeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        graph.updates.startAutoCheck()
         // A force-stop leaves both services unbound until the app runs again.
         ServiceRepair.run(this)
     }

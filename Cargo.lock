@@ -20,7 +20,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "adb-client"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -800,7 +800,7 @@ dependencies = [
 
 [[package]]
 name = "bt-hfp"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "pipewire",
  "thiserror 2.0.21",
@@ -1245,7 +1245,7 @@ checksum = "9885fa71e26b8ab7855e2ec7cae6e9b380edff76cd052e07c683a0319d51b3a2"
 
 [[package]]
 name = "core-crypto"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "core-net"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "blake3",
  "bytes",
@@ -1365,7 +1365,7 @@ dependencies = [
 
 [[package]]
 name = "core-proto"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "bytes",
  "prost",
@@ -1377,7 +1377,7 @@ dependencies = [
 
 [[package]]
 name = "core-uniffi"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "core-crypto",
  "core-net",
@@ -1635,7 +1635,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-daemon"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "adb-client",
  "anyhow",
@@ -3409,7 +3409,7 @@ checksum = "4d9aae57673c1a235149777a74d152f3210ebd3e3b13346d2cdb6809e566bd3c"
 
 [[package]]
 name = "linkforge-desktop"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "base64 0.23.1",
  "hex",
@@ -7109,7 +7109,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "video-player"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "bytes",
  "core-proto",

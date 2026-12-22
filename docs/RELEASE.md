@@ -13,13 +13,14 @@ no code-signing certificate.
 | Android APK | `android/app` | Release build, signed with the debug key |
 | `linkforge-shell.dex` | `android-shell-server` | Built, attached to the release |
 
-Every part has version `0.1.11`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.12`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 12). Raise `versionCode` too for the next APK.
+`versionCode` 13). Raise `versionCode` too for the next APK.
 
-The 0.1.11 release on GitHub has the Windows installer, the Android APK and
-`linkforge-shell.dex`. The Linux packages come from the Linux packages workflow
-and are not attached to that release.
+Version 0.1.12 is built and not published yet; its text for GitHub is
+`docs/release-notes/0.1.12.md`. The last published release is 0.1.11. It has the
+Windows installer, the Android APK and `linkforge-shell.dex`. The Linux packages
+come from the Linux packages workflow and are not attached to that release.
 
 ## Updates from GitHub
 
@@ -38,9 +39,8 @@ on Linux, and `LinkForge_<version>_android.apk`); a pre-release tag works too.
   replaces the AppImage or installs the `.deb` with `pkexec apt-get install -y`.
   **Versions 0.1.8 to 0.1.11 cannot update themselves on Windows**: the
   command that starts the installer has quotes that `cmd` cannot read, so
-  LinkForge closes and nothing is installed. The fix is in the code
-  after 0.1.11, so users of those versions install the next release by hand
-  once. Say this in its release notes.
+  LinkForge closes and nothing is installed. Version 0.1.12 has the fix, so
+  users of those versions install it by hand once. Say this in its release notes.
 - Phone: downloads the APK to `cacheDir/updates`, checks the SHA-256, and
   opens Android's installer through a `FileProvider`. Android always asks the
   user to confirm; the first time also needs the "install unknown apps" switch
@@ -312,12 +312,20 @@ that cannot see LinkForge.
 
 Known limit: such a player also ignores seek, and no headset button does it.
 
+The 0.1.12 packages were tried the same day. The command of "Update now" took a
+running 0.1.11 build with the fix to 0.1.12 and opened LinkForge again after 8 s;
+the download from GitHub was not part of this test. The APK installed over
+0.1.11, the phone connected again, and an app window and the phone screen opened
+in Pro Mode. With the phone asleep an app window does not open: the desktop says
+that the phone did not open a video stream.
+
 Not tried: Shizuku (not on that phone), `enable-pro` over USB, pairing a new
 phone, SMS and calls (no SIM), an Android emulator, Linux.
 
 ## Missing before a public release
 
-- A new release. The fixes after 0.1.11 are only in the source tree; the APK,
+- Publishing 0.1.12. After that, change the version, the links, the sizes and
+  the hashes in `README.md` and `site/index.html`, not before. The APK,
   the dex and the installer must go out together.
 - Device verification on a Linux PC and on Android 11-16 phones.
 - The update from GitHub on both apps, which needs a newer release to run.

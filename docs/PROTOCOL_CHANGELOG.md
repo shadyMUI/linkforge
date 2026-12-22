@@ -172,7 +172,7 @@ because they do not change what peers send.
   and `PC_SCREEN_EOS` (`0x31`, end of the stream), on a stream that the PC
   opens.
 
-## v1 — After 0.1.11 (2026-12-22)
+## v1 — 0.1.12 (2026-12-22)
 
 All fields are new and optional: an older peer ignores them and sends 0.
 

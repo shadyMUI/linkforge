@@ -20,8 +20,8 @@ android {
         applicationId = "com.linkforge.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.1.11"
+        versionCode = 13
+        versionName = "0.1.12"
     }
 
     buildFeatures {

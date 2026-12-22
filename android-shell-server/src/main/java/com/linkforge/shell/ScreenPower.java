@@ -75,8 +75,8 @@ final class ScreenPower {
         if (injector == null) {
             return false;
         }
-        boolean down = injector.injectKey(keycode, true, DEFAULT_DISPLAY);
-        boolean up = injector.injectKey(keycode, false, DEFAULT_DISPLAY);
+        boolean down = injector.injectKey(keycode, true, 0, DEFAULT_DISPLAY);
+        boolean up = injector.injectKey(keycode, false, 0, DEFAULT_DISPLAY);
         return down || up;
     }
 }

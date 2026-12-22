@@ -54,13 +54,29 @@ public class H264Encoder {
     public void requestKeyFrame() {
         Bundle parameters = new Bundle();
         parameters.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-        codec.setParameters(parameters);
+        setParameters(parameters);
     }
 
     public void setBitrate(int bitrateKbps) {
         Bundle parameters = new Bundle();
         parameters.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bitrateKbps * 1000);
-        codec.setParameters(parameters);
+        setParameters(parameters);
+    }
+
+    /**
+     * A codec in the error state refuses parameters. The drain thread sees the
+     * same error and ends the window, so it is only logged here.
+     */
+    private void setParameters(Bundle parameters) {
+        MediaCodec current = codec;
+        if (current == null) {
+            return;
+        }
+        try {
+            current.setParameters(parameters);
+        } catch (IllegalStateException error) {
+            Logs.warn("encoder parameters refused: " + error.getMessage());
+        }
     }
 
     public void stop() {

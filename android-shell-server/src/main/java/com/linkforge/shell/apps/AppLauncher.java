@@ -50,10 +50,6 @@ public final class AppLauncher {
         try {
             Class<?> managerClass = Class.forName("android.app.ActivityTaskManager");
             Object service = managerClass.getMethod("getService").invoke(null);
-            Class<?> threadClass = Class.forName("android.app.ActivityThread");
-            Object thread = threadClass.getMethod("currentActivityThread").invoke(null);
-            Object appThread = threadClass.getMethod("getApplicationThread")
-                    .invoke(thread);
             String resolvedType = intent.resolveTypeIfNeeded(context.getContentResolver());
             Method target = findStartActivity(service.getClass());
             if (target == null) {
@@ -71,9 +67,7 @@ public final class AppLauncher {
             int ints = 0;
             for (int index = 0; index < types.length; index++) {
                 Class<?> type = types[index];
-                if (type.getName().equals("android.app.IApplicationThread")) {
-                    args[index] = appThread;
-                } else if (type == Intent.class) {
+                if (type == Intent.class) {
                     args[index] = intent;
                 } else if (type == String.class) {
                     if (index == 1) {
@@ -89,16 +83,28 @@ public final class AppLauncher {
                 } else if (type == Bundle.class) {
                     args[index] = options;
                 } else {
+                    // The IApplicationThread stays null too: the system does
+                    // not know this process as an app and would refuse it.
                     args[index] = null;
                 }
             }
-            target.invoke(service, args);
+            Object result = target.invoke(service, args);
+            if (!isStarted(result)) {
+                Logs.warn("the system refused to start " + intent.getComponent()
+                        + ": code " + result);
+                return false;
+            }
             Logs.info("app " + intent.getComponent() + " launched on display " + displayId);
             return true;
         } catch (ReflectiveOperationException | RuntimeException error) {
             Logs.warn("direct app launch failed: " + error.getMessage());
             return false;
         }
+    }
+
+    /** ActivityManager reports a start with 0 to 99; other codes are refusals. */
+    static boolean isStarted(Object result) {
+        return !(result instanceof Integer) || ((Integer) result >= 0 && (Integer) result < 100);
     }
 
     private static Method findStartActivity(Class<?> type) {

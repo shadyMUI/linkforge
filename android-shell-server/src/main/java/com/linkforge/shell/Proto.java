@@ -146,7 +146,7 @@ public final class Proto {
 
         public byte[] readBytes() {
             int length = (int) readVarint();
-            if (length < 0 || offset + length > data.length) {
+            if (length < 0 || length > data.length - offset) {
                 offset = data.length;
                 return new byte[0];
             }
@@ -167,14 +167,18 @@ public final class Proto {
                     readVarint();
                     break;
                 case WIRE_FIXED64:
-                    offset += 8;
+                    offset = Math.min(data.length, offset + 8);
                     break;
                 case WIRE_FIXED32:
-                    offset += 4;
+                    offset = Math.min(data.length, offset + 4);
                     break;
                 case WIRE_LENGTH:
                     int length = (int) readVarint();
-                    offset += length;
+                    if (length < 0 || length > data.length - offset) {
+                        offset = data.length;
+                    } else {
+                        offset += length;
+                    }
                     break;
                 default:
                     offset = data.length;
@@ -209,7 +213,6 @@ public final class Proto {
             65536,      // CAPABILITY_MIRROR_PRO
             131072,     // CAPABILITY_SINGLE_APP_STREAM
             262144,     // CAPABILITY_INJECT_EVENTS
-            524288,     // CAPABILITY_CLIPBOARD_SILENT
             2097152,    // CAPABILITY_SHELL_ENCODER_TUNING
     };
 }

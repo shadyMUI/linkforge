@@ -21,7 +21,6 @@ public final class Wire implements Closeable {
     public static final int VIDEO_NAL = 0x03;
     public static final int INPUT_PACKET = 0x04;
     public static final int STATS = 0x05;
-    public static final int CLIPBOARD = 0x06;
     public static final int KEEPALIVE = 0x7F;
 
     /** Hard limit from ARCHITECTURE §11.2. */
@@ -49,8 +48,13 @@ public final class Wire implements Closeable {
 
     /** Read one frame. The length must be 1..4 MiB. */
     public Frame read() throws IOException {
+        return read(MAX_BODY);
+    }
+
+    /** Read one frame of at most {@code maxLength} bytes. */
+    public Frame read(int maxLength) throws IOException {
         int length = readIntLe();
-        if (length < 1 || length > MAX_BODY) {
+        if (length < 1 || length > maxLength) {
             throw new IOException("invalid shell frame length " + length);
         }
         int type = in.readUnsignedByte();
@@ -115,10 +119,6 @@ public final class Wire implements Closeable {
 
     public void writeKeepalive() throws IOException {
         write(KEEPALIVE, new byte[0]);
-    }
-
-    public void writeClipboard(byte[] clipboardEvent) throws IOException {
-        write(CLIPBOARD, clipboardEvent);
     }
 
     @Override

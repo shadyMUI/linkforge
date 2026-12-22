@@ -5,6 +5,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
+import android.view.Display;
 
 import com.linkforge.shell.apps.AppLauncher;
 import com.linkforge.shell.encoder.BitrateController;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
  * One virtual display and its encoder.
@@ -40,6 +42,7 @@ public final class DisplaySession implements AutoCloseable {
     private final Wire wire;
     private final DisplayManager displayManager;
     private final InputInjector injector;
+    private final Consumer<String> onFailed;
     private final RingBuffer<VideoFrame> frames = new RingBuffer<>(8);
     private final BitrateController bitrate;
     private final AtomicInteger frameCount = new AtomicInteger();
@@ -59,13 +62,16 @@ public final class DisplaySession implements AutoCloseable {
     private int lastTargetKbps;
     private boolean powerHeld;
 
+    /** {@code onFailed} gets the reason when a running session breaks. */
     public DisplaySession(Context context, EncoderConfig config, Wire wire,
-                          DisplayManager displayManager, InputInjector injector) {
+                          DisplayManager displayManager, InputInjector injector,
+                          Consumer<String> onFailed) {
         this.context = context;
         this.config = config;
         this.wire = wire;
         this.displayManager = displayManager;
         this.injector = injector;
+        this.onFailed = onFailed;
         this.bitrate = new BitrateController(config.bitrateKbps);
         this.lastTargetKbps = config.bitrateKbps;
     }
@@ -86,7 +92,9 @@ public final class DisplaySession implements AutoCloseable {
         powerHeld = true;
         if (config.launchApp && !config.appPackage.isEmpty()) {
             if (!AppLauncher.launch(context, config.appPackage, displayId())) {
-                Logs.warn("cannot launch " + config.appPackage);
+                // An empty display draws nothing: without this error the
+                // desktop would wait for a picture until its timeout.
+                throw new IOException("the phone refused to open " + config.appPackage);
             }
         }
         writerThread = startThread("lf-writer", this::writeLoop);
@@ -99,6 +107,19 @@ public final class DisplaySession implements AutoCloseable {
 
     public int displayId() {
         return display == null ? 0 : display.getDisplay().getDisplayId();
+    }
+
+    /**
+     * Display that gets keys and text. A copy of the phone screen has no
+     * focused window, so Android drops the keys sent to it. Touch is different:
+     * Android passes it on to the screen below.
+     */
+    public int keyDisplayId() {
+        return keyDisplayId(config.appPackage, displayId());
+    }
+
+    static int keyDisplayId(String appPackage, int displayId) {
+        return appPackage.isEmpty() ? Display.DEFAULT_DISPLAY : displayId;
     }
 
     public int width() {
@@ -114,7 +135,7 @@ public final class DisplaySession implements AutoCloseable {
     }
 
     public void inject(InputPacket packet) {
-        injector.inject(packet, displayId());
+        injector.inject(packet, displayId(), config.dpi);
     }
 
     public void setBitrate(int bitrateKbps, int maxFps, boolean keyframeNow) {
@@ -151,10 +172,29 @@ public final class DisplaySession implements AutoCloseable {
     }
 
     private Thread startThread(String name, Runnable body) {
-        Thread thread = new Thread(body, name);
+        Thread thread = new Thread(() -> {
+            try {
+                body.run();
+            } catch (RuntimeException error) {
+                // An uncaught exception would end the process and with it
+                // every other window.
+                fail(name, error);
+            }
+        }, name);
         thread.setDaemon(true);
         thread.start();
         return thread;
+    }
+
+    /** End this window and tell the companion why. The server keeps running. */
+    private void fail(String part, RuntimeException error) {
+        if (!running) {
+            // The session is closing; a stopped codec throws on purpose.
+            return;
+        }
+        running = false;
+        Logs.error("display session failed in " + part, error);
+        onFailed.accept("the video encoder stopped: " + Main.describe(error));
     }
 
     private void drainLoop() {
@@ -164,13 +204,7 @@ public final class DisplaySession implements AutoCloseable {
             if (current == null) {
                 break;
             }
-            int index;
-            try {
-                index = current.codec().dequeueOutputBuffer(info, 10_000);
-            } catch (IllegalStateException error) {
-                Logs.warn("encoder stopped: " + error.getMessage());
-                break;
-            }
+            int index = current.codec().dequeueOutputBuffer(info, 10_000);
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 readCsd(current.codec().getOutputFormat());
                 continue;

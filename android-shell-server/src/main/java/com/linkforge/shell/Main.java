@@ -30,7 +30,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.Arrays;
 
 /**
  * Entry point of the UID 2000 shell server.
@@ -49,8 +48,16 @@ public final class Main {
     // 256-bit token still authenticates every connection.
     private static final int TCP_PORT = 27183;
     private static final int PROTOCOL_VERSION = 1;
+    // A local app can open loopback connections; bound the threads, the time
+    // and the memory a connection gets before it sends its ShellHello token.
+    private static final int MAX_PENDING_CLIENTS = 8;
+    private static final int MAX_SESSIONS = 32;
+    private static final int HELLO_TIMEOUT_MS = 10_000;
+    private static final int MAX_HELLO = 4096;
+    private static final ClientGate GATE = new ClientGate(MAX_PENDING_CLIENTS, MAX_SESSIONS);
 
     private static final int ERROR_AUTH = 2;
+    private static final int ERROR_BUSY = 10;
     private static final int ERROR_INTERNAL = 16;
     private static final int STATUS_OK = 1;
 
@@ -92,7 +99,7 @@ public final class Main {
             while (true) {
                 LocalSocket socket = server.accept();
                 serveClient(context, socket, token,
-                        socket.getInputStream(), socket.getOutputStream());
+                        socket.getInputStream(), socket.getOutputStream(), null, null);
             }
         } catch (IOException error) {
             // The companion app uses loopback TCP. Keep it alive even when
@@ -114,10 +121,21 @@ public final class Main {
                 Logs.info("tcp listening on 127.0.0.1:" + TCP_PORT);
                 while (true) {
                     Socket socket = server.accept();
-                    Thread client = new Thread(() -> {
+                    ClientGate.Ticket ticket = GATE.enter();
+                    if (ticket == null) {
+                        Logs.warn("too many connections without a token; refused one");
                         try {
+                            socket.close();
+                        } catch (IOException ignored) {
+                            // The socket is already gone.
+                        }
+                        continue;
+                    }
+                    Thread client = new Thread(() -> {
+                        try (ticket) {
+                            HelloDeadline input = new HelloDeadline(socket, HELLO_TIMEOUT_MS);
                             serveClient(context, socket, token,
-                                    socket.getInputStream(), socket.getOutputStream());
+                                    input, socket.getOutputStream(), input, ticket);
                         } catch (IOException error) {
                             Logs.warn("tcp client failed: " + error.getMessage());
                         }
@@ -134,9 +152,10 @@ public final class Main {
     }
 
     private static void serveClient(Context context, Closeable socket, String token,
-                                    InputStream input, OutputStream output) {
+                                    InputStream input, OutputStream output,
+                                    HelloDeadline deadline, ClientGate.Ticket ticket) {
         try {
-            handle(context, input, output, token);
+            handle(context, socket, input, output, token, deadline, ticket);
         } catch (IOException error) {
             Logs.warn("companion disconnected: " + error.getMessage());
         } catch (Throwable error) {
@@ -150,11 +169,12 @@ public final class Main {
         }
     }
 
-    private static void handle(Context context, InputStream input, OutputStream output,
-                               String token) throws Exception {
+    private static void handle(Context context, Closeable socket, InputStream input,
+                               OutputStream output, String token, HelloDeadline deadline,
+                               ClientGate.Ticket ticket) throws Exception {
         Wire wire = new Wire(new DataInputStream(input), new DataOutputStream(output));
 
-        Wire.Frame first = wire.read();
+        Wire.Frame first = wire.read(MAX_HELLO);
         if (first.type != Wire.SHELL_MESSAGE) {
             wire.writeShellMessage(error(ERROR_AUTH, "ShellHello must be the first frame"));
             return;
@@ -169,7 +189,16 @@ public final class Main {
             wire.writeShellMessage(error(ERROR_AUTH, "token rejected"));
             return;
         }
+        if (ticket != null && !ticket.authenticate()) {
+            Logs.warn("too many open Pro windows; refused one");
+            wire.writeShellMessage(error(ERROR_BUSY,
+                    "too many Pro windows are open, close one and try again"));
+            return;
+        }
         wire.writeShellMessage(helloAck());
+        if (deadline != null) {
+            deadline.lift();
+        }
 
         // The clipboard service also checks the package owner uid.
         Context displayContext = context.createPackageContext("com.android.shell", 0);
@@ -187,7 +216,6 @@ public final class Main {
         DisplayManager displayManager =
                 (DisplayManager) displayContext.getSystemService(Context.DISPLAY_SERVICE);
         DisplaySession session = null;
-        Thread clipboardThread = startClipboardThread(wire, clipboard);
         try {
             while (true) {
                 Wire.Frame frame = wire.read();
@@ -211,13 +239,14 @@ public final class Main {
                         case Proto.Fields.KEY_INPUT:
                             KeyInput key = parseKey(reader.readBytes());
                             if (session != null && key != null) {
-                                injector.injectKey(key.keycode, key.down, session.displayId());
+                                injector.injectKey(key.keycode, key.down, key.metaState,
+                                        session.keyDisplayId());
                             }
                             break;
                         case Proto.Fields.TEXT_INPUT:
                             TextInput text = parseText(reader.readBytes());
                             if (session != null && text != null) {
-                                injector.injectText(text.text, session.displayId());
+                                injector.injectText(text.text, session.keyDisplayId());
                             }
                             break;
                         case Proto.Fields.SCREEN_POWER:
@@ -247,15 +276,20 @@ public final class Main {
                             // The shell package owns uid 2000: Android 14+
                             // checks this for startActivity on a display.
                             session = new DisplaySession(
-                                    displayContext, config, wire, displayManager, injector);
+                                    displayContext, config, wire, displayManager, injector,
+                                    reason -> endClient(wire, socket, reason));
                             try {
                                 session.start();
                                 wire.writeShellMessage(createDisplayResponse(request.sessionId,
                                         session, request.codec));
-                            } catch (IOException error) {
+                            } catch (IOException | RuntimeException error) {
+                                // The codec and the display report a refused
+                                // size or a used-up limit with unchecked
+                                // exceptions.
+                                Logs.error("cannot start the display", error);
                                 session.close();
                                 session = null;
-                                wire.writeShellMessage(error(ERROR_INTERNAL, error.getMessage()));
+                                wire.writeShellMessage(error(ERROR_INTERNAL, describe(error)));
                             }
                             break;
                         case Proto.Fields.SET_BITRATE:
@@ -297,37 +331,28 @@ public final class Main {
             if (session != null) {
                 session.close();
             }
-            clipboardThread.interrupt();
         }
     }
 
-    private static Thread startClipboardThread(Wire wire, ClipboardBridge clipboard) {
-        Thread thread = new Thread(() -> {
-            byte[] last = null;
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
-                    Thread.sleep(500);
-                } catch (InterruptedException error) {
-                    return;
-                }
-                if (clipboard.isUnavailable()) {
-                    // The phone app sends its clipboard on demand instead.
-                    return;
-                }
-                byte[] event = clipboard.readEvent();
-                if (event != null && !Arrays.equals(event, last)) {
-                    last = event;
-                    try {
-                        wire.writeClipboard(event);
-                    } catch (IOException error) {
-                        return;
-                    }
-                }
-            }
-        }, "lf-clipboard");
-        thread.setDaemon(true);
-        thread.start();
-        return thread;
+    /** Send the reason a window broke, then close its connection. */
+    private static void endClient(Wire wire, Closeable socket, String reason) {
+        try {
+            wire.writeShellMessage(error(ERROR_INTERNAL, reason));
+        } catch (IOException error) {
+            Logs.warn("cannot send the reason: " + error.getMessage());
+        }
+        try {
+            // The reader of this connection stops and closes the session.
+            socket.close();
+        } catch (IOException ignored) {
+            // The socket is already gone.
+        }
+    }
+
+    /** The message of an exception, or its type when it has none. */
+    static String describe(Exception error) {
+        String message = error.getMessage();
+        return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
     }
 
     private static byte[] helloAck() {

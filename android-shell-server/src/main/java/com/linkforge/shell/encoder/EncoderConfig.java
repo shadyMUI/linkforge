@@ -19,13 +19,21 @@ public final class EncoderConfig {
                          int fps, int bitrateKbps, boolean hevc, boolean launchApp) {
         this.sessionId = sessionId;
         this.appPackage = appPackage == null ? "" : appPackage;
-        this.width = Math.max(2, width);
-        this.height = Math.max(2, height);
+        this.width = alignUp(width);
+        this.height = alignUp(height);
         this.dpi = dpi <= 0 ? 420 : dpi;
         this.fps = fps == 30 || fps == 60 || fps == 90 ? fps : 60;
         this.bitrateKbps = Math.max(1000, bitrateKbps);
         this.hevc = hevc;
         this.launchApp = launchApp;
+    }
+
+    /**
+     * H.264 codes blocks of 16 pixels. A display of another size gets padding
+     * that the desktop shows as a green strip, so the display grows instead.
+     */
+    static int alignUp(int value) {
+        return (Math.max(16, value) + 15) / 16 * 16;
     }
 
     public String mimeType() {

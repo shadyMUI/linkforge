@@ -17,10 +17,13 @@ Every part has version `0.1.12`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
 `versionCode` 13). Raise `versionCode` too for the next APK.
 
-Version 0.1.12 is built and not published yet; its text for GitHub is
-`docs/release-notes/0.1.12.md`. The last published release is 0.1.11. It has the
-Windows installer, the Android APK and `linkforge-shell.dex`. The Linux packages
-come from the Linux packages workflow and are not attached to that release.
+The last published release is 0.1.12 (pre-release); its text is
+`docs/release-notes/0.1.12.md`. It has the Windows installer, the Android APK and
+`linkforge-shell.dex`. The Linux packages come from the Linux packages workflow and are not attached to that release.
+
+For the next release: publish the APK, the dex and the installer together, then
+change the version, the links, the sizes and the hashes in `README.md` and
+`site/index.html`, not before: the Pages workflow downloads the released files.
 
 ## Updates from GitHub
 
@@ -324,9 +327,6 @@ phone, SMS and calls (no SIM), an Android emulator, Linux.
 
 ## Missing before a public release
 
-- Publishing 0.1.12. After that, change the version, the links, the sizes and
-  the hashes in `README.md` and `site/index.html`, not before. The APK,
-  the dex and the installer must go out together.
 - Device verification on a Linux PC and on Android 11-16 phones.
 - The update from GitHub on both apps, which needs a newer release to run.
 - Code signing for the Windows bundle and the APK.

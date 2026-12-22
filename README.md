@@ -13,15 +13,15 @@ below marks what compiles and passes its tests but has not run on the phone.
 ## Install
 
 Download the files from the
-[0.1.11 release](https://github.com/shadyMUI/linkforge/releases/tag/v0.1.11):
+[0.1.12 release](https://github.com/shadyMUI/linkforge/releases/tag/v0.1.12):
 
 | File | For |
 |---|---|
-| `LinkForge_0.1.11_x64-setup.exe` | Windows |
-| `LinkForge_0.1.11_android.apk` | Android phone |
+| `LinkForge_0.1.12_x64-setup.exe` | Windows |
+| `LinkForge_0.1.12_android.apk` | Android phone |
 | `linkforge-shell.dex` | Pro Mode shell server (`enable-pro --dex`) |
 
-The 0.1.11 release has the Windows installer, the Android APK and the Pro
+The 0.1.12 release has the Windows installer, the Android APK and the Pro
 Mode dex. Linux packages are built separately by the Linux packages workflow
 (see `docs/RELEASE.md`).
 

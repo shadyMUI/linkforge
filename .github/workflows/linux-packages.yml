@@ -52,14 +52,22 @@ jobs:
 
       # Release files do not count towards the small storage of Actions.
       - name: Add the packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          gh release upload "$RELEASE" --clobber \
+            target/release/bundle/deb/*.deb \
+            target/release/bundle/appimage/*.AppImage
+
+      # Also after a failed try: the screenshots and logs show what went wrong.
+      - name: Add the check results to the release
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
         run: |
-          shopt -s nullglob
-          tar -czf linux-check.tar.gz -C target smoke || true
-          gh release upload "$RELEASE" --clobber \
-            target/release/bundle/deb/*.deb \
-            target/release/bundle/appimage/*.AppImage \
-            linux-check.tar.gz
+          if [ -d target/smoke ]; then
+            tar -czf linux-check.tar.gz -C target smoke
+            gh release upload "$RELEASE" --clobber linux-check.tar.gz
+          fi

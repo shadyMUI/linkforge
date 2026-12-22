@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.linkforge.app.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.linkforge_core.LinkException
 import uniffi.linkforge_core.PcScreenInfo
 import uniffi.linkforge_core.SessionHandle
@@ -73,11 +75,18 @@ class PcRemoteController(context: Context) {
 
     private sealed interface Command {
         data class Start(val handle: SessionHandle) : Command
-        data class Stop(val handle: SessionHandle, val restart: Boolean) : Command
+
+        /** [sent] completes when the input queued before the stop went out. */
+        data class Stop(
+            val handle: SessionHandle,
+            val restart: Boolean,
+            val sent: CompletableDeferred<Unit>,
+        ) : Command
     }
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
-    private val inputs = Channel<suspend (SessionHandle) -> Unit>(Channel.UNLIMITED)
+    private val inputs = PcInputQueue<suspend (SessionHandle) -> Unit>(INPUT_QUEUE)
+    private val held = PcHeldInput()
 
     init {
         scope.launch {
@@ -95,7 +104,8 @@ class PcRemoteController(context: Context) {
             }
         }
         scope.launch {
-            for (action in inputs) {
+            while (isActive) {
+                val action = inputs.take()
                 val handle = session ?: continue
                 try {
                     action(handle)
@@ -120,6 +130,8 @@ class PcRemoteController(context: Context) {
         supported = false
         wanted = false
         streamOpen = false
+        held.clear()
+        inputs.clear()
         frameJob?.cancel()
         frameJob = null
         _frame.value = null
@@ -145,7 +157,7 @@ class PcRemoteController(context: Context) {
         val handle = session ?: return
         // Leave Streaming now, so a quick start() (for example a screen
         // rotation: stop then start) is queued after this stop and runs again.
-        commands.trySend(Command.Stop(handle, restart = false))
+        commands.trySend(Command.Stop(handle, restart = false, sent = releaseHeld()))
     }
 
     /** Close and open the stream again after an error. */
@@ -153,21 +165,65 @@ class PcRemoteController(context: Context) {
         val handle = session ?: return
         wanted = true
         _state.value = PcRemoteState.Starting
-        commands.trySend(Command.Stop(handle, restart = true))
+        commands.trySend(Command.Stop(handle, restart = true, sent = releaseHeld()))
     }
 
-    fun pointerMove(x: Float, y: Float) = enqueue { it.sendPcPointerMove(x, y) }
-
-    fun pointerButton(x: Float, y: Float, button: Int, down: Boolean) = enqueue {
-        it.sendPcPointerButton(x, y, button.toUInt(), down)
+    fun pointerMove(x: Float, y: Float) {
+        if (_state.value is PcRemoteState.Streaming) {
+            held.moved(x, y)
+            inputs.add({ it.sendPcPointerMove(x, y) }, isMove = true)
+        }
     }
+
+    fun pointerButton(x: Float, y: Float, button: Int, down: Boolean) {
+        if (down) {
+            if (_state.value is PcRemoteState.Streaming) {
+                held.buttonDown(button, x, y)
+                sendButton(x, y, button, true)
+            }
+        } else if (held.buttonUp(button)) {
+            // The stream may have ended meanwhile; the PC still needs this.
+            sendButton(x, y, button, false)
+        }
+    }
+
+    private fun sendButton(x: Float, y: Float, button: Int, down: Boolean) =
+        inputs.add({ it.sendPcPointerButton(x, y, button.toUInt(), down) }, isMove = false)
 
     fun wheel(x: Float, y: Float, notches: Float) = enqueue {
         it.sendPcWheel(x, y, notches)
     }
 
-    fun key(name: String, down: Boolean, modifiers: Int = 0) = enqueue {
-        it.sendPcKey(name, down, modifiers.toUInt())
+    fun key(name: String, down: Boolean, modifiers: Int = 0) {
+        if (down) {
+            if (_state.value is PcRemoteState.Streaming) {
+                held.keyDown(name, modifiers)
+                sendKey(name, true, modifiers)
+            }
+        } else if (held.keyUp(name)) {
+            sendKey(name, false, modifiers)
+        }
+    }
+
+    private fun sendKey(name: String, down: Boolean, modifiers: Int) =
+        inputs.add({ it.sendPcKey(name, down, modifiers.toUInt()) }, isMove = false)
+
+    /**
+     * Release every button and key the phone still holds on the PC. The result
+     * completes when all input queued until now was sent.
+     */
+    private fun releaseHeld(): CompletableDeferred<Unit> {
+        inputs.dropMoves()
+        val (buttons, keys) = held.takeAll()
+        for (item in buttons) {
+            sendButton(item.x, item.y, item.button, false)
+        }
+        for (item in keys) {
+            sendKey(item.name, false, item.modifiers)
+        }
+        val sent = CompletableDeferred<Unit>()
+        inputs.add({ sent.complete(Unit) }, isMove = false)
+        return sent
     }
 
     fun text(value: String) = enqueue { it.sendPcText(value) }
@@ -178,7 +234,7 @@ class PcRemoteController(context: Context) {
         if (_state.value !is PcRemoteState.Streaming) {
             return
         }
-        inputs.trySend(action)
+        inputs.add(action, isMove = false)
     }
 
     private suspend fun beginStream(handle: SessionHandle) {
@@ -224,6 +280,8 @@ class PcRemoteController(context: Context) {
             }
             return
         }
+        // Releases must reach the PC before it closes the stream.
+        withTimeoutOrNull(RELEASE_WAIT_MS) { command.sent.await() }
         if (command.restart) {
             beginStream(command.handle)
             return
@@ -292,5 +350,7 @@ class PcRemoteController(context: Context) {
         const val QUALITY = 65
         const val MAX_FPS = 12
         const val FRAME_WAIT_MS = 1000u
+        const val INPUT_QUEUE = 128
+        const val RELEASE_WAIT_MS = 1_000L
     }
 }

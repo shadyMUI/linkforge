@@ -3,6 +3,7 @@ package com.linkforge.app.pro
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.SecureRandom
@@ -16,6 +17,9 @@ object ProShell {
     private const val TYPE_MESSAGE = 0x01
     private const val FIELD_HELLO = 1
     private const val FIELD_HELLO_ACK = 2
+    private const val FIELD_ERROR = 10
+    private const val ERROR_AUTH = 2L
+    private const val ERROR_BUSY = 10L
 
     fun isValidToken(token: String?): Boolean =
         token != null &&
@@ -29,14 +33,34 @@ object ProShell {
         return bytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     }
 
-    /** True when a shell server answers on loopback TCP with this token. */
-    fun probe(token: String): Boolean {
+    /** What a shell server on loopback TCP says to a token. */
+    enum class Probe {
+        /** The server accepts the token; it may have too many open windows. */
+        Alive,
+
+        /** The server runs with another token. */
+        Rejected,
+
+        /** No server listens on the port. */
+        NotListening,
+
+        /** The connection closed or took too long: this proves nothing. */
+        Unclear,
+        ;
+
+        /** True when the token can never work again. */
+        val tokenIsDead: Boolean
+            get() = this == Rejected || this == NotListening
+    }
+
+    /** Ask the shell server on loopback TCP about this token. */
+    fun probe(token: String, port: Int = PORT): Probe {
         if (!isValidToken(token)) {
-            return false
+            return Probe.Rejected
         }
         return try {
             Socket().use { socket ->
-                socket.connect(InetSocketAddress("127.0.0.1", PORT), CONNECT_TIMEOUT_MS)
+                socket.connect(InetSocketAddress("127.0.0.1", port), CONNECT_TIMEOUT_MS)
                 socket.soTimeout = CONNECT_TIMEOUT_MS
                 val out = DataOutputStream(socket.getOutputStream())
                 val input = DataInputStream(socket.getInputStream())
@@ -52,35 +76,61 @@ object ProShell {
 
                 val replyLength = readIntLe(input)
                 if (replyLength < 1 || replyLength > MAX_BODY) {
-                    return false
+                    return Probe.Unclear
                 }
                 val type = input.readUnsignedByte()
                 val reply = ByteArray(replyLength - 1)
                 input.readFully(reply)
                 if (type != TYPE_MESSAGE) {
-                    return false
+                    return Probe.Unclear
                 }
-                val outer = Reader(reply)
-                while (outer.hasMore()) {
-                    when (outer.nextTag()) {
-                        FIELD_HELLO_ACK -> {
-                            val inner = Reader(outer.readBytes())
-                            while (inner.hasMore()) {
-                                if (inner.nextTag() == 1) {
-                                    return inner.readVarint() != 0L
-                                }
-                                inner.skip()
-                            }
-                            return false
-                        }
-                        else -> outer.skip()
-                    }
-                }
-                false
+                parseReply(reply)
             }
+        } catch (_: ConnectException) {
+            Probe.NotListening
         } catch (_: Exception) {
-            false
+            Probe.Unclear
         }
+    }
+
+    /** Read the `ShellMessage` that answers a hello. */
+    private fun parseReply(reply: ByteArray): Probe {
+        val outer = Reader(reply)
+        while (outer.hasMore()) {
+            when (outer.nextTag()) {
+                FIELD_HELLO_ACK ->
+                    return if (varintIn(outer.readBytes(), 1) != 0L) Probe.Alive else Probe.Rejected
+                FIELD_ERROR -> {
+                    val status = Reader(outer.readBytes())
+                    while (status.hasMore()) {
+                        if (status.nextTag() == 1) {
+                            return when (varintIn(status.readBytes(), 1)) {
+                                ERROR_AUTH -> Probe.Rejected
+                                // The server checks the token before the limit.
+                                ERROR_BUSY -> Probe.Alive
+                                else -> Probe.Unclear
+                            }
+                        }
+                        status.skip()
+                    }
+                    return Probe.Unclear
+                }
+                else -> outer.skip()
+            }
+        }
+        return Probe.Unclear
+    }
+
+    /** The number in one field of a message, or 0 when it is missing. */
+    private fun varintIn(message: ByteArray, field: Int): Long {
+        val reader = Reader(message)
+        while (reader.hasMore()) {
+            if (reader.nextTag() == field) {
+                return reader.readVarint()
+            }
+            reader.skip()
+        }
+        return 0L
     }
 
     private fun helloBody(token: String): ByteArray = ByteArrayOutputStream().apply {

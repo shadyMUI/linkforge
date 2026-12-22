@@ -49,6 +49,10 @@ class ProMirror(
     @Volatile
     private var running = true
 
+    /** Reason passed to [stop], handed to `onStopped` when the loop ends. */
+    @Volatile
+    private var stopReason: String? = null
+
     @Volatile
     private var socket: Socket? = null
 
@@ -77,6 +81,7 @@ class ProMirror(
         if (!running) {
             return
         }
+        stopReason = reason
         running = false
         stream?.finish()
         try {
@@ -119,8 +124,13 @@ class ProMirror(
         }
     }
 
-    /** Send one touch gesture in encoder pixels. */
-    fun touch(tag: Int, action: Int, points: List<TouchPoint>, eventTimeMs: Long) {
+    /**
+     * Send one touch gesture in encoder pixels.
+     *
+     * The desktop's event time runs on another clock, so the packet carries
+     * the phone's uptime. The shell server keeps its own times.
+     */
+    fun touch(tag: Int, action: Int, points: List<TouchPoint>) {
         val out = output ?: return
         if (points.isEmpty() || points.size > MAX_POINTERS) {
             return
@@ -130,7 +140,6 @@ class ProMirror(
             downTimeMs = now
         }
         val down = if (downTimeMs == 0) now else downTimeMs
-        val event = if (eventTimeMs > 0) eventTimeMs.toInt() else now
         val buffer = ByteBuffer
             .allocate(PACKET_HEADER + points.size * POINTER_SIZE)
             .order(ByteOrder.LITTLE_ENDIAN)
@@ -141,7 +150,7 @@ class ProMirror(
         buffer.put(points.size.toByte())
         buffer.put(0.toByte())
         buffer.putInt(down)
-        buffer.putInt(event)
+        buffer.putInt(now)
         for (point in points) {
             buffer.putInt(point.id)
             buffer.putFloat(point.x)
@@ -160,11 +169,10 @@ class ProMirror(
     }
 
     /** Send one wheel step in encoder pixels. */
-    fun scroll(tag: Int, x: Float, y: Float, dx: Float, dy: Float, eventTimeMs: Long) {
+    fun scroll(tag: Int, x: Float, y: Float, dx: Float, dy: Float) {
         val out = output ?: return
         val now = SystemClock.uptimeMillis().toInt()
         val down = if (downTimeMs == 0) now else downTimeMs
-        val event = if (eventTimeMs > 0) eventTimeMs.toInt() else now
         val buffer = ByteBuffer.allocate(PACKET_HEADER + POINTER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
         buffer.putShort((seqCounter.incrementAndGet() and 0xFFFF).toShort())
         buffer.putShort(tag.toShort())
@@ -173,7 +181,7 @@ class ProMirror(
         buffer.put(1.toByte())
         buffer.put(0.toByte())
         buffer.putInt(down)
-        buffer.putInt(event)
+        buffer.putInt(now)
         buffer.putInt(0)
         buffer.putFloat(x)
         buffer.putFloat(y)
@@ -356,7 +364,7 @@ class ProMirror(
             } catch (error: Exception) {
                 Log.d(TAG, "pro socket close failed", error)
             }
-            onStopped(reason)
+            onStopped(stopReason ?: reason)
         }
     }
 
@@ -492,8 +500,8 @@ class ProMirror(
         if (body.size < 16) {
             throw IllegalStateException("truncated video config")
         }
-        // The encoder pads the coded size to a multiple of 16; the desktop's
-        // decoder media type must match the SPS, not the visible size.
+        // A shell server older than this app may announce a size that is not a
+        // multiple of 16, but the decoder of the desktop must get the coded one.
         val width = alignUp(u16Le(body, 2))
         val height = alignUp(u16Le(body, 4))
         val fps = body[6].toInt() and 0xFF

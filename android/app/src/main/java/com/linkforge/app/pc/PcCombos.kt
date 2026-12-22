@@ -37,7 +37,7 @@ object PcCombos {
         PcCombo(R.string.combo_task_manager, "Ctrl+Shift+Esc", "ctrl+shift+esc"),
         PcCombo(R.string.combo_context_menu, "Shift+F10", "shift+f10"),
         PcCombo(R.string.combo_refresh, "F5", "f5"),
-        PcCombo(R.string.combo_screenshot, "Stampa", "printscreen"),
+        PcCombo(R.string.combo_screenshot, "PrtSc", "printscreen"),
         PcCombo(R.string.combo_escape, "Esc", "escape"),
     )
 }

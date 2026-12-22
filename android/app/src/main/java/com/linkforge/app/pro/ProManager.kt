@@ -10,7 +10,9 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.StringRes
 import com.linkforge.app.BuildConfig
+import com.linkforge.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,14 +73,29 @@ class ProManager(context: Context) {
 
     private var watchdog: Runnable? = null
 
+    private val guard = StartGuard()
+
+    /** One UserService connection; callbacks of an older one are ignored. */
+    private class Binding(val args: Shizuku.UserServiceArgs, val connection: ServiceConnection)
+
+    private val bindLock = Any()
+    private var bound: Binding? = null
+
     init {
-        Shizuku.addBinderReceivedListenerSticky { refresh() }
-        Shizuku.addBinderDeadListener { refresh() }
+        Shizuku.addBinderReceivedListenerSticky {
+            guard.onShizukuReady()
+            refresh()
+        }
+        Shizuku.addBinderDeadListener {
+            guard.onShizukuLost()
+            refresh()
+        }
         Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode != REQUEST_CODE) {
                 return@addRequestPermissionResultListener
             }
             if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                guard.reset()
                 startShell()
             } else {
                 _state.value = ProState(ProStatus.Denied)
@@ -95,11 +112,21 @@ class ProManager(context: Context) {
             }
             val stored = prefs.getString(KEY_TOKEN, null)
             if (stored != null && ProShell.isValidToken(stored)) {
-                if (ProShell.probe(stored)) {
+                val probe = probeStored(stored)
+                if (starting.get()) {
+                    return@launch
+                }
+                if (probe == ProShell.Probe.Alive) {
+                    guard.reset()
                     _state.value = ProState(ProStatus.Active)
                     return@launch
                 }
-                prefs.edit().remove(KEY_TOKEN).apply()
+                if (!probe.tokenIsDead) {
+                    // Something answers but not clearly. A second server cannot
+                    // start on this port, so keep the token and the state.
+                    return@launch
+                }
+                dropToken(stored)
                 onTokenChanged?.invoke(null)
             }
             if (!shizukuReady()) {
@@ -109,7 +136,7 @@ class ProManager(context: Context) {
                 return@launch
             }
             if (Shizuku.isPreV11()) {
-                _state.value = ProState(ProStatus.Failed, "Shizuku 11 or newer is required.")
+                _state.value = failed(R.string.pro_error_old_shizuku)
                 return@launch
             }
             val granted = try {
@@ -117,10 +144,22 @@ class ProManager(context: Context) {
             } catch (_: Exception) {
                 false
             }
+            if (granted && !guard.mayAutoStart()) {
+                // The last start failed. Keep its message until the user tries
+                // again or Shizuku comes back.
+                if (_state.value.status != ProStatus.Failed) {
+                    _state.value = ProState(ProStatus.Idle)
+                }
+                return@launch
+            }
             if (granted && prefs.getBoolean(KEY_AUTO, false)) {
                 // The user already turned Pro Mode on before. Start it again
                 // when Shizuku comes back after a restart.
-                mainHandler.post { startShell() }
+                mainHandler.post {
+                    if (guard.mayAutoStart()) {
+                        startShell()
+                    }
+                }
                 return@launch
             }
             _state.value = ProState(
@@ -131,7 +170,14 @@ class ProManager(context: Context) {
 
     /** Ask Shizuku for permission, then start the shell server. */
     fun activate() {
+        guard.reset()
         scope.launch {
+            val stored = prefs.getString(KEY_TOKEN, null)
+            if (stored != null && probeStored(stored) == ProShell.Probe.Alive) {
+                // The server already runs; a second start would end it.
+                _state.value = ProState(ProStatus.Active)
+                return@launch
+            }
             if (!shizukuReady()) {
                 _state.value = ProState(
                     if (shizukuInstalled()) ProStatus.NotRunning else ProStatus.Missing,
@@ -139,7 +185,7 @@ class ProManager(context: Context) {
                 return@launch
             }
             if (Shizuku.isPreV11()) {
-                _state.value = ProState(ProStatus.Failed, "Shizuku 11 or newer is required.")
+                _state.value = failed(R.string.pro_error_old_shizuku)
                 return@launch
             }
             val granted = try {
@@ -153,7 +199,8 @@ class ProManager(context: Context) {
                     try {
                         Shizuku.requestPermission(REQUEST_CODE)
                     } catch (error: Exception) {
-                        fail(error.message ?: "Shizuku permission request failed.")
+                        Log.w(TAG, "Shizuku permission request failed", error)
+                        _state.value = failed(R.string.pro_error_permission)
                     }
                 }
                 return@launch
@@ -189,11 +236,31 @@ class ProManager(context: Context) {
         if (!ProShell.isValidToken(token)) {
             return null
         }
-        if (ProShell.probe(token)) {
+        if (!probeStored(token).tokenIsDead) {
             return token
         }
-        prefs.edit().remove(KEY_TOKEN).apply()
+        dropToken(token)
         return null
+    }
+
+    /** Probe a token, again after a short pause when the answer is unclear. */
+    private suspend fun probeStored(token: String): ProShell.Probe {
+        var result = ProShell.probe(token)
+        for (attempt in 1 until PROBE_TRIES) {
+            if (result != ProShell.Probe.Unclear) {
+                break
+            }
+            delay(PROBE_PAUSE_MS)
+            result = ProShell.probe(token)
+        }
+        return result
+    }
+
+    /** Forget a dead token, but never one that a start stored meanwhile. */
+    private fun dropToken(token: String) {
+        if (prefs.getString(KEY_TOKEN, null) == token) {
+            prefs.edit().remove(KEY_TOKEN).apply()
+        }
     }
 
     private fun startShell() {
@@ -211,28 +278,47 @@ class ProManager(context: Context) {
             .debuggable(BuildConfig.DEBUG)
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                if (service == null) {
-                    fail("Shizuku returned no service.")
+                // Shizuku can also call the connection of an earlier try.
+                if (!isCurrent(this)) {
                     return
                 }
+                if (service == null) {
+                    fail(this, R.string.pro_error_service)
+                    return
+                }
+                val connection = this
                 scope.launch {
                     try {
                         val shell = IProShellService.Stub.asInterface(service)
-                        val error = shell.start(token)
-                        if (error.isNotEmpty()) {
-                            fail(error)
+                        if (!isCurrent(connection)) {
                             return@launch
                         }
-                        var alive = false
+                        val error = shell.start(token)
+                        if (error.isNotEmpty()) {
+                            Log.w(TAG, "shell server refused to start: $error")
+                            fail(connection, startError(error))
+                            return@launch
+                        }
+                        var probe = ProShell.Probe.NotListening
                         for (attempt in 0 until 24) {
-                            if (ProShell.probe(token)) {
-                                alive = true
+                            probe = ProShell.probe(token)
+                            if (probe == ProShell.Probe.Alive) {
                                 break
                             }
                             delay(250)
                         }
-                        if (!alive) {
-                            fail("The Pro Mode shell server did not start.")
+                        if (probe != ProShell.Probe.Alive) {
+                            fail(
+                                connection,
+                                if (probe == ProShell.Probe.Rejected) {
+                                    R.string.pro_error_port
+                                } else {
+                                    R.string.pro_error_no_start
+                                },
+                            )
+                            return@launch
+                        }
+                        if (!isCurrent(connection)) {
                             return@launch
                         }
                         prefs.edit()
@@ -240,42 +326,81 @@ class ProManager(context: Context) {
                             .putBoolean(KEY_AUTO, true)
                             .apply()
                         clearWatchdog()
+                        guard.reset()
                         starting.set(false)
                         _state.value = ProState(ProStatus.Active)
                         onTokenChanged?.invoke(token)
                     } catch (error: Exception) {
-                        fail(error.message ?: "Shizuku could not start Pro Mode.")
+                        Log.w(TAG, "shell server start failed", error)
+                        fail(connection, R.string.pro_error_service)
                     }
                 }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
                 if (starting.get()) {
-                    fail("Shizuku disconnected.")
-                } else {
+                    fail(this, R.string.pro_error_disconnected)
+                } else if (release(this) != null) {
                     refresh()
                 }
             }
         }
+        synchronized(bindLock) { bound = Binding(args, connection) }
         try {
             Shizuku.bindUserService(args, connection)
         } catch (error: Exception) {
-            fail(error.message ?: "Shizuku could not bind the service.")
+            Log.w(TAG, "Shizuku bind failed", error)
+            fail(connection, R.string.pro_error_service)
             return
         }
         val timer = Runnable {
             if (starting.get()) {
-                fail("Shizuku did not answer.")
+                fail(connection, R.string.pro_error_no_answer)
             }
         }
         watchdog = timer
         mainHandler.postDelayed(timer, 15_000)
     }
 
-    private fun fail(message: String) {
+    /**
+     * End the start that uses [connection]. The failure stays until the user
+     * tries again or Shizuku comes back; see [StartGuard].
+     */
+    private fun fail(connection: ServiceConnection, @StringRes message: Int) {
+        // Release first: removing the service calls onServiceDisconnected.
+        val binding = release(connection) ?: return
+        guard.onFailed()
         clearWatchdog()
+        unbind(binding)
+        _state.value = failed(message)
         starting.set(false)
-        _state.value = ProState(ProStatus.Failed, message)
+    }
+
+    private fun failed(@StringRes message: Int): ProState =
+        ProState(ProStatus.Failed, appContext.getString(message))
+
+    @StringRes
+    private fun startError(code: String): Int = when (code) {
+        ProShellService.ERROR_RUNNING -> R.string.pro_error_running
+        ProShellService.ERROR_OLD_SHIZUKU -> R.string.pro_error_old_shizuku
+        else -> R.string.pro_error_service
+    }
+
+    private fun isCurrent(connection: ServiceConnection): Boolean =
+        synchronized(bindLock) { bound?.connection === connection }
+
+    /** Give up [connection]; null when it is not the current one. */
+    private fun release(connection: ServiceConnection): Binding? = synchronized(bindLock) {
+        bound?.takeIf { it.connection === connection }?.also { bound = null }
+    }
+
+    /** Remove the UserService after a failed start, so it does not leak. */
+    private fun unbind(binding: Binding) {
+        try {
+            Shizuku.unbindUserService(binding.args, binding.connection, true)
+        } catch (error: Exception) {
+            Log.d(TAG, "Shizuku unbind failed", error)
+        }
     }
 
     private fun clearWatchdog() {
@@ -301,6 +426,8 @@ class ProManager(context: Context) {
         const val KEY_TOKEN = "shell_token"
         const val KEY_AUTO = "auto_start"
         const val REQUEST_CODE = 4201
+        const val PROBE_TRIES = 3
+        const val PROBE_PAUSE_MS = 500L
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         const val SHIZUKU_URL = "https://shizuku.rikka.app/download/"
     }

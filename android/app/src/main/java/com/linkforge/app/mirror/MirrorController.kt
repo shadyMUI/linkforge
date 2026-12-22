@@ -10,6 +10,7 @@ import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
@@ -19,6 +20,7 @@ import com.linkforge.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,10 +57,14 @@ class MirrorController(context: Context) {
         val session: SessionHandle,
         val msgId: UInt,
         val request: DisplayRequest,
-    )
+        val receivedAtMs: Long = SystemClock.elapsedRealtime(),
+    ) {
+        /** Time until the desktop is about to give up; negative when late. */
+        fun remainingMs(): Long =
+            receivedAtMs + REQUEST_LIFETIME_MS - SystemClock.elapsedRealtime()
+    }
 
-    @Volatile
-    private var pending: Pending? = null
+    private val pending = RequestSlot<Pending>()
 
     @Volatile
     private var encoder: ScreenEncoder? = null
@@ -176,11 +182,23 @@ class MirrorController(context: Context) {
         }
         // Base Mode runs one full-screen capture at a time; Pro windows stay.
         stopBase("a new display session replaced this one")
-        pending?.let { refuse(it, "a newer request replaced this one") }
-        pending = Pending(session, msgId, request)
         Log.i(TAG, "display requested: ${request.maxFps} fps, ${request.bitrateKbps} kbit/s")
+        askForConsent(Pending(session, msgId, request))
+    }
+
+    /** Ask the user to share the screen, until the desktop stops waiting. */
+    private fun askForConsent(request: Pending) {
+        pending.put(request)?.let { refuse(it, "a newer request replaced this one") }
         showConsentNotification()
         startConsentActivity()
+        scope.launch {
+            delay(request.remainingMs().coerceAtLeast(0L))
+            if (pending.remove(request)) {
+                Log.i(TAG, "display request expired without an answer")
+                cancelConsentNotification()
+                refuse(request, EXPIRED)
+            }
+        }
     }
 
     private fun startConsentActivity() {
@@ -198,8 +216,7 @@ class MirrorController(context: Context) {
     /** The user refused the Base consent, or the dialog was closed. */
     fun onConsentDenied() {
         cancelConsentNotification()
-        val request = pending ?: return
-        pending = null
+        val request = pending.take() ?: return
         refuse(request, "Screen capture was not allowed on the phone.")
     }
 
@@ -209,8 +226,13 @@ class MirrorController(context: Context) {
      */
     fun startCapture(resultCode: Int, data: Intent): Boolean {
         cancelConsentNotification()
-        val request = pending ?: return false
-        pending = null
+        val request = pending.take() ?: return false
+        if (request.remainingMs() <= 0) {
+            // The timer can be late while the phone sleeps. No window waits
+            // for this capture any more.
+            refuse(request, EXPIRED)
+            return false
+        }
         val manager = appContext.getSystemService(MediaProjectionManager::class.java)
         val projection = manager.getMediaProjection(resultCode, data)
         if (projection == null) {
@@ -303,7 +325,10 @@ class MirrorController(context: Context) {
         height: Int,
         fps: Int,
     ) {
-        unreplied.remove(sessionId)
+        if (unreplied.remove(sessionId) == null) {
+            // stop() already refused this request.
+            return
+        }
         val metrics = realMetrics()
         val encoderWidth = if (width > 0) width else metrics.widthPixels
         val encoderHeight = if (height > 0) height else metrics.heightPixels
@@ -340,11 +365,8 @@ class MirrorController(context: Context) {
             if (failed.request.appPackage.isEmpty()) {
                 // A full-screen Pro attempt that failed before the reply falls
                 // back to Android's consent dialog. App windows never fall back.
-                pending?.let { refuse(it, "a newer request replaced this one") }
-                pending = failed
                 Log.i(TAG, "Pro path failed; falling back to Base Mode consent")
-                showConsentNotification()
-                startConsentActivity()
+                askForConsent(failed)
             } else {
                 refuse(failed, "The app window could not start: $reason")
             }
@@ -486,6 +508,9 @@ class MirrorController(context: Context) {
             }
         }
         current.stop(reason)
+        // A Pro window may keep the capture state active: the black overlay
+        // belongs to Base and must go with it.
+        baseOverlayReset?.invoke()
         updateActive()
     }
 
@@ -495,21 +520,25 @@ class MirrorController(context: Context) {
         val pros = proMirrors.values.toList()
         proMirrors.clear()
         proByTag.clear()
-        unreplied.clear()
+        // The desktop waits for these answers and opens no other window
+        // meanwhile.
+        for (sessionId in unreplied.keys) {
+            unreplied.remove(sessionId)?.let { refuse(it, reason) }
+        }
         for (pro in pros) {
             pro.stop(reason)
         }
-        val request = pending
-        pending = null
-        if (request != null) {
-            refuse(request, reason)
+        pending.take()?.let {
+            cancelConsentNotification()
+            refuse(it, reason)
         }
         updateActive()
     }
 
     /** The control session closed: drop everything tied to it. */
     fun onSessionClosed() {
-        pending = null
+        pending.take()
+        unreplied.clear()
         cancelConsentNotification()
         stop("the session ended")
     }
@@ -530,6 +559,7 @@ class MirrorController(context: Context) {
         baseSessionId = null
         baseTag = null
         baseScreenOff = false
+        baseOverlayReset?.invoke()
         updateActive()
     }
 
@@ -657,6 +687,10 @@ class MirrorController(context: Context) {
         const val TAG = "LinkForgeMirror"
         const val CHANNEL_ID = "linkforge_mirror_request"
         const val NOTIFICATION_ID = 42
+
+        /** A little less than the 60 s that the desktop waits for an answer. */
+        const val REQUEST_LIFETIME_MS = 50_000L
+        const val EXPIRED = "Screen sharing was not allowed on the phone in time."
         const val MAX_LONG_SIDE = 1920
         const val ALIGN = 16
         const val MIN_FPS = 15

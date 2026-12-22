@@ -530,7 +530,6 @@ private suspend fun AwaitPointerEventScope.trackPcGesture(
     val startSingle = first.position
     var lastSingle = first.position
     var mode = GestureMode.Undecided
-    var dragging = false
     var wheelRemainder = 0f
     var startCentroid = Offset.Zero
     var lastCentroid = Offset.Zero
@@ -543,9 +542,20 @@ private suspend fun AwaitPointerEventScope.trackPcGesture(
     fun pictureAt(point: Offset): Pair<Float, Float>? =
         PcViewMath.toPicture(point.x, point.y, fit(), view())
 
-    fun leftButton(point: Offset, down: Boolean) {
+    fun click(point: Offset) {
         val spot = pictureAt(point) ?: return
-        viewModel.pointerButton(spot.first, spot.second, 1, down)
+        viewModel.pointerButton(spot.first, spot.second, 1, true)
+        viewModel.pointerButton(spot.first, spot.second, 1, false)
+    }
+
+    // The last place of the drag on the picture. The release uses it even
+    // when the picture moved or disappeared meanwhile.
+    var dragSpot: Pair<Float, Float>? = null
+
+    fun releaseDrag() {
+        val spot = dragSpot ?: return
+        dragSpot = null
+        viewModel.pointerButton(spot.first, spot.second, 1, false)
     }
 
     fun rightButton(point: Offset) {
@@ -554,134 +564,137 @@ private suspend fun AwaitPointerEventScope.trackPcGesture(
         viewModel.pointerButton(spot.first, spot.second, 2, false)
     }
 
-    while (true) {
-        val event = awaitPointerEvent()
-        for (change in event.changes) {
-            if (change.pressed) {
-                positions[change.id] = change.position
-            } else {
-                positions.remove(change.id)
+    try {
+        while (true) {
+            val event = awaitPointerEvent()
+            for (change in event.changes) {
+                if (change.pressed) {
+                    positions[change.id] = change.position
+                } else {
+                    positions.remove(change.id)
+                }
             }
-        }
-        if (positions.isEmpty()) {
+            if (positions.isEmpty()) {
+                when (mode) {
+                    GestureMode.Undecided -> click(startSingle)
+                    GestureMode.Drag -> releaseDrag()
+                    GestureMode.TwoFinger -> if (!movedTwo) rightButton(lastCentroid)
+                    GestureMode.Pan, GestureMode.Ignored -> Unit
+                }
+                break
+            }
+            if (positions.size >= 2) {
+                if (mode != GestureMode.TwoFinger || remainingTapStart != null) {
+                    releaseDrag()
+                    val points = positions.values.toList()
+                    startCentroid = midpoint(points[0], points[1])
+                    lastCentroid = startCentroid
+                    startDistance = distance(points[0], points[1])
+                    lastDistance = startDistance
+                    movedTwo = false
+                    pinching = false
+                    wheelRemainder = 0f
+                    remainingTapStart = null
+                    mode = GestureMode.TwoFinger
+                } else {
+                    val points = positions.values.toList()
+                    val centroid = midpoint(points[0], points[1])
+                    val apart = distance(points[0], points[1])
+                    if (!pinching && startDistance > 2f &&
+                        abs(apart - startDistance) > maxOf(slop, startDistance * 0.12f)
+                    ) {
+                        pinching = true
+                    }
+                    if (pinching) {
+                        if (lastDistance > 1f && apart > 1f) {
+                            var next = PcViewMath.zoom(
+                                view(),
+                                fit(),
+                                apart / lastDistance,
+                                centroid.x,
+                                centroid.y,
+                            )
+                            val delta = centroid - lastCentroid
+                            next = PcViewMath.pan(next, fit(), delta.x, delta.y)
+                            onView(next)
+                        }
+                        movedTwo = true
+                    } else if ((centroid - startCentroid).getDistance() > slop) {
+                        movedTwo = true
+                        wheelRemainder += PcViewMath.wheelNotches(
+                            centroid.y - lastCentroid.y,
+                            scrollStepPx,
+                        )
+                        val whole = wheelRemainder.toInt()
+                        if (whole != 0) {
+                            wheelRemainder -= whole
+                            val spot = pictureAt(centroid) ?: pictureAt(startCentroid)
+                            if (spot != null) {
+                                viewModel.wheel(spot.first, spot.second, whole.toFloat())
+                            }
+                        }
+                    }
+                    lastCentroid = centroid
+                    lastDistance = apart
+                }
+                continue
+            }
+            // One finger is down.
+            val only = positions.values.first()
             when (mode) {
                 GestureMode.Undecided -> {
-                    leftButton(startSingle, true)
-                    leftButton(startSingle, false)
-                }
-                GestureMode.Drag -> leftButton(lastSingle, false)
-                GestureMode.TwoFinger -> if (!movedTwo) rightButton(lastCentroid)
-                GestureMode.Pan, GestureMode.Ignored -> Unit
-            }
-            break
-        }
-        if (positions.size >= 2) {
-            if (mode != GestureMode.TwoFinger || remainingTapStart != null) {
-                if (dragging) {
-                    leftButton(lastSingle, false)
-                    dragging = false
-                }
-                val points = positions.values.toList()
-                startCentroid = midpoint(points[0], points[1])
-                lastCentroid = startCentroid
-                startDistance = distance(points[0], points[1])
-                lastDistance = startDistance
-                movedTwo = false
-                pinching = false
-                wheelRemainder = 0f
-                remainingTapStart = null
-                mode = GestureMode.TwoFinger
-            } else {
-                val points = positions.values.toList()
-                val centroid = midpoint(points[0], points[1])
-                val apart = distance(points[0], points[1])
-                if (!pinching && startDistance > 2f &&
-                    abs(apart - startDistance) > maxOf(slop, startDistance * 0.12f)
-                ) {
-                    pinching = true
-                }
-                if (pinching) {
-                    if (lastDistance > 1f && apart > 1f) {
-                        var next = PcViewMath.zoom(
-                            view(),
-                            fit(),
-                            apart / lastDistance,
-                            centroid.x,
-                            centroid.y,
-                        )
-                        val delta = centroid - lastCentroid
-                        next = PcViewMath.pan(next, fit(), delta.x, delta.y)
-                        onView(next)
-                    }
-                    movedTwo = true
-                } else if ((centroid - startCentroid).getDistance() > slop) {
-                    movedTwo = true
-                    wheelRemainder += PcViewMath.wheelNotches(
-                        centroid.y - lastCentroid.y,
-                        scrollStepPx,
-                    )
-                    val whole = wheelRemainder.toInt()
-                    if (whole != 0) {
-                        wheelRemainder -= whole
-                        val spot = pictureAt(centroid) ?: pictureAt(startCentroid)
-                        if (spot != null) {
-                            viewModel.wheel(spot.first, spot.second, whole.toFloat())
+                    if ((only - startSingle).getDistance() > slop) {
+                        lastSingle = only
+                        if (panMode() && view().scale > 1.01f) {
+                            mode = GestureMode.Pan
+                        } else {
+                            val start = pictureAt(startSingle)
+                            if (start != null) {
+                                dragSpot = start
+                                viewModel.pointerButton(start.first, start.second, 1, true)
+                                mode = GestureMode.Drag
+                                val spot = pictureAt(only)
+                                if (spot != null) {
+                                    dragSpot = spot
+                                    viewModel.pointerMove(spot.first, spot.second)
+                                }
+                            } else {
+                                mode = GestureMode.Ignored
+                            }
                         }
                     }
                 }
-                lastCentroid = centroid
-                lastDistance = apart
-            }
-            continue
-        }
-        // One finger is down.
-        val only = positions.values.first()
-        when (mode) {
-            GestureMode.Undecided -> {
-                if ((only - startSingle).getDistance() > slop) {
-                    lastSingle = only
-                    if (panMode() && view().scale > 1.01f) {
-                        mode = GestureMode.Pan
-                    } else if (pictureAt(startSingle) != null) {
-                        leftButton(startSingle, true)
-                        dragging = true
-                        mode = GestureMode.Drag
-                        val spot = pictureAt(only)
-                        if (spot != null) {
-                            viewModel.pointerMove(spot.first, spot.second)
-                        }
-                    } else {
-                        mode = GestureMode.Ignored
+                GestureMode.Drag -> {
+                    // Keep dragSpot on the picture: if the finger slides off it,
+                    // the release still goes to a valid point and the left button
+                    // cannot stay pressed on the PC.
+                    val spot = pictureAt(only)
+                    if (spot != null) {
+                        dragSpot = spot
+                        viewModel.pointerMove(spot.first, spot.second)
                     }
                 }
-            }
-            GestureMode.Drag -> {
-                // Keep lastSingle on the picture: if the finger slides off it,
-                // the release still goes to a valid point and the left button
-                // cannot stay pressed on the PC.
-                val spot = pictureAt(only)
-                if (spot != null) {
+                GestureMode.Pan -> {
+                    val delta = only - lastSingle
+                    onView(PcViewMath.pan(view(), fit(), delta.x, delta.y))
                     lastSingle = only
-                    viewModel.pointerMove(spot.first, spot.second)
                 }
-            }
-            GestureMode.Pan -> {
-                val delta = only - lastSingle
-                onView(PcViewMath.pan(view(), fit(), delta.x, delta.y))
-                lastSingle = only
-            }
-            GestureMode.TwoFinger -> {
-                // One finger left: a two-finger tap still counts when the
-                // remaining finger lifts without moving.
-                val tapStart = remainingTapStart
-                if (tapStart == null) {
-                    remainingTapStart = only
-                } else if ((only - tapStart).getDistance() > slop) {
-                    movedTwo = true
+                GestureMode.TwoFinger -> {
+                    // One finger left: a two-finger tap still counts when the
+                    // remaining finger lifts without moving.
+                    val tapStart = remainingTapStart
+                    if (tapStart == null) {
+                        remainingTapStart = only
+                    } else if ((only - tapStart).getDistance() > slop) {
+                        movedTwo = true
+                    }
                 }
+                GestureMode.Ignored -> Unit
             }
-            GestureMode.Ignored -> Unit
         }
+    } finally {
+        // Home, a call or a rotation cancels the gesture with the finger down.
+        releaseDrag()
     }
 }
 

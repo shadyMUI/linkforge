@@ -30,22 +30,21 @@ class ProShellService() : IProShellService.Stub() {
 
     override fun start(token: String): String {
         if (token.length != 64 || !token.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
-            return "Invalid shell token."
+            return ERROR_TOKEN
         }
-        if (running.get()) {
-            return if (currentToken == token) "" else "A Pro Mode shell server is already running."
+        val ctx = context ?: return ERROR_OLD_SHIZUKU
+        if (!running.compareAndSet(false, true)) {
+            return if (currentToken == token) "" else ERROR_RUNNING
         }
-        val ctx = context ?: return "Shizuku 13 or newer is required."
         currentToken = token
-        running.set(true)
         Thread({
             try {
                 Main.serveInProcess(ctx, token)
             } catch (error: Throwable) {
                 Log.e(TAG, "Pro Mode shell server stopped", error)
             } finally {
-                running.set(false)
                 currentToken = null
+                running.set(false)
             }
         }, "linkforge-pro-shell").apply {
             isDaemon = true
@@ -59,7 +58,12 @@ class ProShellService() : IProShellService.Stub() {
         System.exit(0)
     }
 
-    private companion object {
-        const val TAG = "LinkForgeProShell"
+    companion object {
+        /** Results of [start]; [ProManager] shows them in the user's language. */
+        const val ERROR_TOKEN = "invalid_token"
+        const val ERROR_RUNNING = "already_running"
+        const val ERROR_OLD_SHIZUKU = "old_shizuku"
+
+        private const val TAG = "LinkForgeProShell"
     }
 }

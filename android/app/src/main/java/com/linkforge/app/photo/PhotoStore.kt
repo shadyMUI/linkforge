@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.provider.MediaStore
+import android.system.Os
 import android.util.Log
 import android.util.Size
 import androidx.core.content.ContextCompat
@@ -148,14 +149,19 @@ object PhotoStore {
         }
     }
 
-    /** One chunk of a full photo file. */
+    /**
+     * One chunk of a full photo file. The size and the time tell the desktop
+     * when the photo changed between two chunks.
+     */
     class MediaChunk(
         val mime: String,
         val bytes: ByteArray,
         val last: Boolean,
+        val totalBytes: Long,
+        val mtimeUnixMs: Long,
     )
 
-    /** One chunk of a full photo, read from the MediaStore stream. */
+    /** One chunk of a full photo, read from its MediaStore file. */
     fun readChunk(mediaId: Long, offset: Long, maxBytes: Int): MediaChunk? {
         val context = appContext ?: return null
         if (!hasPermission(context)) {
@@ -164,34 +170,26 @@ object PhotoStore {
         val limit = maxBytes.coerceIn(1, 512 * 1024)
         val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
         return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                var skipped = 0L
-                var atEnd = false
-                while (skipped < offset) {
-                    val step = stream.skip(offset - skipped)
-                    if (step > 0) {
-                        skipped += step
-                    } else if (stream.read() < 0) {
-                        atEnd = true
-                        break
-                    } else {
-                        skipped += 1
-                    }
-                }
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { file ->
+                val stat = Os.fstat(file.fileDescriptor)
                 val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                if (atEnd) {
-                    return MediaChunk(mime, ByteArray(0), true)
-                }
                 val buffer = ByteArray(limit)
                 var read = 0
                 while (read < limit) {
-                    val count = stream.read(buffer, read, limit - read)
-                    if (count < 0) {
+                    val count =
+                        Os.pread(file.fileDescriptor, buffer, read, limit - read, offset + read)
+                    if (count <= 0) {
                         break
                     }
                     read += count
                 }
-                MediaChunk(mime, buffer.copyOf(read), read < limit)
+                MediaChunk(
+                    mime,
+                    buffer.copyOf(read),
+                    read < limit || offset + read >= stat.st_size,
+                    stat.st_size,
+                    (stat.st_mtime * 1000).coerceAtLeast(0),
+                )
             }
         } catch (error: Exception) {
             Log.w(TAG, "photo read failed for $mediaId", error)

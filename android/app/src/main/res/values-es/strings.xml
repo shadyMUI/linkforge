@@ -58,6 +58,14 @@
     <string name="pro_shizuku_permission">Permite que LinkForge use Shizuku.</string>
     <string name="pro_shizuku_denied">Permiso de Shizuku denegado. Toca otra vez Activar modo Pro y elige Permitir.</string>
     <string name="pro_shizuku_failed">No se pudo activar el modo Pro.</string>
+    <string name="pro_error_old_shizuku">Esta versión de Shizuku es demasiado antigua. Actualiza Shizuku e inténtalo de nuevo.</string>
+    <string name="pro_error_permission">Shizuku no pudo pedir permiso. Abre Shizuku e inténtalo de nuevo.</string>
+    <string name="pro_error_service">Shizuku no pudo iniciar el modo Pro. Inténtalo de nuevo.</string>
+    <string name="pro_error_no_start">El modo Pro no ha respondido en el teléfono. Inténtalo de nuevo.</string>
+    <string name="pro_error_port">El modo Pro ya se inició de otra forma, por ejemplo desde el PC por USB. Reinicia el teléfono para iniciarlo desde aquí.</string>
+    <string name="pro_error_running">Un modo Pro anterior seguía activo y ya se ha cerrado. Inténtalo de nuevo.</string>
+    <string name="pro_error_disconnected">Se ha perdido la conexión con Shizuku. Comprueba que Shizuku esté en marcha e inténtalo de nuevo.</string>
+    <string name="pro_error_no_answer">Shizuku no ha respondido. Inténtalo de nuevo.</string>
     <string name="pro_install_shizuku">Instalar Shizuku</string>
     <string name="pro_open_shizuku">Abrir Shizuku</string>
     <string name="pro_shizuku_title">Solo teléfono (Shizuku)</string>
@@ -90,7 +98,7 @@
     <string name="pro_faq2_q">Aparece “failed to open device (error 5)”</string>
     <string name="pro_faq2_a">Otro programa está usando el teléfono por USB. Cierra LinkForge, Android Studio y otras herramientas ADB, ejecuta adb kill-server y vuelve a intentarlo.</string>
     <string name="pro_faq3_q">Después de reiniciar el teléfono el modo Pro ya no está</string>
-    <string name="pro_faq3_a">Es normal. Repite solo los pasos en el PC. Los ajustes del teléfono siguen activos.</string>
+    <string name="pro_faq3_a">Es normal. Con Shizuku, vuelve a iniciarlo y toca «Activar modo Pro». Sin Shizuku, repite solo los pasos en el PC. Los ajustes del teléfono siguen activos.</string>
     <string name="pro_faq4_q">¿Puedo activarlo solo desde el teléfono, sin PC?</string>
     <string name="pro_faq4_a">Sí, con Shizuku: inícialo en el teléfono con la depuración inalámbrica y toca «Activar modo Pro» en LinkForge. Sin Shizuku necesitas el PC por USB.</string>
     <string name="permission_off">Desactivado</string>
@@ -117,6 +125,13 @@
     <string name="updates_checking">Buscando actualizaciones…</string>
     <string name="updates_version">Versión %1$s</string>
     <string name="updates_failed">La actualización no funcionó.</string>
+    <string name="updates_error_check">No se pudieron buscar actualizaciones. Comprueba la conexión a internet e inténtalo de nuevo.</string>
+    <string name="updates_error_download">La descarga no ha terminado. Comprueba la conexión a internet y el espacio libre e inténtalo de nuevo.</string>
+    <string name="updates_error_save">No se pudo guardar la actualización. Libera espacio e inténtalo de nuevo.</string>
+    <string name="updates_error_installer">Android no pudo abrir el instalador.</string>
+    <string name="updates_error_github">GitHub respondió con el error %1$d. Inténtalo más tarde.</string>
+    <string name="updates_error_digest">GitHub no da un código de comprobación para esta actualización, por eso no se ha descargado.</string>
+    <string name="updates_error_mismatch">El archivo descargado no es igual al de GitHub y se ha eliminado. Inténtalo de nuevo.</string>
     <string name="pc_card_title">Controlar el PC</string>
     <string name="pc_card_body">Ve la pantalla del PC en el teléfono y úsalo con el tacto y el teclado de Android.</string>
     <string name="pc_card_unavailable">Disponible cuando el PC tiene LinkForge 0.1.9 o posterior en Windows.</string>

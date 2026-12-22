@@ -23,7 +23,9 @@ object FileStore {
 
     private const val TAG = "LinkForgeFiles"
     private const val NAME_TAKEN = "A file with this name already exists."
-    private const val MAX_ENTRIES = 2000
+
+    /** One more than the core sends, so it sees and reports that it cut the list. */
+    private const val MAX_ENTRIES = 2001
 
     /** Unfinished uploads by transfer id. */
     private val uploads = ConcurrentHashMap<String, File>()
@@ -36,8 +38,16 @@ object FileStore {
         val writable: Boolean,
     )
 
-    /** One file chunk; `last` marks the end of the file. */
-    data class Chunk(val bytes: ByteArray, val last: Boolean)
+    /**
+     * One file chunk; `last` marks the end of the file. The size and the time
+     * tell the desktop when the file changed between two chunks.
+     */
+    class Chunk(
+        val bytes: ByteArray,
+        val last: Boolean,
+        val totalBytes: Long,
+        val mtimeUnixMs: Long,
+    )
 
     /** Shared storage root, usually `/storage/emulated/0`. */
     fun root(): String = Environment.getExternalStorageDirectory().absolutePath
@@ -81,8 +91,9 @@ object FileStore {
         return try {
             RandomAccessFile(file, "r").use { handle ->
                 val length = handle.length()
+                val modified = file.lastModified().coerceAtLeast(0)
                 if (offset >= length) {
-                    return Chunk(ByteArray(0), true)
+                    return Chunk(ByteArray(0), true, length, modified)
                 }
                 val size = minOf(maxBytes.toLong(), length - offset).toInt()
                 val buffer = ByteArray(size)
@@ -96,7 +107,7 @@ object FileStore {
                     read += count
                 }
                 val cut = if (read == size) buffer else buffer.copyOf(read)
-                Chunk(cut, offset + read >= length)
+                Chunk(cut, offset + read >= length, length, modified)
             }
         } catch (error: Exception) {
             Log.w(TAG, "cannot read $path", error)
@@ -166,11 +177,10 @@ object FileStore {
         val entry = resolveEntry(path) ?: error("This file is not available.")
         val parent = entry.parentFile ?: error("This file is not available.")
         val target = File(parent, cleanName(newName))
-        if (target.exists()) {
-            error(NAME_TAKEN)
-        }
-        if (!entry.renameTo(target)) {
-            error("Cannot rename this file.")
+        when (renameFile(entry, target)) {
+            RenameResult.Done -> Unit
+            RenameResult.NameTaken -> error(NAME_TAKEN)
+            RenameResult.Failed -> error("Cannot rename this file.")
         }
         return target.absolutePath
     }

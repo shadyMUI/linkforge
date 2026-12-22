@@ -58,6 +58,14 @@
     <string name="pro_shizuku_permission">Erlaube LinkForge die Nutzung von Shizuku.</string>
     <string name="pro_shizuku_denied">Shizuku-Berechtigung abgelehnt. Tippe erneut auf Pro Mode aktivieren und wähle Zulassen.</string>
     <string name="pro_shizuku_failed">Pro Mode wurde nicht gestartet.</string>
+    <string name="pro_error_old_shizuku">Diese Shizuku-Version ist zu alt. Aktualisiere Shizuku und versuche es erneut.</string>
+    <string name="pro_error_permission">Shizuku konnte nicht um Erlaubnis fragen. Öffne Shizuku und versuche es erneut.</string>
+    <string name="pro_error_service">Shizuku konnte Pro Mode nicht starten. Versuche es erneut.</string>
+    <string name="pro_error_no_start">Pro Mode hat auf dem Telefon nicht geantwortet. Versuche es erneut.</string>
+    <string name="pro_error_port">Pro Mode wurde schon auf andere Weise gestartet, zum Beispiel vom PC über USB. Starte das Telefon neu, um Pro Mode von hier zu starten.</string>
+    <string name="pro_error_running">Ein älterer Pro Mode lief noch und ist jetzt beendet. Versuche es erneut.</string>
+    <string name="pro_error_disconnected">Die Verbindung zu Shizuku ist abgebrochen. Prüfe, ob Shizuku läuft, und versuche es erneut.</string>
+    <string name="pro_error_no_answer">Shizuku hat nicht geantwortet. Versuche es erneut.</string>
     <string name="pro_install_shizuku">Shizuku installieren</string>
     <string name="pro_open_shizuku">Shizuku öffnen</string>
     <string name="pro_shizuku_title">Nur Telefon (Shizuku)</string>
@@ -90,7 +98,7 @@
     <string name="pro_faq2_q">Es erscheint „failed to open device (error 5)“</string>
     <string name="pro_faq2_a">Ein anderes Programm nutzt das Telefon per USB. Beende LinkForge, Android Studio und andere ADB-Werkzeuge, führe adb kill-server aus und versuche es erneut.</string>
     <string name="pro_faq3_q">Nach einem Neustart des Telefons ist die Pro Mode weg</string>
-    <string name="pro_faq3_a">Das ist normal. Wiederhole nur die Schritte am PC. Die Einstellungen am Telefon bleiben aktiv.</string>
+    <string name="pro_faq3_a">Das ist normal. Mit Shizuku: Starte es erneut und tippe auf „Pro Mode aktivieren“. Ohne Shizuku wiederhole nur die Schritte am PC. Die Einstellungen am Telefon bleiben aktiv.</string>
     <string name="pro_faq4_q">Kann ich sie nur am Telefon einschalten, ohne PC?</string>
     <string name="pro_faq4_a">Ja, mit Shizuku: Starte es am Telefon mit Wireless-Debugging und tippe dann in LinkForge auf „Pro Mode aktivieren“. Ohne Shizuku brauchst du den PC per USB.</string>
     <string name="permission_off">Aus</string>
@@ -117,6 +125,13 @@
     <string name="updates_checking">Suche nach Updates…</string>
     <string name="updates_version">Version %1$s</string>
     <string name="updates_failed">Das Update hat nicht geklappt.</string>
+    <string name="updates_error_check">Die Suche nach Updates hat nicht geklappt. Prüfe die Internetverbindung und versuche es erneut.</string>
+    <string name="updates_error_download">Der Download wurde nicht fertig. Prüfe die Internetverbindung und den freien Speicher und versuche es erneut.</string>
+    <string name="updates_error_save">Das Update konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es erneut.</string>
+    <string name="updates_error_installer">Android konnte das Installationsprogramm nicht öffnen.</string>
+    <string name="updates_error_github">GitHub hat mit Fehler %1$d geantwortet. Versuche es später erneut.</string>
+    <string name="updates_error_digest">GitHub nennt keinen Prüfcode für dieses Update, darum wurde es nicht heruntergeladen.</string>
+    <string name="updates_error_mismatch">Die heruntergeladene Datei ist nicht dieselbe wie auf GitHub und wurde gelöscht. Versuche es erneut.</string>
     <string name="pc_card_title">Den PC steuern</string>
     <string name="pc_card_body">Sieh den PC-Bildschirm auf dem Handy und bediene ihn per Berührung und Android-Tastatur.</string>
     <string name="pc_card_unavailable">Verfügbar, wenn der PC LinkForge 0.1.9 oder neuer unter Windows nutzt.</string>

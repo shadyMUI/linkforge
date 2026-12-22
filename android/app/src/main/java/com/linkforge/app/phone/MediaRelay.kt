@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import com.linkforge.app.notifications.NotificationListener
 import uniffi.linkforge_core.MediaAction
 import uniffi.linkforge_core.PhoneMedia
@@ -77,7 +78,12 @@ class MediaRelay(context: Context) {
 
     fun control(action: MediaAction, seekMs: Long) {
         handler.post {
-            val controls = current()?.transportControls ?: return@post
+            val controller = current() ?: return@post
+            val key = mediaKey(action)
+            if (key != null && press(controller, key)) {
+                return@post
+            }
+            val controls = controller.transportControls
             when (action) {
                 MediaAction.PLAY -> controls.play()
                 MediaAction.PAUSE -> controls.pause()
@@ -87,6 +93,17 @@ class MediaRelay(context: Context) {
                 MediaAction.SEEK -> controls.seekTo(seekMs)
             }
         }
+    }
+
+    /**
+     * Press a headset button. Android hides LinkForge from players that do not
+     * ask to see it, and players built with Media3 ignore the transport
+     * controls of an app they cannot see. They still accept headset buttons.
+     */
+    private fun press(controller: MediaController, key: Int): Boolean {
+        val down = controller.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        val up = controller.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+        return down || up
     }
 
     private fun attach() {
@@ -164,4 +181,14 @@ class MediaRelay(context: Context) {
         const val SEND_DELAY_MS = 200L
         const val MAX_TEXT_CHARS = 200
     }
+}
+
+/** Headset button for an action, or null when no button does it. */
+internal fun mediaKey(action: MediaAction): Int? = when (action) {
+    MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+    MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+    MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+    MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+    MediaAction.STOP -> KeyEvent.KEYCODE_MEDIA_STOP
+    MediaAction.SEEK -> null
 }

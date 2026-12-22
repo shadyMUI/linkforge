@@ -3,7 +3,6 @@ package com.linkforge.app.input
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import com.linkforge.app.mirror.MirrorController
 import kotlinx.coroutines.CoroutineScope
@@ -69,7 +68,7 @@ class RemoteControl(private val mirror: MirrorController) {
         }
         val pro = mirror.proMirrorFor(tag)
         if (pro != null) {
-            pro.touch(tag, action, points, eventTimeMs)
+            pro.touch(tag, action, points)
             return
         }
         if (!mirror.isBaseActive(tag)) {
@@ -91,7 +90,7 @@ class RemoteControl(private val mirror: MirrorController) {
     fun onScroll(tag: Int, x: Float, y: Float, dx: Float, dy: Float) {
         val pro = mirror.proMirrorFor(tag)
         if (pro != null) {
-            pro.scroll(tag, x, y, dx, dy, SystemClock.uptimeMillis())
+            pro.scroll(tag, x, y, dx, dy)
             return
         }
         if (!mirror.isBaseActive(tag)) {

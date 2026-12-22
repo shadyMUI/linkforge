@@ -59,6 +59,14 @@
     <string name="pro_shizuku_permission">Allow LinkForge to use Shizuku.</string>
     <string name="pro_shizuku_denied">Shizuku permission denied. Tap Activate Pro Mode again and choose Allow.</string>
     <string name="pro_shizuku_failed">Pro Mode did not start.</string>
+    <string name="pro_error_old_shizuku">This Shizuku version is too old. Update Shizuku and try again.</string>
+    <string name="pro_error_permission">Shizuku could not ask for permission. Open Shizuku and try again.</string>
+    <string name="pro_error_service">Shizuku could not start Pro Mode. Try again.</string>
+    <string name="pro_error_no_start">Pro Mode did not answer on the phone. Try again.</string>
+    <string name="pro_error_port">Pro Mode was already started another way, for example from the PC over USB. Restart the phone to start it from here.</string>
+    <string name="pro_error_running">An older Pro Mode was still running and is now closed. Try again.</string>
+    <string name="pro_error_disconnected">The connection to Shizuku was lost. Check that Shizuku is running and try again.</string>
+    <string name="pro_error_no_answer">Shizuku did not answer. Try again.</string>
     <string name="pro_install_shizuku">Install Shizuku</string>
     <string name="pro_open_shizuku">Open Shizuku</string>
     <string name="pro_shizuku_title">Phone only (Shizuku)</string>
@@ -91,7 +99,7 @@
     <string name="pro_faq2_q">It says “failed to open device (error 5)”</string>
     <string name="pro_faq2_a">Another program is using the phone over USB. Quit LinkForge, Android Studio and other ADB tools, run adb kill-server and try again.</string>
     <string name="pro_faq3_q">After a phone restart Pro Mode is gone</string>
-    <string name="pro_faq3_a">This is normal. Repeat only the PC steps. The phone settings stay on.</string>
+    <string name="pro_faq3_a">This is normal. With Shizuku, start it again and tap “Activate Pro Mode”. Without it, repeat only the PC steps. The phone settings stay on.</string>
     <string name="pro_faq4_q">Can I turn it on from the phone alone?</string>
     <string name="pro_faq4_a">Yes, with Shizuku: start it on the phone with wireless debugging, then tap “Activate Pro Mode” in LinkForge. Without Shizuku you need the PC over USB.</string>
     <string name="permission_off">Off</string>
@@ -118,6 +126,13 @@
     <string name="updates_checking">Checking for updates…</string>
     <string name="updates_version">Version %1$s</string>
     <string name="updates_failed">The update did not work.</string>
+    <string name="updates_error_check">Could not look for updates. Check the internet connection and try again.</string>
+    <string name="updates_error_download">The download did not finish. Check the internet connection and the free space, then try again.</string>
+    <string name="updates_error_save">The update could not be saved. Free some space and try again.</string>
+    <string name="updates_error_installer">Android could not open the installer.</string>
+    <string name="updates_error_github">GitHub answered with error %1$d. Try again later.</string>
+    <string name="updates_error_digest">GitHub gives no check code for this update, so it was not downloaded.</string>
+    <string name="updates_error_mismatch">The downloaded file is not the same as on GitHub and was deleted. Try again.</string>
     <string name="pc_card_title">Control the PC</string>
     <string name="pc_card_body">See the PC screen on the phone and use it with touch and the Android keyboard.</string>
     <string name="pc_card_unavailable">Available when the PC runs LinkForge 0.1.9 or later on Windows.</string>

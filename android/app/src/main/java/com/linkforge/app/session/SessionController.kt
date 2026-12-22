@@ -30,8 +30,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -118,7 +122,22 @@ class SessionController(
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
+    /** An image announced by the desktop; its bytes follow on a stream. */
+    private class IncomingImage(
+        val session: SessionHandle,
+        val event: SessionEvent.ClipboardImage,
+    )
+
+    private val incomingImages = Channel<IncomingImage>(Channel.UNLIMITED)
+
     init {
+        // The streams carry no name of their image, so take them one at a
+        // time and in the order of the announcements.
+        scope.launch {
+            for (image in incomingImages) {
+                receiveImage(image)
+            }
+        }
         // A phone-started Pro Mode server shares its token with the desktop.
         pro.onTokenChanged = { token -> sendProToken(token) }
     }
@@ -126,9 +145,10 @@ class SessionController(
     /** Connect with a scanned QR URI. The secret is used once. */
     fun connectWithPairing(uri: String) {
         AndroidLog.i(TAG, "pairing requested")
+        // Set this first: a Disconnect tapped now must have the last word.
+        _state.value = ConnectionState.Connecting("")
         reconnectJob?.cancel()
-        scope.launch {
-            _state.value = ConnectionState.Connecting("")
+        reconnectJob = scope.launch {
             try {
                 AndroidLog.i(TAG, "starting the session service")
                 LinkForgeService.start(appContext)
@@ -138,7 +158,12 @@ class SessionController(
                 val session = ensureCore().connect(pairing.ip, pairing.port, null, uri)
                 AndroidLog.i(TAG, "connected")
                 adopt(session, pairing.ip, pairing.port.toInt())
+            } catch (error: CancellationException) {
+                AndroidLog.i(TAG, "pairing cancelled")
+                throw error
             } catch (error: Throwable) {
+                // The user may have tapped Disconnect while this failed.
+                ensureActive()
                 AndroidLog.e(TAG, "pairing failed", error)
                 fail(failureText(error))
             }
@@ -237,14 +262,50 @@ class SessionController(
         reconnectJob?.cancel()
         currentPin = null
         stayDisconnected = true
-        scope.launch {
-            closeCurrent()
-            _state.value = ConnectionState.Idle
-            LinkForgeService.stop(appContext)
+        // A new connect cancels this job too.
+        reconnectJob = scope.launch {
+            // A connect that is just finishing holds this lock: close its
+            // session after it, and take back what it stored.
+            lostMutex.withLock {
+                currentPin = null
+                stayDisconnected = true
+                closeCurrent()
+                ensureActive()
+                _state.value = ConnectionState.Idle
+                LinkForgeService.stop(appContext)
+            }
         }
     }
 
+    /**
+     * Make [session] the live one, unless the job that connected it was
+     * cancelled meanwhile: then close the session.
+     */
     private suspend fun adopt(session: SessionHandle, address: String, port: Int) {
+        try {
+            lostMutex.withLock {
+                currentCoroutineContext().ensureActive()
+                attach(session, address, port)
+            }
+        } catch (error: CancellationException) {
+            if (handle !== session) {
+                discard(session)
+            }
+            throw error
+        }
+    }
+
+    /** Close a session that never became the live one. */
+    private suspend fun discard(session: SessionHandle) = withContext(NonCancellable) {
+        try {
+            session.close("cancelled")
+        } catch (error: Exception) {
+            AndroidLog.d(TAG, "cancelled session not closed cleanly", error)
+        }
+        session.close()
+    }
+
+    private suspend fun attach(session: SessionHandle, address: String, port: Int) {
         closeCurrent()
         val info = session.info()
         val pin = info.toPin(address, port, System.currentTimeMillis())
@@ -362,14 +423,7 @@ class SessionController(
             is SessionEvent.Text -> remote.onText(event.sessionTag.toInt(), event.text)
             is SessionEvent.Clipboard -> clipboard.setText(event.text, event.sensitive)
             is SessionEvent.ClipboardImage -> {
-                scope.launch {
-                    try {
-                        val bytes = session.acceptClipboardImage(event.byteLength, event.blobHash)
-                        clipboard.setImage(event.mime, bytes, event.sensitive)
-                    } catch (error: Exception) {
-                        AndroidLog.w(TAG, "clipboard image receive failed", error)
-                    }
-                }
+                incomingImages.trySend(IncomingImage(session, event))
             }
             is SessionEvent.NotificationDismiss -> {
                 for (key in event.keys) {
@@ -378,7 +432,15 @@ class SessionController(
                 }
             }
             is SessionEvent.NotificationReply -> {
-                NotificationRelay.reply(event.key, event.actionIndex.toInt(), event.text)
+                val sent = NotificationRelay.reply(
+                    event.key,
+                    event.actionIndex.toInt(),
+                    event.text,
+                )
+                if (!sent) {
+                    // The event has no message id, so the desktop cannot be told.
+                    AndroidLog.w(TAG, "notification reply not sent key=${event.key}")
+                }
             }
             is SessionEvent.SmsListRequest -> {
                 scope.launch {
@@ -472,6 +534,8 @@ class SessionController(
                                 "",
                                 ByteArray(0),
                                 true,
+                                0uL,
+                                0uL,
                                 "Cannot read this photo.",
                             )
                         } else {
@@ -482,6 +546,8 @@ class SessionController(
                                 chunk.mime,
                                 chunk.bytes,
                                 chunk.last,
+                                chunk.totalBytes.toULong(),
+                                chunk.mtimeUnixMs.toULong(),
                                 "",
                             )
                         }
@@ -553,6 +619,8 @@ class SessionController(
                                 event.offset,
                                 ByteArray(0),
                                 true,
+                                0uL,
+                                0uL,
                                 "Cannot read this file.",
                             )
                         } else {
@@ -563,6 +631,8 @@ class SessionController(
                                 event.offset,
                                 chunk.bytes,
                                 chunk.last,
+                                chunk.totalBytes.toULong(),
+                                chunk.mtimeUnixMs.toULong(),
                                 "",
                             )
                         }
@@ -651,6 +721,21 @@ class SessionController(
                 }
             }
             else -> Unit
+        }
+    }
+
+    private suspend fun receiveImage(image: IncomingImage) {
+        val event = image.event
+        if (handle !== image.session) {
+            return
+        }
+        try {
+            val bytes = image.session.acceptClipboardImage(event.byteLength, event.blobHash)
+            clipboard.setImage(event.mime, bytes, event.sensitive)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AndroidLog.w(TAG, "clipboard image receive failed", error)
         }
     }
 

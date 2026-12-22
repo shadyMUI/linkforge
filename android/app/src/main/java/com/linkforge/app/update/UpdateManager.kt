@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.content.FileProvider
 import com.linkforge.app.BuildConfig
+import com.linkforge.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,6 +68,10 @@ internal fun isNewerVersion(candidate: String, current: String): Boolean {
     return next > now
 }
 
+/** A failed update with a text for the user. */
+private class UpdateException(@StringRes val text: Int, vararg val arguments: Any) :
+    IOException("update failed")
+
 /**
  * Updates the app from GitHub releases until the Play Store signs it.
  *
@@ -85,8 +91,7 @@ class UpdateManager(context: Context) {
     @Volatile
     private var latest: Asset? = null
 
-    @Volatile
-    private var working = false
+    private val working = AtomicBoolean(false)
 
     private data class Asset(
         val version: String,
@@ -123,10 +128,9 @@ class UpdateManager(context: Context) {
 
     /** Look for a newer release on GitHub now. */
     fun check() {
-        if (working) {
+        if (!working.compareAndSet(false, true)) {
             return
         }
-        working = true
         _state.value = UpdateState.Checking
         Thread({
             try {
@@ -144,9 +148,9 @@ class UpdateManager(context: Context) {
                 }
             } catch (error: Exception) {
                 Log.w(TAG, "update check failed", error)
-                _state.value = UpdateState.Failed(error.message ?: "update check failed")
+                _state.value = failed(error, R.string.updates_error_check)
             } finally {
-                working = false
+                working.set(false)
             }
         }, "linkforge-update-check").start()
     }
@@ -154,10 +158,9 @@ class UpdateManager(context: Context) {
     /** Download the update found by [check] into the app cache. */
     fun download() {
         val asset = latest ?: return
-        if (working) {
+        if (!working.compareAndSet(false, true)) {
             return
         }
-        working = true
         _state.value = UpdateState.Downloading(asset.version, 0, asset.size)
         Thread({
             try {
@@ -169,7 +172,7 @@ class UpdateManager(context: Context) {
                     target.delete()
                 }
                 if (!partial.renameTo(target)) {
-                    throw IOException("cannot save the update")
+                    throw UpdateException(R.string.updates_error_save)
                 }
                 _state.value = if (canInstall()) {
                     UpdateState.Ready(asset.version, target)
@@ -177,9 +180,10 @@ class UpdateManager(context: Context) {
                     UpdateState.NeedsPermission(asset.version, target)
                 }
             } catch (error: Exception) {
-                _state.value = UpdateState.Failed(error.message ?: "download failed")
+                Log.w(TAG, "update download failed", error)
+                _state.value = failed(error, R.string.updates_error_download)
             } finally {
-                working = false
+                working.set(false)
             }
         }, "linkforge-update-download").start()
     }
@@ -230,9 +234,23 @@ class UpdateManager(context: Context) {
         try {
             context.startActivity(intent)
         } catch (error: Exception) {
-            _state.value = UpdateState.Failed(error.message ?: "cannot open the installer")
+            Log.w(TAG, "installer not opened", error)
+            _state.value = failed(error, R.string.updates_error_installer)
         }
     }
+
+    /**
+     * The failure in the user's language. The text of a system exception is
+     * English and technical, so it only goes to the log.
+     */
+    private fun failed(error: Exception, @StringRes fallback: Int): UpdateState.Failed =
+        UpdateState.Failed(
+            if (error is UpdateException) {
+                context.getString(error.text, *error.arguments)
+            } else {
+                context.getString(fallback)
+            },
+        )
 
     private fun findNewest(): Asset? {
         val releases = JSONArray(readText(RELEASES_URL))
@@ -261,7 +279,10 @@ class UpdateManager(context: Context) {
             apk ?: continue
             if (bestVersion == null || version > bestVersion) {
                 val digest = apk.optString("digest").removePrefix("sha256:")
-                    .takeIf { it.length == 64 }
+                    .lowercase()
+                    .takeIf { value ->
+                        value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
+                    }
                 bestVersion = version
                 best = Asset(
                     version = version.toString(),
@@ -289,7 +310,7 @@ class UpdateManager(context: Context) {
         try {
             val code = connection.responseCode
             if (code !in 200..299) {
-                throw IOException("GitHub answered $code")
+                throw UpdateException(R.string.updates_error_github, code)
             }
             return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
@@ -298,18 +319,20 @@ class UpdateManager(context: Context) {
     }
 
     private fun fetch(asset: Asset, target: File) {
+        val expected = asset.digest
+            ?: throw UpdateException(R.string.updates_error_digest)
         val connection = open(asset.url)
         try {
             val code = connection.responseCode
             if (code !in 200..299) {
-                throw IOException("download answered $code")
+                throw UpdateException(R.string.updates_error_github, code)
             }
             val total = connection.contentLengthLong.takeIf { it > 0 } ?: asset.size
             val digest = MessageDigest.getInstance("SHA-256")
+            var done = 0L
             connection.inputStream.use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
-                    var done = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) {
@@ -318,18 +341,23 @@ class UpdateManager(context: Context) {
                         output.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
                         done += read
+                        if (asset.size > 0 && done > asset.size) {
+                            throw UpdateException(R.string.updates_error_mismatch)
+                        }
                         _state.value = UpdateState.Downloading(asset.version, done, total)
                     }
                 }
             }
-            val expected = asset.digest
-            if (expected != null) {
-                val got = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!got.equals(expected, ignoreCase = true)) {
-                    target.delete()
-                    throw IOException("the downloaded file does not match GitHub")
-                }
+            if (asset.size > 0 && done != asset.size) {
+                throw UpdateException(R.string.updates_error_mismatch)
             }
+            val got = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!got.equals(expected, ignoreCase = true)) {
+                throw UpdateException(R.string.updates_error_mismatch)
+            }
+        } catch (error: Exception) {
+            target.delete()
+            throw error
         } finally {
             connection.disconnect()
         }

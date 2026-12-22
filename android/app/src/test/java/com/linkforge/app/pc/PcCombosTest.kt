@@ -45,4 +45,9 @@ class PcCombosTest {
             assertTrue("missing $it", combos.contains(it))
         }
     }
+
+    @Test
+    fun theScreenshotKeyHasANeutralName() {
+        assertEquals("PrtSc", PcCombos.all.single { it.combo == "printscreen" }.keys)
+    }
 }

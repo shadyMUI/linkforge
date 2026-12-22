@@ -1,9 +1,8 @@
-//! Linux H.264/HEVC decode through FFmpeg.
+//! Linux H.264 decode through FFmpeg.
 //!
 //! This module is built only with the `ffmpeg` feature, because it needs the
-//! FFmpeg development libraries at build time. FFmpeg picks the hardware
-//! path (VAAPI or Vulkan Video) when the device is available and falls back
-//! to software decode otherwise. The output is converted to NV12, which is
+//! FFmpeg development libraries at build time. It decodes in software: no
+//! VAAPI or Vulkan device is set up. The output is converted to NV12, which is
 //! the format the wgpu renderer uploads.
 
 use super::{annex_b_csd, DecodeError, DecodedFrame, Decoder, Nv12Frame, VideoFrame};

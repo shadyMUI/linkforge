@@ -1,7 +1,7 @@
 //! Video decode: the platform decoder trait, the NV12 frame type and the
 //! late-drop ring that keeps the newest frames only.
 //!
-//! The phone sends Annex-B H.264/HEVC frames (`VIDEO_NAL`, ARCHITECTURE §7.2).
+//! The phone sends Annex-B H.264 frames (`VIDEO_NAL`, ARCHITECTURE §7.2).
 //! A decoder turns one access unit into one NV12 frame; the renderer uploads
 //! the two planes to the GPU and converts them to RGB in a fragment shader.
 

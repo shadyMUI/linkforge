@@ -919,7 +919,6 @@ impl PlayerApp {
         if !self.dirty {
             return;
         }
-        self.dirty = false;
         let letterbox = self.letterbox();
         let rotation = self
             .video_config
@@ -952,9 +951,6 @@ impl PlayerApp {
         let Some(renderer) = &mut self.renderer else {
             return;
         };
-        if let Some(frame) = self.ring.latest() {
-            renderer.upload(device, queue, &frame.nv12);
-        }
         let surface_frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
@@ -968,6 +964,12 @@ impl PlayerApp {
                 return;
             }
         };
+        // Only a picture that reaches the window is done. Without a surface the
+        // next tick draws it again, or a still screen would stay blank.
+        self.dirty = false;
+        if let Some(frame) = self.ring.latest() {
+            renderer.upload(device, queue, &frame.nv12);
+        }
         let view = surface_frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -1017,10 +1019,43 @@ impl PlayerApp {
     }
 }
 
-/// Initial window size and position: the video size and the bar, shrunk to fit 90 % of
-/// the primary monitor with the same aspect ratio, centred on it. A phone
-/// screen is taller than most desktop monitors, and Windows would otherwise
-/// clip only the height.
+/// Height kept free for the title bar of the window.
+const TITLE_BAR: f64 = 40.0;
+
+/// Free part of the primary monitor in physical pixels, without the taskbar:
+/// left, top, width and height.
+#[cfg(windows)]
+fn work_area() -> Option<(f64, f64, f64, f64)> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let mut area = RECT::default();
+    // SAFETY: SPI_GETWORKAREA writes one RECT to the pointer, and `area` is a
+    // live RECT for the whole call.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(std::ptr::addr_of_mut!(area).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    read.ok()?;
+    Some((
+        f64::from(area.left),
+        f64::from(area.top),
+        f64::from(area.right - area.left),
+        f64::from(area.bottom - area.top),
+    ))
+}
+
+#[cfg(not(windows))]
+fn work_area() -> Option<(f64, f64, f64, f64)> {
+    None
+}
+
+/// Initial window size and position on the primary monitor, see [fit_to_area].
 fn fit_to_monitor(
     monitor: Option<winit::monitor::MonitorHandle>,
     width: f64,
@@ -1030,10 +1065,37 @@ fn fit_to_monitor(
         return (LogicalSize::new(width, height + toolbar::HEIGHT), None);
     };
     let factor = monitor.scale_factor();
-    let available = monitor.size().to_logical::<f64>(factor);
-    let origin = monitor.position().to_logical::<f64>(factor);
+    let (left, top, free_width, free_height) = work_area().unwrap_or_else(|| {
+        let position = monitor.position();
+        let size = monitor.size();
+        (
+            f64::from(position.x),
+            f64::from(position.y),
+            f64::from(size.width),
+            f64::from(size.height),
+        )
+    });
+    let (size, position) = fit_to_area(
+        LogicalPosition::new(left / factor, top / factor),
+        LogicalSize::new(free_width / factor, free_height / factor),
+        width,
+        height,
+    );
+    (size, Some(position))
+}
+
+/// The video size and the bar, shrunk to fit 90 % of the free area with the
+/// same aspect ratio, centred on it. A phone screen is taller than most
+/// desktop monitors, and Windows would otherwise clip only the height. The
+/// bar is at the bottom, so the window must not reach under the taskbar.
+fn fit_to_area(
+    origin: LogicalPosition<f64>,
+    available: LogicalSize<f64>,
+    width: f64,
+    height: f64,
+) -> (LogicalSize<f64>, LogicalPosition<f64>) {
     let scale = (available.width * 0.9 / width)
-        .min((available.height * 0.9 - toolbar::HEIGHT) / height)
+        .min((available.height * 0.9 - toolbar::HEIGHT - TITLE_BAR) / height)
         .min(1.0);
     let size = LogicalSize::new(
         (width * scale).round(),
@@ -1041,9 +1103,9 @@ fn fit_to_monitor(
     );
     let position = LogicalPosition::new(
         origin.x + (available.width - size.width) / 2.0,
-        origin.y + (available.height - size.height) / 2.0,
+        origin.y + (available.height - size.height - TITLE_BAR) / 2.0,
     );
-    (size, Some(position))
+    (size, position)
 }
 
 impl PlayerApp {
@@ -1242,6 +1304,23 @@ impl ApplicationHandler<HostEvent> for WindowHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_window_stays_above_the_taskbar() {
+        // Full HD with a taskbar of 48 pixels, and a taskbar on the left.
+        for (left, width, height) in [(0.0, 1920.0, 1032.0), (60.0, 1860.0, 1080.0)] {
+            let (size, position) = fit_to_area(
+                LogicalPosition::new(left, 0.0),
+                LogicalSize::new(width, height),
+                1088.0,
+                2400.0,
+            );
+            assert!(position.x >= left && position.y >= 0.0);
+            assert!(position.y + TITLE_BAR + size.height <= height);
+            let picture = size.height - toolbar::HEIGHT;
+            assert!((size.width / picture - 1088.0 / 2400.0).abs() < 0.01);
+        }
+    }
 
     #[test]
     fn the_window_icon_has_the_right_size() {

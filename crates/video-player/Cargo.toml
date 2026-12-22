@@ -9,7 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [features]
-# Linux VAAPI/Vulkan decode through ffmpeg-next. Off by default because the
+# Linux software decode through ffmpeg-next. Off by default because the
 # build host needs the FFmpeg development libraries; the Windows Media
 # Foundation decoder is always built on Windows.
 default = []
@@ -33,6 +33,7 @@ windows = { workspace = true, features = [
     "Win32_Graphics_Direct3D11",
     "Win32_Media_MediaFoundation",
     "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [lints]

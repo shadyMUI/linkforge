@@ -13,6 +13,9 @@ const MAX_APPS: usize = 1000;
 /// Largest app icon accepted.
 const MAX_ICON_BYTES: usize = 32 * 1024;
 
+/// Payload of one reply, a little below the control message limit.
+const MAX_REPLY_BYTES: usize = core_proto::MAX_CONTROL_MESSAGE - 16 * 1024;
+
 /// Calls accepted in one log.
 const MAX_CALLS: usize = 200;
 
@@ -414,7 +417,7 @@ impl SessionHandle {
         if apps.len() > MAX_APPS {
             return Err(LinkError::InvalidArgument("too many apps".to_owned()));
         }
-        let apps = apps
+        let mut apps = apps
             .into_iter()
             .map(|app| core_proto::AppInfo {
                 package: app.package,
@@ -427,7 +430,8 @@ impl SessionHandle {
                 },
                 ..Default::default()
             })
-            .collect();
+            .collect::<Vec<_>>();
+        fit_icons(&mut apps);
         self.send_body(
             reply_to,
             None,
@@ -444,9 +448,15 @@ impl SessionHandle {
     pub async fn reply_wallpaper(
         &self,
         reply_to: u32,
-        home: Vec<u8>,
-        lock: Vec<u8>,
+        mut home: Vec<u8>,
+        mut lock: Vec<u8>,
     ) -> Result<(), LinkError> {
+        if home.len() + lock.len() > MAX_REPLY_BYTES {
+            lock.clear();
+        }
+        if home.len() > MAX_REPLY_BYTES {
+            home.clear();
+        }
         self.send_body(
             reply_to,
             None,
@@ -574,9 +584,47 @@ impl SessionHandle {
     }
 }
 
+/// Remove icons from the end of the list until one reply can hold it. The
+/// window shows a letter for an app without an icon.
+fn fit_icons(apps: &mut [core_proto::AppInfo]) {
+    // The tag and the length of each entry take a few bytes more.
+    let mut bytes: usize = apps
+        .iter()
+        .map(|app| core_proto::encoded_len(app) + 8)
+        .sum();
+    for app in apps.iter_mut().rev() {
+        if bytes <= MAX_REPLY_BYTES {
+            break;
+        }
+        bytes = bytes.saturating_sub(app.icon.len());
+        app.icon.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_app_list_keeps_every_app_and_fits_in_one_reply() {
+        let mut apps: Vec<core_proto::AppInfo> = (0..600)
+            .map(|index| core_proto::AppInfo {
+                package: format!("com.example.app{index}"),
+                label: format!("App {index}"),
+                icon: vec![1; 4096],
+                ..Default::default()
+            })
+            .collect();
+        fit_icons(&mut apps);
+        assert_eq!(apps.len(), 600);
+        assert!(!apps[0].icon.is_empty());
+        assert!(apps[599].icon.is_empty());
+        let reply = envelope(Body::AppCatalogResponse(core_proto::AppCatalogResponse {
+            apps,
+            next_page_token: String::new(),
+        }));
+        core_proto::control::check_size(&reply).unwrap();
+    }
 
     fn envelope(body: Body) -> Envelope {
         Envelope {

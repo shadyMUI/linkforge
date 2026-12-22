@@ -263,6 +263,7 @@ pub(crate) struct Daemon {
     files: tokio::sync::RwLock<Vec<FileView>>,
     files_path: tokio::sync::RwLock<String>,
     files_writable: tokio::sync::RwLock<bool>,
+    files_more: AtomicBool,
     files_error: tokio::sync::RwLock<Option<String>>,
     phone: tokio::sync::RwLock<phone::PhoneState>,
     settings: tokio::sync::RwLock<Settings>,
@@ -293,6 +294,34 @@ impl std::fmt::Debug for Daemon {
 
 impl Daemon {
     async fn start(store: Store) -> Result<Arc<Self>> {
+        let daemon = Self::build(store, SocketAddr::from(([0, 0, 0, 0], DEFAULT_QUIC_PORT)))?;
+
+        // mDNS needs a few hundred milliseconds to start. Do it after the
+        // daemon is useful so IPC answers immediately.
+        let advertise_daemon = Arc::clone(&daemon);
+        tokio::spawn(async move {
+            advertise_daemon.advertise_loop().await;
+        });
+
+        let accept_daemon = Arc::clone(&daemon);
+        tokio::spawn(async move {
+            accept_daemon.accept_loop().await;
+        });
+
+        // A window the user closed ends its phone session; tell the phone and
+        // drop the slot so the next window starts cleanly.
+        let reap_daemon = Arc::clone(&daemon);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                reap_daemon.reap_mirrors().await;
+            }
+        });
+        Ok(daemon)
+    }
+
+    /// Load the stored state and open the endpoint, without any task.
+    fn build(store: Store, address: SocketAddr) -> Result<Arc<Self>> {
         let name = device_name();
         let identity = match store.load_identity()? {
             Some(identity) => identity,
@@ -328,15 +357,15 @@ impl Daemon {
         let endpoint = match server_endpoint(
             &profile.identity,
             Arc::clone(&verifier) as Arc<dyn ClientCertVerifier>,
-            SocketAddr::from(([0, 0, 0, 0], DEFAULT_QUIC_PORT)),
+            address,
         ) {
             Ok(endpoint) => endpoint,
             Err(error) => {
-                warn!(%error, port = DEFAULT_QUIC_PORT, "default QUIC port is busy");
+                warn!(%error, port = address.port(), "default QUIC port is busy");
                 server_endpoint(
                     &profile.identity,
                     Arc::clone(&verifier) as Arc<dyn ClientCertVerifier>,
-                    SocketAddr::from(([0, 0, 0, 0], 0)),
+                    SocketAddr::new(address.ip(), 0),
                 )?
             }
         };
@@ -347,7 +376,7 @@ impl Daemon {
             warn!("no LAN address yet; waiting for the network");
         }
 
-        let daemon = Arc::new(Self {
+        Ok(Arc::new(Self {
             store,
             profile,
             endpoint,
@@ -368,6 +397,7 @@ impl Daemon {
             files: tokio::sync::RwLock::new(Vec::new()),
             files_path: tokio::sync::RwLock::new(String::new()),
             files_writable: tokio::sync::RwLock::new(false),
+            files_more: AtomicBool::new(false),
             files_error: tokio::sync::RwLock::new(None),
             phone: tokio::sync::RwLock::new(phone::PhoneState::default()),
             clipboard_enabled: Arc::new(AtomicBool::new(settings.clipboard)),
@@ -379,30 +409,7 @@ impl Daemon {
             connect_gate: Mutex::new(()),
             advertiser: Mutex::new(None),
             quit: tokio::sync::Notify::new(),
-        });
-
-        // mDNS needs a few hundred milliseconds to start. Do it after the
-        // daemon is useful so IPC answers immediately.
-        let advertise_daemon = Arc::clone(&daemon);
-        tokio::spawn(async move {
-            advertise_daemon.advertise_loop().await;
-        });
-
-        let accept_daemon = Arc::clone(&daemon);
-        tokio::spawn(async move {
-            accept_daemon.accept_loop().await;
-        });
-
-        // A window the user closed ends its phone session; tell the phone and
-        // drop the slot so the next window starts cleanly.
-        let reap_daemon = Arc::clone(&daemon);
-        tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-                reap_daemon.reap_mirrors().await;
-            }
-        });
-        Ok(daemon)
+        }))
     }
 
     fn lan_ip(&self) -> Option<IpAddr> {
@@ -527,6 +534,11 @@ impl Daemon {
             }
         };
 
+        // This session replaces the old one. Stop its windows and PC stream
+        // now; the old handler skips cleanup when it sees the new session.
+        self.stop_all_mirrors().await;
+        self.pc_remote.stop();
+
         let address = session.remote_address();
         let peer_fingerprint = session.peer.cert_fp_sha256.clone();
         let record = PinRecord {
@@ -566,22 +578,10 @@ impl Daemon {
             connected_at: Instant::now(),
             session,
         });
-        *self.phone.write().await = phone::PhoneState::default();
         // Listen before the session is visible: the phone pushes its state at
         // once, and a later subscription would miss it.
         let mut events = active.session.control.subscribe();
-        *self.session.lock().await = Some(Arc::clone(&active));
-        *self.notifications.write().await = Vec::new();
-        self.history.write().await.clear();
-        self.conversations.write().await.clear();
-        self.messages.write().await.clear();
-        *self.thread_id.write().await = None;
-        self.photos.write().await.clear();
-        *self.photos_next.write().await = None;
-        self.files.write().await.clear();
-        *self.files_path.write().await = String::new();
-        *self.files_writable.write().await = false;
-        *self.files_error.write().await = None;
+        self.install_session(&active).await;
         // The phone answers with its conversations, so the Messages panel can
         // fill without a second round trip from the window.
         if let Err(err) = active
@@ -610,6 +610,11 @@ impl Daemon {
                     break;
                 }
             };
+            // A newer session may already own the shared state. Stop this
+            // handler early; every write below checks again with `own_state`.
+            if next.is_ok() && !self.is_current_session(&active).await {
+                break;
+            }
             match next {
                 Ok(envelope) => match envelope.body {
                     Some(envelope::Body::Ping(ping)) => {
@@ -640,7 +645,7 @@ impl Daemon {
                             continue;
                         }
                         match active.clipboard.as_ref() {
-                            Some(watcher) => match watcher.set_text(&content.text) {
+                            Some(watcher) => match watcher.set_text(&content.text, content.sensitive) {
                                 Ok(()) => info!("phone clipboard copied to the desktop"),
                                 Err(err) => warn!(%err, "cannot write the desktop clipboard"),
                             },
@@ -655,12 +660,18 @@ impl Daemon {
                             warn!(length, "phone clipboard image has an invalid size");
                             continue;
                         }
+                        let Some(blob_id) =
+                            core_net::file_channel::blob_id_from_root(&content.blob_hash)
+                        else {
+                            warn!("phone clipboard image has an invalid hash");
+                            continue;
+                        };
                         // Drain the stream even when sharing is off, so the
                         // phone does not stay blocked on the transfer.
                         let connection = active.session.connection.clone();
                         let received = tokio::time::timeout(
                             std::time::Duration::from_secs(10),
-                            core_net::file_channel::accept_blob(&connection, length),
+                            core_net::file_channel::accept_blob(&connection, blob_id, length),
                         )
                         .await;
                         let bytes = match received {
@@ -677,6 +688,10 @@ impl Daemon {
                         if !self.clipboard_enabled.load(Ordering::Relaxed) {
                             continue;
                         }
+                        // The transfer can take seconds.
+                        if !self.is_current_session(&active).await {
+                            break;
+                        }
                         let mut hasher = core_crypto::IntegrityHasher::new();
                         hasher.update(&bytes);
                         if !hasher.finalize().matches(&content.blob_hash) {
@@ -684,7 +699,7 @@ impl Daemon {
                             continue;
                         }
                         match active.clipboard.as_ref() {
-                            Some(watcher) => match watcher.set_image(&bytes) {
+                            Some(watcher) => match watcher.set_image(&bytes, content.sensitive) {
                                 Ok(()) => info!("phone clipboard image copied to the desktop"),
                                 Err(err) => warn!(%err, "cannot write the desktop clipboard"),
                             },
@@ -694,18 +709,23 @@ impl Daemon {
                     Some(envelope::Body::NotificationSnapshot(snapshot)) => {
                         let views = notification_views(snapshot);
                         debug!(count = views.len(), "phone notification snapshot");
-                        let mut active = self.notifications.write().await;
-                        let mut history = self.history.write().await;
-                        push_history(&mut history, &active, &views);
-                        *active = views;
+                        if !self.commit_notifications(&active, views).await {
+                            break;
+                        }
                     }
                     Some(envelope::Body::ConversationListResponse(list)) => {
                         let views = conversation_views(list);
                         debug!(count = views.len(), "phone conversation list");
-                        *self.conversations.write().await = views;
+                        let thread = {
+                            let Some(_owner) = self.own_state(&active).await else {
+                                break;
+                            };
+                            *self.conversations.write().await = views;
+                            *self.thread_id.read().await
+                        };
                         // A new message changes the open thread too. Ask for it
                         // again; the reply replaces the list in place.
-                        if let Some(thread) = *self.thread_id.read().await {
+                        if let Some(thread) = thread {
                             if let Err(err) =
                                 active.session.control.send(thread_request(thread)).await
                             {
@@ -714,26 +734,37 @@ impl Daemon {
                         }
                     }
                     Some(envelope::Body::ThreadResponse(thread)) => {
-                        let open = *self.thread_id.read().await;
-                        if open.is_none() || open == Some(thread.thread_id) {
-                            *self.thread_id.write().await = Some(thread.thread_id);
+                        let Some(_owner) = self.own_state(&active).await else {
+                            break;
+                        };
+                        // The user may have closed the conversation, or opened
+                        // another one, while the phone was answering.
+                        if *self.thread_id.read().await == Some(thread.thread_id) {
                             *self.messages.write().await = sms_views(thread);
                         }
                     }
-                    Some(envelope::Body::SendMessageResponse(result)) => match result.error {
-                        Some(error) => {
-                            warn!(
-                                thread = result.thread_id,
-                                "SMS send failed: {}", error.message
-                            );
-                            *self.sms_error.write().await = Some(error.message);
+                    Some(envelope::Body::SendMessageResponse(result)) => {
+                        let Some(_owner) = self.own_state(&active).await else {
+                            break;
+                        };
+                        match result.error {
+                            Some(error) => {
+                                warn!(
+                                    thread = result.thread_id,
+                                    "SMS send failed: {}", error.message
+                                );
+                                *self.sms_error.write().await = Some(error.message);
+                            }
+                            None => {
+                                debug!(thread = result.thread_id, "SMS sent");
+                                *self.sms_error.write().await = None;
+                            }
                         }
-                        None => {
-                            debug!(thread = result.thread_id, "SMS sent");
-                            *self.sms_error.write().await = None;
-                        }
-                    },
+                    }
                     Some(envelope::Body::ProShellToken(message)) => {
+                        let Some(_owner) = self.own_state(&active).await else {
+                            break;
+                        };
                         let token = message.token.trim();
                         if token.is_empty() {
                             if let Err(err) = pro::clear_phone_token() {
@@ -753,8 +784,13 @@ impl Daemon {
                         }
                     }
                     Some(envelope::Body::PcScreenRequest(request)) => {
-                        let response = if request.stop {
+                        {
+                            let Some(_owner) = self.own_state(&active).await else {
+                                break;
+                            };
                             self.pc_remote.stop();
+                        }
+                        let response = if request.stop {
                             info!("phone stopped the PC screen stream");
                             core_proto::PcScreenResponse {
                                 status: Some(core_proto::Status {
@@ -764,12 +800,17 @@ impl Daemon {
                                 ..Default::default()
                             }
                         } else {
-                            pcscreen::start(
-                                Arc::clone(&active.session),
-                                &self.pc_remote,
-                                &request,
-                            )
-                            .await
+                            // Opening the stream waits for the phone, so the
+                            // state is not locked during that time.
+                            match pcscreen::prepare(&active.session, &request).await {
+                                Ok(prepared) => {
+                                    let Some(_owner) = self.own_state(&active).await else {
+                                        break;
+                                    };
+                                    prepared.launch(&self.pc_remote)
+                                }
+                                Err(refusal) => refusal,
+                            }
                         };
                         let reply = Envelope {
                             msg_id: 0,
@@ -782,11 +823,18 @@ impl Daemon {
                         }
                     }
                     Some(envelope::Body::PcInput(input)) => {
-                        if let Err(err) = pcscreen::apply_input(&input) {
+                        // A replaced phone must not move the mouse of the new one.
+                        let Some(_owner) = self.own_state(&active).await else {
+                            break;
+                        };
+                        if let Err(err) = self.pc_remote.apply(&input) {
                             debug!(%err, kind = input.kind, "PC input refused");
                         }
                     }
                     Some(body) => {
+                        let Some(_owner) = self.own_state(&active).await else {
+                            break;
+                        };
                         self.phone.write().await.apply(&body);
                     }
                     None => {}
@@ -798,33 +846,113 @@ impl Daemon {
             }
         }
 
-        self.stop_all_mirrors().await;
-        self.pc_remote.stop();
-        self.notifications.write().await.clear();
-        self.history.write().await.clear();
-        self.conversations.write().await.clear();
-        self.messages.write().await.clear();
-        *self.thread_id.write().await = None;
-        self.photos.write().await.clear();
-        *self.photos_next.write().await = None;
-        self.files.write().await.clear();
-        *self.files_path.write().await = String::new();
-        *self.files_error.write().await = None;
-        {
-            let mut slot = self.session.lock().await;
-            if slot
-                .as_ref()
-                .is_some_and(|current| Arc::ptr_eq(current, &active))
-            {
-                *slot = None;
-                *self.phone.write().await = phone::PhoneState::default();
-            }
-        }
+        let gate = self.connect_gate.lock().await;
+        self.finish_session(&active).await;
+        drop(gate);
         active
             .session
             .connection
             .close(0u32.into(), b"session ended");
         info!(peer = %active.peer_name, "session closed");
+    }
+
+    async fn is_current_session(&self, active: &Arc<ActiveSession>) -> bool {
+        self.session
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, active))
+    }
+
+    /// Lock the session slot for one write to the shared state.
+    ///
+    /// `None` means a newer session or a disconnect took over while the caller
+    /// waited, so its result must be dropped. The slot stays locked while the
+    /// guard lives: a replacement cannot slip in between the check and the
+    /// write. Never hold the guard while waiting for the phone, and drop it
+    /// before `snapshot`, which locks the same slot.
+    async fn own_state(
+        &self,
+        active: &Arc<ActiveSession>,
+    ) -> Option<tokio::sync::MutexGuard<'_, Option<Arc<ActiveSession>>>> {
+        let slot = self.session.lock().await;
+        slot.as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, active))
+            .then_some(slot)
+    }
+
+    /// Like [`Self::own_state`], for requests that come from the window.
+    async fn own_reply(
+        &self,
+        active: &Arc<ActiveSession>,
+    ) -> Result<tokio::sync::MutexGuard<'_, Option<Arc<ActiveSession>>>, String> {
+        self.own_state(active)
+            .await
+            .ok_or_else(|| "No phone is connected.".to_owned())
+    }
+
+    /// Store one notification snapshot. False when `active` was replaced.
+    async fn commit_notifications(
+        &self,
+        active: &Arc<ActiveSession>,
+        views: Vec<NotificationView>,
+    ) -> bool {
+        let Some(_owner) = self.own_state(active).await else {
+            return false;
+        };
+        let mut shown = self.notifications.write().await;
+        let mut history = self.history.write().await;
+        push_history(&mut history, &shown, &views);
+        *shown = views;
+        true
+    }
+
+    /// Make `active` the owner of the shared state and start it empty.
+    async fn install_session(&self, active: &Arc<ActiveSession>) {
+        let mut slot = self.session.lock().await;
+        *slot = Some(Arc::clone(active));
+        self.clear_session_state().await;
+    }
+
+    /// Clear shared session state and stop its windows and PC stream.
+    ///
+    /// A newer session that already replaced this one is left untouched. The
+    /// caller holds `connect_gate`, so a new session cannot start in the
+    /// middle of the cleanup.
+    async fn finish_session(&self, active: &Arc<ActiveSession>) {
+        let replaced = |slot: &Option<Arc<ActiveSession>>| {
+            slot.as_ref()
+                .is_some_and(|current| !Arc::ptr_eq(current, active))
+        };
+        if replaced(&*self.session.lock().await) {
+            return;
+        }
+        self.stop_all_mirrors().await;
+        self.pc_remote.stop();
+        let mut slot = self.session.lock().await;
+        if replaced(&slot) {
+            return;
+        }
+        *slot = None;
+        self.clear_session_state().await;
+    }
+
+    /// Forget everything the last phone sent. The caller locks `session`.
+    async fn clear_session_state(&self) {
+        self.notifications.write().await.clear();
+        self.history.write().await.clear();
+        self.conversations.write().await.clear();
+        self.messages.write().await.clear();
+        *self.thread_id.write().await = None;
+        *self.sms_error.write().await = None;
+        self.photos.write().await.clear();
+        *self.photos_next.write().await = None;
+        self.files.write().await.clear();
+        *self.files_path.write().await = String::new();
+        *self.files_writable.write().await = false;
+        self.files_more.store(false, Ordering::Relaxed);
+        *self.files_error.write().await = None;
+        *self.phone.write().await = phone::PhoneState::default();
     }
 
     async fn remember_pin(&self, record: PinRecord) -> Result<()> {
@@ -959,6 +1087,7 @@ impl Daemon {
             files,
             files_path,
             files_writable,
+            files_more: self.files_more.load(Ordering::Relaxed),
             files_error,
             transfers,
             status,
@@ -1136,8 +1265,11 @@ impl Daemon {
     /// Open one conversation and ask the phone for its newest messages.
     pub(crate) async fn open_thread(&self, thread_id: i64) -> Result<Snapshot, String> {
         let active = self.active_session().await?;
-        *self.thread_id.write().await = Some(thread_id);
-        self.messages.write().await.clear();
+        {
+            let _owner = self.own_reply(&active).await?;
+            *self.thread_id.write().await = Some(thread_id);
+            self.messages.write().await.clear();
+        }
         active
             .session
             .control
@@ -1172,17 +1304,18 @@ impl Daemon {
         match response.body {
             Some(envelope::Body::MediaPageResponse(page)) => {
                 let (views, next) = photo_views(page);
-                // Release the write guard before `snapshot`, which reads the
-                // same lock: holding it here would block forever.
+                // Release the guards before `snapshot`, which takes the same
+                // locks: holding them here would block forever.
                 {
+                    let _owner = self.own_reply(&active).await?;
                     let mut slot = self.photos.write().await;
                     if first_page {
                         *slot = views;
                     } else {
                         slot.extend(views);
                     }
+                    *self.photos_next.write().await = (!next.is_empty()).then_some(next);
                 }
-                *self.photos_next.write().await = (!next.is_empty()).then_some(next);
                 Ok(self.snapshot().await)
             }
             _ => Err("phone sent an unexpected reply".to_owned()),
@@ -1312,10 +1445,13 @@ impl Daemon {
         }
         match response.body {
             Some(envelope::Body::MediaDeleteResponse(deleted)) if deleted.media_id == media_id => {
-                self.photos
-                    .write()
-                    .await
-                    .retain(|photo| photo.media_id != media_id);
+                {
+                    let _owner = self.own_reply(&active).await?;
+                    self.photos
+                        .write()
+                        .await
+                        .retain(|photo| photo.media_id != media_id);
+                }
                 Ok(self.snapshot().await)
             }
             _ => Err("phone sent an unexpected reply".to_owned()),
@@ -1333,60 +1469,76 @@ impl Daemon {
         progress: &(dyn Fn(u64) + Sync),
         cancel: &AtomicBool,
     ) -> Result<String, String> {
-        let active = self.active_session().await?;
         let name = photo_name(name)?;
-        let mut file = IncomingFile::create(save_to, &name, &format!("photo:{media_id}"))?;
+        self.receive(&Source::Photo(media_id), &name, save_to, progress, cancel)
+            .await
+    }
+
+    /// Copy one file or photo from the phone, chunk by chunk.
+    ///
+    /// The phone sends the size and the time of the original with each chunk.
+    /// They choose the part file, so a copy continues only from bytes of the
+    /// same version, and a change during the copy stops it.
+    async fn receive(
+        &self,
+        source: &Source<'_>,
+        name: &str,
+        save_to: &str,
+        progress: &(dyn Fn(u64) + Sync),
+        cancel: &AtomicBool,
+    ) -> Result<String, String> {
+        let active = self.active_session().await?;
         let transfer = client_token();
+        let mut piece = source.read(&active, &transfer, 0).await?;
+        let version = piece.version;
+        if version.bytes > source.limit() {
+            return Err(source.too_large());
+        }
+        let mut file = IncomingFile::create(
+            save_to,
+            &desktop_name(name),
+            &format!("{}\n{}", active.peer_fingerprint, source.key()),
+            version,
+        )?;
         let mut offset = file.existing();
-        if offset > MAX_PHOTO_BYTES {
-            return Err("This photo is too large to copy.".to_owned());
-        }
-        if offset > 0 {
+        if offset > piece.data.len() as u64 {
             progress(offset);
+            piece = source.read(&active, &transfer, offset).await?;
+        } else if offset > 0 {
+            // The first chunk already holds these bytes.
+            file.restart()?;
+            offset = 0;
         }
+        // Bytes of a version that is gone are useless for the next try.
+        let mut resumable = version.known();
         let outcome = async {
             loop {
                 if cancel.load(Ordering::Relaxed) {
                     return Err("Transfer cancelled.".to_owned());
                 }
-                let response = active
-                    .session
-                    .control
-                    .request(Envelope {
-                        msg_id: 0,
-                        reply_to: 0,
-                        status: None,
-                        body: Some(envelope::Body::MediaChunkRequest(
-                            core_proto::MediaChunkRequest {
-                                transfer_id: transfer.clone(),
-                                media_id,
-                                offset,
-                                max_bytes: FILE_CHUNK as u32,
-                            },
-                        )),
-                    })
-                    .await
-                    .map_err(|err| err.to_string())?;
-                if let Some(message) = reply_error(&response) {
-                    return Err(message);
+                let next = offset.saturating_add(piece.data.len() as u64);
+                if piece.version != version || (version.known() && next > version.bytes) {
+                    resumable = false;
+                    return Err(CHANGED_ON_PHONE.to_owned());
                 }
-                match response.body {
-                    Some(envelope::Body::MediaChunk(chunk)) => {
-                        file.write(&chunk.data)?;
-                        offset += chunk.data.len() as u64;
-                        if offset > MAX_PHOTO_BYTES {
-                            return Err("This photo is too large to copy.".to_owned());
-                        }
-                        progress(offset);
-                        if chunk.last {
-                            break;
-                        }
-                        if chunk.data.is_empty() {
-                            return Err("The phone stopped sending the photo.".to_owned());
-                        }
-                    }
-                    _ => return Err("phone sent an unexpected reply".to_owned()),
+                if next > source.limit() || (!version.known() && next > MAX_UNSIZED_BYTES) {
+                    resumable = false;
+                    return Err(source.too_large());
                 }
+                file.write(&piece.data)?;
+                offset = next;
+                progress(offset);
+                if piece.last {
+                    break;
+                }
+                if piece.data.is_empty() {
+                    return Err(source.stopped());
+                }
+                piece = source.read(&active, &transfer, offset).await?;
+            }
+            if version.known() && offset != version.bytes {
+                resumable = false;
+                return Err(CHANGED_ON_PHONE.to_owned());
             }
             Ok(())
         }
@@ -1394,7 +1546,7 @@ impl Daemon {
         match outcome {
             Ok(()) => Ok(file.finish()?.display().to_string()),
             Err(error) => {
-                if !cancel.load(Ordering::Relaxed) && offset > 0 {
+                if resumable && offset > 0 && !cancel.load(Ordering::Relaxed) {
                     file.keep();
                 }
                 Err(error)
@@ -1422,23 +1574,37 @@ impl Daemon {
             .await
             .map_err(|err| err.to_string())?;
         if let Some(message) = reply_error(&response) {
-            *self.files_error.write().await = Some(message);
+            self.set_files_error(&active, message).await?;
             return Ok(self.snapshot().await);
         }
         match response.body {
             Some(envelope::Body::FileListResponse(list)) => {
+                // The phone cuts a very large folder and says so with a token.
+                let more = !list.next_page_token.is_empty() || list.entries.len() > MAX_FILE_VIEWS;
                 let views = file_views(list.entries);
                 {
-                    let mut slot = self.files.write().await;
-                    *slot = views;
+                    let _owner = self.own_reply(&active).await?;
+                    *self.files.write().await = views;
+                    *self.files_path.write().await = list.path;
+                    *self.files_writable.write().await = list.writable;
+                    self.files_more.store(more, Ordering::Relaxed);
+                    *self.files_error.write().await = None;
                 }
-                *self.files_path.write().await = list.path;
-                *self.files_writable.write().await = list.writable;
-                *self.files_error.write().await = None;
                 Ok(self.snapshot().await)
             }
             _ => Err("phone sent an unexpected reply".to_owned()),
         }
+    }
+
+    /// Show one message in the Files panel.
+    async fn set_files_error(
+        &self,
+        active: &Arc<ActiveSession>,
+        message: String,
+    ) -> Result<(), String> {
+        let _owner = self.own_reply(active).await?;
+        *self.files_error.write().await = Some(message);
+        Ok(())
     }
 
     /// Copy one phone file to the desktop; `save_to` is empty for the
@@ -1451,67 +1617,9 @@ impl Daemon {
         progress: &(dyn Fn(u64) + Sync),
         cancel: &AtomicBool,
     ) -> Result<String, String> {
-        let active = self.active_session().await?;
         let name = file_name(path)?;
-        let mut file = IncomingFile::create(save_to, &name, &format!("file:{path}"))?;
-        let transfer = client_token();
-        let mut offset = file.existing();
-        if offset > 0 {
-            progress(offset);
-        }
-        let outcome = async {
-            loop {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err("Transfer cancelled.".to_owned());
-                }
-                let response = active
-                    .session
-                    .control
-                    .request(Envelope {
-                        msg_id: 0,
-                        reply_to: 0,
-                        status: None,
-                        body: Some(envelope::Body::FileChunkRequest(
-                            core_proto::FileChunkRequest {
-                                transfer_id: transfer.clone(),
-                                path: path.to_owned(),
-                                offset,
-                                max_bytes: FILE_CHUNK as u32,
-                            },
-                        )),
-                    })
-                    .await
-                    .map_err(|err| err.to_string())?;
-                if let Some(message) = reply_error(&response) {
-                    return Err(message);
-                }
-                match response.body {
-                    Some(envelope::Body::FileChunk(chunk)) => {
-                        file.write(&chunk.data)?;
-                        offset += chunk.data.len() as u64;
-                        progress(offset);
-                        if chunk.last {
-                            break;
-                        }
-                        if chunk.data.is_empty() {
-                            return Err("The phone stopped sending the file.".to_owned());
-                        }
-                    }
-                    _ => return Err("phone sent an unexpected reply".to_owned()),
-                }
-            }
-            Ok(())
-        }
-        .await;
-        match outcome {
-            Ok(()) => Ok(file.finish()?.display().to_string()),
-            Err(error) => {
-                if !cancel.load(Ordering::Relaxed) && offset > 0 {
-                    file.keep();
-                }
-                Err(error)
-            }
-        }
+        self.receive(&Source::File(path), &name, save_to, progress, cancel)
+            .await
     }
 
     /// Copy one desktop file to a phone folder. Runs as one queued transfer.
@@ -1554,6 +1662,7 @@ impl Daemon {
                         last,
                         file_name: name.clone(),
                         target_dir: target_dir.to_owned(),
+                        ..Default::default()
                     })),
                 })
                 .await
@@ -1836,7 +1945,7 @@ impl Daemon {
         let folder = self.files_path.read().await.clone();
         let snapshot = self.list_files(folder).await?;
         if let Some(message) = reply_error(&response) {
-            *self.files_error.write().await = Some(message);
+            self.set_files_error(&active, message).await?;
             return Ok(self.snapshot().await);
         }
         match response.body {
@@ -1849,7 +1958,7 @@ impl Daemon {
                     } else {
                         result.message
                     };
-                    *self.files_error.write().await = Some(message);
+                    self.set_files_error(&active, message).await?;
                     Ok(self.snapshot().await)
                 }
             }
@@ -1883,7 +1992,10 @@ impl Daemon {
             return Err("This conversation has no phone number.".to_owned());
         }
         let active = self.active_session().await?;
-        *self.sms_error.write().await = None;
+        {
+            let _owner = self.own_reply(&active).await?;
+            *self.sms_error.write().await = None;
+        }
         let client_token = client_token();
         active
             .session
@@ -2250,15 +2362,22 @@ const MAX_PHOTOS: usize = 400;
 /// Longest edge of a thumbnail, in pixels.
 pub(crate) const THUMBNAIL_DIM: u32 = 320;
 
-/// Longest edge of the photo viewer preview, in pixels.
-const PHOTO_PREVIEW_DIM: u32 = 1600;
+/// Longest edge of the photo viewer preview, in pixels. The phone does not make
+/// larger ones.
+const PHOTO_PREVIEW_DIM: u32 = 1024;
 
 /// Largest photo the daemon copies to the desktop.
 const MAX_PHOTO_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Largest photo the daemon loads into the full-size viewer. The bytes travel
-/// as JSON numbers through the local IPC pipe, which accepts 64 MiB per line.
+/// as base64 through the local IPC pipe, which accepts 80 MiB per line.
 const MAX_PHOTO_FULL_BYTES: usize = 16 * 1024 * 1024;
+
+/// Most bytes copied from a phone that does not tell the size of the file.
+const MAX_UNSIZED_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+
+/// Error for a copy whose source is no longer the one that was started.
+const CHANGED_ON_PHONE: &str = "The file on the phone changed. Try again.";
 
 /// Bytes sent in one file chunk.
 const FILE_CHUNK: usize = 256 * 1024;
@@ -2347,6 +2466,163 @@ fn photo_name(name: &str) -> Result<String, String> {
     Ok(name.chars().take(MAX_FILE_NAME_CHARS).collect())
 }
 
+/// Phone file name in a form that this desktop can store.
+fn desktop_name(name: &str) -> String {
+    if cfg!(windows) {
+        windows_name(name)
+    } else {
+        name.to_owned()
+    }
+}
+
+/// Replace what Windows does not allow in a file name. `Report?.pdf` cannot be
+/// created there, and `C:tool.exe` would leave the chosen folder.
+fn windows_name(name: &str) -> String {
+    let mut clean: String = name
+        .chars()
+        .map(|ch| match ch {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            ch if ch.is_control() => '_',
+            ch => ch,
+        })
+        .collect();
+    clean.truncate(clean.trim_end_matches(['.', ' ']).len());
+    // Windows opens a device for these names, with any extension.
+    let stem = clean.split('.').next().unwrap_or_default().trim_end();
+    let upper = stem.to_uppercase();
+    let port = upper
+        .strip_prefix("COM")
+        .or_else(|| upper.strip_prefix("LPT"))
+        .is_some_and(|rest| {
+            let mut chars = rest.chars();
+            chars.next().is_some_and(|ch| "123456789¹²³".contains(ch)) && chars.next().is_none()
+        });
+    if clean.is_empty() || port || matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") {
+        clean.insert(0, '_');
+    }
+    clean
+}
+
+/// Size and time of a phone file, as the phone announced them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Version {
+    bytes: u64,
+    mtime_unix_ms: u64,
+}
+
+impl Version {
+    /// False for a phone that does not send them.
+    fn known(self) -> bool {
+        self.bytes > 0 || self.mtime_unix_ms > 0
+    }
+}
+
+/// One chunk of a phone file.
+struct Piece {
+    data: Vec<u8>,
+    last: bool,
+    version: Version,
+}
+
+/// What the phone has to send.
+enum Source<'a> {
+    File(&'a str),
+    Photo(i64),
+}
+
+impl Source<'_> {
+    fn key(&self) -> String {
+        match self {
+            Self::File(path) => format!("file:{path}"),
+            Self::Photo(media_id) => format!("photo:{media_id}"),
+        }
+    }
+
+    fn limit(&self) -> u64 {
+        match self {
+            Self::File(_) => u64::MAX,
+            Self::Photo(_) => MAX_PHOTO_BYTES,
+        }
+    }
+
+    fn too_large(&self) -> String {
+        match self {
+            Self::File(_) => "The file is too large to copy.",
+            Self::Photo(_) => "This photo is too large to copy.",
+        }
+        .to_owned()
+    }
+
+    fn stopped(&self) -> String {
+        match self {
+            Self::File(_) => "The phone stopped sending the file.",
+            Self::Photo(_) => "The phone stopped sending the photo.",
+        }
+        .to_owned()
+    }
+
+    async fn read(
+        &self,
+        active: &ActiveSession,
+        transfer_id: &str,
+        offset: u64,
+    ) -> Result<Piece, String> {
+        let transfer_id = transfer_id.to_owned();
+        let max_bytes = FILE_CHUNK as u32;
+        let body = match self {
+            Self::File(path) => {
+                envelope::Body::FileChunkRequest(core_proto::FileChunkRequest {
+                    transfer_id,
+                    path: (*path).to_owned(),
+                    offset,
+                    max_bytes,
+                })
+            }
+            Self::Photo(media_id) => {
+                envelope::Body::MediaChunkRequest(core_proto::MediaChunkRequest {
+                    transfer_id,
+                    media_id: *media_id,
+                    offset,
+                    max_bytes,
+                })
+            }
+        };
+        let response = active
+            .session
+            .control
+            .request(Envelope {
+                msg_id: 0,
+                reply_to: 0,
+                status: None,
+                body: Some(body),
+            })
+            .await
+            .map_err(|err| err.to_string())?;
+        if let Some(message) = reply_error(&response) {
+            return Err(message);
+        }
+        match response.body {
+            Some(envelope::Body::FileChunk(chunk)) => Ok(Piece {
+                data: chunk.data,
+                last: chunk.last,
+                version: Version {
+                    bytes: chunk.total_bytes,
+                    mtime_unix_ms: chunk.mtime_unix_ms,
+                },
+            }),
+            Some(envelope::Body::MediaChunk(chunk)) => Ok(Piece {
+                data: chunk.data,
+                last: chunk.last,
+                version: Version {
+                    bytes: chunk.total_bytes,
+                    mtime_unix_ms: chunk.mtime_unix_ms,
+                },
+            }),
+            _ => Err("phone sent an unexpected reply".to_owned()),
+        }
+    }
+}
+
 /// Desktop path that receives one phone file.
 fn local_target(save_to: &str, name: &str) -> Result<PathBuf, String> {
     if save_to.trim().is_empty() {
@@ -2399,15 +2675,24 @@ struct IncomingFile {
 }
 
 impl IncomingFile {
-    fn create(save_to: &str, name: &str, source: &str) -> Result<Self, String> {
+    fn create(
+        save_to: &str,
+        name: &str,
+        source: &str,
+        version: Version,
+    ) -> Result<Self, String> {
         let target = local_target(save_to, name)?;
         let replace = !save_to.trim().is_empty() && !std::path::Path::new(save_to).is_dir();
         let key = part_key(&target, source);
-        let part = target.with_file_name(format!(".linkforge-{key}.part"));
+        let part = target.with_file_name(format!(
+            ".linkforge-{key}-{:x}-{:x}.part",
+            version.bytes, version.mtime_unix_ms
+        ));
+        remove_other_parts(&part, &format!(".linkforge-{key}-"));
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create(true)
-            .truncate(false)
+            .truncate(!version.known())
             .open(&part)
             .map_err(|err| format!("cannot open {}: {err}", part.display()))?;
         let existing = file
@@ -2430,6 +2715,19 @@ impl IncomingFile {
         self.existing
     }
 
+    /// Forget the bytes of the last attempt.
+    fn restart(&mut self) -> Result<(), String> {
+        let file = self
+            .file
+            .as_mut()
+            .ok_or_else(|| "the file is already closed".to_owned())?;
+        file.set_len(0)
+            .and_then(|()| file.seek(SeekFrom::Start(0)))
+            .map_err(|err| format!("cannot write {}: {err}", self.target.display()))?;
+        self.existing = 0;
+        Ok(())
+    }
+
     /// Keep the part file when this attempt fails, so a retry can resume.
     fn keep(&mut self) {
         self.keep = true;
@@ -2445,7 +2743,11 @@ impl IncomingFile {
     }
 
     /// Give the file its real name and return the path.
+    ///
+    /// All bytes are here, so the part stays when only this step fails, for
+    /// example because another program holds the target open.
     fn finish(mut self) -> Result<PathBuf, String> {
+        self.keep = true;
         if let Some(mut file) = self.file.take() {
             file.flush().map_err(|err| err.to_string())?;
         }
@@ -2472,6 +2774,20 @@ impl Drop for IncomingFile {
         drop(self.file.take());
         if !self.keep {
             let _ = std::fs::remove_file(&self.part);
+        }
+    }
+}
+
+/// Remove the parts of other versions of the same file: nobody will use them.
+fn remove_other_parts(part: &std::path::Path, prefix: &str) {
+    let Some(entries) = part.parent().and_then(|dir| std::fs::read_dir(dir).ok()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let other = Some(name.as_os_str()) != part.file_name();
+        if other && name.to_string_lossy().starts_with(prefix) {
+            let _ = std::fs::remove_file(entry.path());
         }
     }
 }
@@ -2821,6 +3137,9 @@ fn base_capabilities() -> core_proto::DeviceCapabilities {
 }
 
 #[cfg(test)]
+mod session_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -3029,13 +3348,74 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    const VERSION: Version = Version {
+        bytes: 12,
+        mtime_unix_ms: 1,
+    };
+
+    #[test]
+    fn phone_names_become_valid_windows_names() {
+        for (name, expected) in [
+            ("Photo 1.jpg", "Photo 1.jpg"),
+            ("Report?.pdf", "Report_.pdf"),
+            ("Recording 12:30.m4a", "Recording 12_30.m4a"),
+            ("C:tool.exe", "C_tool.exe"),
+            ("a\u{7}b\\c", "a_b_c"),
+            ("ends with dots...", "ends with dots"),
+            ("???", "___"),
+            ("...", "_"),
+            ("con.txt", "_con.txt"),
+            ("NUL", "_NUL"),
+            ("com1.log", "_com1.log"),
+            ("LPT².txt", "_LPT².txt"),
+            ("com10.log", "com10.log"),
+            ("console.txt", "console.txt"),
+        ] {
+            assert_eq!(windows_name(name), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_part_of_another_version_is_not_reused() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().display().to_string();
+        let mut old = IncomingFile::create(&folder, "a.db", "file:/a.db", VERSION).unwrap();
+        old.write(b"old").unwrap();
+        old.keep();
+        drop(old);
+        let newer = Version {
+            mtime_unix_ms: 2,
+            ..VERSION
+        };
+        let file = IncomingFile::create(&folder, "a.db", "file:/a.db", newer).unwrap();
+        assert_eq!(file.existing(), 0);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_complete_part_survives_a_target_that_cannot_be_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let chosen = dir.path().join("a.txt");
+        let path = chosen.display().to_string();
+        let mut file = IncomingFile::create(&path, "a.txt", "file:/a.txt", VERSION).unwrap();
+        file.write(b"complete").unwrap();
+        // A folder that appears under the chosen name makes the rename fail.
+        std::fs::create_dir(&chosen).unwrap();
+        std::fs::write(chosen.join("x"), b"x").unwrap();
+        assert!(file.finish().is_err());
+        std::fs::remove_dir_all(&chosen).unwrap();
+        let again = IncomingFile::create(&path, "a.txt", "file:/a.txt", VERSION).unwrap();
+        assert_eq!(again.existing(), 8);
+        assert_eq!(again.finish().unwrap(), chosen);
+    }
+
     #[test]
     fn a_second_file_with_the_same_name_keeps_the_first() {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().display().to_string();
         std::fs::write(dir.path().join("a.jpg"), b"old").unwrap();
 
-        let mut file = IncomingFile::create(&folder, "a.jpg", "file:/phone/a.jpg").unwrap();
+        let mut file = IncomingFile::create(&folder, "a.jpg", "file:/phone/a.jpg", VERSION).unwrap();
         file.write(b"new").unwrap();
         let saved = file.finish().unwrap();
 
@@ -3052,13 +3432,13 @@ mod tests {
         std::fs::write(&chosen, b"old").unwrap();
         let path = chosen.display().to_string();
 
-        let mut failed = IncomingFile::create(&path, "a.txt", "file:/phone/a.txt").unwrap();
+        let mut failed = IncomingFile::create(&path, "a.txt", "file:/phone/a.txt", VERSION).unwrap();
         failed.write(b"half").unwrap();
         drop(failed);
         assert_eq!(std::fs::read(&chosen).unwrap(), b"old");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 
-        let mut complete = IncomingFile::create(&path, "a.txt", "file:/phone/a.txt").unwrap();
+        let mut complete = IncomingFile::create(&path, "a.txt", "file:/phone/a.txt", VERSION).unwrap();
         complete.write(b"new").unwrap();
         assert_eq!(complete.finish().unwrap(), chosen);
         assert_eq!(std::fs::read(&chosen).unwrap(), b"new");
@@ -3070,14 +3450,14 @@ mod tests {
         let folder = dir.path().display().to_string();
         let source = "file:/phone/big.bin";
 
-        let mut first = IncomingFile::create(&folder, "big.bin", source).unwrap();
+        let mut first = IncomingFile::create(&folder, "big.bin", source, VERSION).unwrap();
         assert_eq!(first.existing(), 0);
         first.write(b"first-").unwrap();
         first.keep();
         drop(first);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 
-        let mut second = IncomingFile::create(&folder, "big.bin", source).unwrap();
+        let mut second = IncomingFile::create(&folder, "big.bin", source, VERSION).unwrap();
         assert_eq!(second.existing(), 6);
         second.write(b"second").unwrap();
         let saved = second.finish().unwrap();

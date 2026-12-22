@@ -254,7 +254,7 @@ fn call_view(event: &core_proto::CallEvent, now: u64) -> Option<CallView> {
 }
 
 /// Standard base64 with padding, for `data:` URLs in the window.
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
@@ -291,6 +291,14 @@ fn dialable(number: &str) -> Result<String, String> {
 impl Daemon {
     async fn ask(&self, body: Body) -> Result<Envelope, String> {
         let active = self.active_session().await?;
+        self.ask_session(&active, body).await
+    }
+
+    async fn ask_session(
+        &self,
+        active: &std::sync::Arc<crate::ActiveSession>,
+        body: Body,
+    ) -> Result<Envelope, String> {
         let reply = active
             .session
             .control
@@ -332,17 +340,18 @@ impl Daemon {
             "volume" => Control::SetMediaVolume,
             other => return Err(format!("unknown phone setting: {other}")),
         };
-        let reply = self
-            .ask(Body::QuickControlRequest(core_proto::QuickControlRequest {
-                control: control as i32,
-                volume,
-                ring_duration_ms: RING_MS,
-            }))
-            .await?;
+        let active = self.active_session().await?;
+        let request = Body::QuickControlRequest(core_proto::QuickControlRequest {
+            control: control as i32,
+            volume,
+            ring_duration_ms: RING_MS,
+        });
+        let reply = self.ask_session(&active, request).await?;
         let Some(Body::QuickControlResponse(response)) = reply.body else {
             return Err("phone sent an unexpected reply".to_owned());
         };
         {
+            let _owner = self.own_reply(&active).await?;
             let mut phone = self.phone.write().await;
             if let Some(state) = &response.telemetry {
                 phone.status = Some(status_view(state));

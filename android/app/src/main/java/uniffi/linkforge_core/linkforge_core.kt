@@ -978,13 +978,13 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_ack(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`seq`: Int,`written`: Long,`error`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_chunk(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`seq`: Int,`offset`: Long,`data`: RustBuffer.ByValue,`last`: Byte,`error`: RustBuffer.ByValue,
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_chunk(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`seq`: Int,`offset`: Long,`data`: RustBuffer.ByValue,`last`: Byte,`totalBytes`: Long,`mtimeUnixMs`: Long,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_list(`ptr`: Pointer,`replyTo`: Int,`path`: RustBuffer.ByValue,`entries`: RustBuffer.ByValue,`freeBytes`: Long,`writable`: Byte,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_file_op_result(`ptr`: Pointer,`replyTo`: Int,`opId`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,`error`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_chunk(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`offset`: Long,`mime`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`last`: Byte,`error`: RustBuffer.ByValue,
+    fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_chunk(`ptr`: Pointer,`replyTo`: Int,`transferId`: RustBuffer.ByValue,`offset`: Long,`mime`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`last`: Byte,`totalBytes`: Long,`mtimeUnixMs`: Long,`error`: RustBuffer.ByValue,
     ): Long
     fun uniffi_linkforge_core_fn_method_sessionhandle_send_media_delete(`ptr`: Pointer,`replyTo`: Int,`mediaId`: Long,`error`: RustBuffer.ByValue,
     ): Long
@@ -1403,7 +1403,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_ack() != 6650.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_chunk() != 804.toShort()) {
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_chunk() != 13563.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_list() != 28240.toShort()) {
@@ -1412,7 +1412,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_file_op_result() != 23528.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_chunk() != 27962.toShort()) {
+    if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_chunk() != 52871.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_linkforge_core_checksum_method_sessionhandle_send_media_delete() != 50230.toShort()) {
@@ -2837,7 +2837,7 @@ public interface SessionHandleInterface {
     /**
      * Answer a [`SessionEvent::FileChunkRequested`] with one chunk.
      */
-    suspend fun `sendFileChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `offset`: kotlin.ULong, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String)
+    suspend fun `sendFileChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `offset`: kotlin.ULong, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `totalBytes`: kotlin.ULong, `mtimeUnixMs`: kotlin.ULong, `error`: kotlin.String)
 
     /**
      * Answer a [`SessionEvent::FileListRequested`].
@@ -2853,7 +2853,7 @@ public interface SessionHandleInterface {
     /**
      * Answer a [`SessionEvent::MediaChunkRequested`] with one chunk.
      */
-    suspend fun `sendMediaChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `offset`: kotlin.ULong, `mime`: kotlin.String, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String)
+    suspend fun `sendMediaChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `offset`: kotlin.ULong, `mime`: kotlin.String, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `totalBytes`: kotlin.ULong, `mtimeUnixMs`: kotlin.ULong, `error`: kotlin.String)
 
     /**
      * Answer a [`SessionEvent::MediaDeleteRequested`].
@@ -3586,12 +3586,12 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
      */
     @Throws(LinkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `sendFileChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `offset`: kotlin.ULong, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String) {
+    override suspend fun `sendFileChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `seq`: kotlin.UInt, `offset`: kotlin.ULong, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `totalBytes`: kotlin.ULong, `mtimeUnixMs`: kotlin.ULong, `error`: kotlin.String) {
         return uniffiRustCallAsync(
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_file_chunk(
                 thisPtr,
-                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`transferId`),FfiConverterUInt.lower(`seq`),FfiConverterULong.lower(`offset`),FfiConverterByteArray.lower(`data`),FfiConverterBoolean.lower(`last`),FfiConverterString.lower(`error`),
+                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`transferId`),FfiConverterUInt.lower(`seq`),FfiConverterULong.lower(`offset`),FfiConverterByteArray.lower(`data`),FfiConverterBoolean.lower(`last`),FfiConverterULong.lower(`totalBytes`),FfiConverterULong.lower(`mtimeUnixMs`),FfiConverterString.lower(`error`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },
@@ -3662,12 +3662,12 @@ open class SessionHandle: Disposable, AutoCloseable, SessionHandleInterface {
      */
     @Throws(LinkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `sendMediaChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `offset`: kotlin.ULong, `mime`: kotlin.String, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `error`: kotlin.String) {
+    override suspend fun `sendMediaChunk`(`replyTo`: kotlin.UInt, `transferId`: kotlin.String, `offset`: kotlin.ULong, `mime`: kotlin.String, `data`: kotlin.ByteArray, `last`: kotlin.Boolean, `totalBytes`: kotlin.ULong, `mtimeUnixMs`: kotlin.ULong, `error`: kotlin.String) {
         return uniffiRustCallAsync(
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_linkforge_core_fn_method_sessionhandle_send_media_chunk(
                 thisPtr,
-                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`transferId`),FfiConverterULong.lower(`offset`),FfiConverterString.lower(`mime`),FfiConverterByteArray.lower(`data`),FfiConverterBoolean.lower(`last`),FfiConverterString.lower(`error`),
+                FfiConverterUInt.lower(`replyTo`),FfiConverterString.lower(`transferId`),FfiConverterULong.lower(`offset`),FfiConverterString.lower(`mime`),FfiConverterByteArray.lower(`data`),FfiConverterBoolean.lower(`last`),FfiConverterULong.lower(`totalBytes`),FfiConverterULong.lower(`mtimeUnixMs`),FfiConverterString.lower(`error`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_linkforge_core_rust_future_poll_void(future, callback, continuation) },

@@ -21,6 +21,9 @@ pub const DEFAULT_CHUNK_SIZE: usize = 1024 * 1024;
 /// Max chunk size that still fits [`MAX_FILE_PAYLOAD`].
 pub const MAX_CHUNK_SIZE: usize = MAX_FILE_PAYLOAD - FileChunkHeader::SIZE;
 
+/// Largest file [`accept_file`] keeps in memory.
+pub const MAX_FILE_BYTES: usize = 256 * 1024 * 1024;
+
 /// Sends files of one transfer, possibly on several streams in parallel.
 #[derive(Debug, Clone)]
 pub struct FileSender {
@@ -186,6 +189,9 @@ pub async fn accept_file(connection: &Connection) -> Result<ReceivedFile, NetErr
                     return Err(NetError::InvalidField("non-contiguous chunk offset"));
                 }
                 let chunk = &payload[FileChunkHeader::SIZE..];
+                if data.len().saturating_add(chunk.len()) > MAX_FILE_BYTES {
+                    return Err(NetError::InvalidField("file too large"));
+                }
                 if crc32c(chunk) != sub.crc32c {
                     return Err(NetError::Integrity("chunk CRC32C mismatch".into()));
                 }
@@ -235,23 +241,44 @@ pub fn blob_id_from_root(root_hex: &str) -> Option<u128> {
     Some(u128::from_le_bytes(first))
 }
 
-/// Accept one blob of `expected_len` bytes from the next bi-stream.
+/// Accept the blob `blob_id` of `expected_len` bytes.
+///
+/// A stream with another id belongs to an announcement that nobody waits for
+/// any more, so it is skipped.
 pub async fn accept_blob(
     connection: &Connection,
+    blob_id: u128,
     expected_len: usize,
 ) -> Result<Vec<u8>, NetError> {
     if expected_len > MAX_CLIPBOARD_IMAGE_BYTES {
         return Err(NetError::InvalidField("blob length"));
     }
-    let (_send, mut recv) = connection.accept_bi().await.map_err(NetError::Connection)?;
-    let mut data = Vec::with_capacity(expected_len.min(8 * 1024 * 1024));
-    let mut expected_offset = 0u64;
     loop {
+        let (_send, mut recv) = connection.accept_bi().await.map_err(NetError::Connection)?;
         let (header, payload) = read_frame(&mut recv).await?;
         if header.msg_type != MsgType::BlobChunk {
             return Err(NetError::UnexpectedMessage("expected BLOB_CHUNK"));
         }
+        if BlobChunkHeader::decode(&payload)?.blob_id == blob_id {
+            return read_blob(&mut recv, blob_id, expected_len, payload).await;
+        }
+    }
+}
+
+/// Read the rest of a blob whose first chunk is `payload`.
+async fn read_blob(
+    recv: &mut quinn::RecvStream,
+    blob_id: u128,
+    expected_len: usize,
+    mut payload: Vec<u8>,
+) -> Result<Vec<u8>, NetError> {
+    let mut data = Vec::with_capacity(expected_len);
+    let mut expected_offset = 0u64;
+    loop {
         let sub = BlobChunkHeader::decode(&payload)?;
+        if sub.blob_id != blob_id {
+            return Err(NetError::InvalidField("blob id"));
+        }
         if sub.offset != expected_offset {
             return Err(NetError::InvalidField("non-contiguous blob offset"));
         }
@@ -264,6 +291,11 @@ pub async fn accept_blob(
         if data.len() >= expected_len {
             break;
         }
+        let (header, next) = read_frame(recv).await?;
+        if header.msg_type != MsgType::BlobChunk {
+            return Err(NetError::UnexpectedMessage("expected BLOB_CHUNK"));
+        }
+        payload = next;
     }
     if data.len() != expected_len {
         return Err(NetError::Integrity(format!(

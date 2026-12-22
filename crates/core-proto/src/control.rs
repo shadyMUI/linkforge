@@ -27,18 +27,21 @@ pub enum FrameError {
     Encode(#[from] prost::EncodeError),
 }
 
+/// Check that `envelope` fits in one control frame, and return its size.
+pub fn check_size(envelope: &Envelope) -> Result<usize, FrameError> {
+    match envelope.encoded_len() {
+        0 => Err(FrameError::Empty),
+        size if size > MAX_CONTROL_MESSAGE => Err(FrameError::TooLarge(size)),
+        size => Ok(size),
+    }
+}
+
 /// Encode an envelope and write it as one length-prefixed frame.
 pub async fn write_envelope<W>(writer: &mut W, envelope: &Envelope) -> Result<(), FrameError>
 where
     W: AsyncWrite + Unpin,
 {
-    let body_len = envelope.encoded_len();
-    if body_len == 0 {
-        return Err(FrameError::Empty);
-    }
-    if body_len > MAX_CONTROL_MESSAGE {
-        return Err(FrameError::TooLarge(body_len));
-    }
+    let body_len = check_size(envelope)?;
 
     let mut frame = Vec::with_capacity(4 + body_len);
     frame.extend_from_slice(&(body_len as u32).to_be_bytes());
@@ -82,13 +85,7 @@ where
 /// Write an envelope to an in-memory buffer (used by tests and by the shell
 /// facade). Returns the framed bytes.
 pub fn encode_envelope(envelope: &Envelope) -> Result<Vec<u8>, FrameError> {
-    let body_len = envelope.encoded_len();
-    if body_len == 0 {
-        return Err(FrameError::Empty);
-    }
-    if body_len > MAX_CONTROL_MESSAGE {
-        return Err(FrameError::TooLarge(body_len));
-    }
+    let body_len = check_size(envelope)?;
     let mut frame = Vec::with_capacity(4 + body_len);
     frame.extend_from_slice(&(body_len as u32).to_be_bytes());
     envelope.encode(&mut frame)?;

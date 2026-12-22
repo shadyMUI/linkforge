@@ -216,6 +216,8 @@ pub struct Snapshot {
     /// True when the phone can write to the open folder.
     #[serde(default)]
     pub files_writable: bool,
+    /// The folder has more entries than the list shows.
+    pub files_more: bool,
     /// Last Files panel error, cleared by the next list.
     #[serde(default)]
     pub files_error: Option<String>,
@@ -316,6 +318,7 @@ mod tests {
             files_path: String::new(),
             files: Vec::new(),
             files_writable: false,
+            files_more: false,
             files_error: None,
             transfers: Vec::new(),
             status: None,

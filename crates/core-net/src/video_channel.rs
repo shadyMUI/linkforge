@@ -109,6 +109,23 @@ pub struct VideoReceiver {
 }
 
 impl VideoReceiver {
+    /// Drop the streams that wait in the queue, and return how many there were.
+    ///
+    /// Call this before a display request: a stream that nobody accepted, for
+    /// example after a timeout, would be taken for the new one. Dropping it
+    /// also tells the phone to stop sending.
+    pub fn discard_waiting(connection: &Connection) -> usize {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut discarded = 0;
+        loop {
+            let accept = std::pin::pin!(connection.accept_uni());
+            match std::future::Future::poll(accept, &mut context) {
+                std::task::Poll::Ready(Ok(_)) => discarded += 1,
+                _ => return discarded,
+            }
+        }
+    }
+
     /// Accept the phone's video uni-stream.
     pub async fn accept(connection: &Connection) -> Result<Self, NetError> {
         let recv = connection.accept_uni().await.map_err(NetError::Connection)?;

@@ -88,19 +88,18 @@ impl ClipboardWatcher {
 
     /// Write text received from the phone on the desktop clipboard and
     /// remember it so the watcher does not push it back.
-    pub fn set_text(&self, text: &str) -> Result<(), String> {
+    pub fn set_text(&self, text: &str, sensitive: bool) -> Result<(), String> {
         let _guard = lock(&self.access);
-        retry(|| write_text(text))?;
+        retry(|| write_text(text, sensitive))?;
         self.remember(text_fingerprint(text));
         Ok(())
     }
 
     /// Write an image received from the phone on the desktop clipboard and
     /// remember it so the watcher does not push it back.
-    pub fn set_image(&self, bytes: &[u8]) -> Result<(), String> {
+    pub fn set_image(&self, bytes: &[u8], sensitive: bool) -> Result<(), String> {
         let (width, height, rgba) = decode_image(bytes)?;
-        let _guard = lock(&self.access);
-        retry(|| write_image(width, height, &rgba))?;
+        write_phone_image(&self.access, width, height, &rgba, sensitive)?;
         self.remember(image_fingerprint(width, height, &rgba));
         Ok(())
     }
@@ -373,10 +372,15 @@ fn watch(
                         ..Default::default()
                     })),
                 };
-                if runtime.block_on(session.control.send(envelope)).is_err() {
-                    break;
+                match runtime.block_on(session.control.send(envelope)) {
+                    Ok(()) => tracing::debug!("desktop clipboard text sent to the phone"),
+                    Err(error) => {
+                        tracing::warn!(%error, "cannot send the clipboard text");
+                        if session.control.is_closed() {
+                            break;
+                        }
+                    }
                 }
-                tracing::debug!("desktop clipboard text sent to the phone");
             }
             ClipboardValue::Image {
                 width,
@@ -387,7 +391,9 @@ fn watch(
                     Ok(()) => tracing::debug!("desktop clipboard image sent to the phone"),
                     Err(error) => {
                         tracing::warn!(%error, "cannot send the clipboard image");
-                        break;
+                        if session.control.is_closed() {
+                            break;
+                        }
                     }
                 },
                 Err(error) => tracing::warn!(%error, "cannot encode the clipboard image"),
@@ -406,7 +412,9 @@ fn watch(
                         }
                         Err(error) => {
                             tracing::warn!(%error, "cannot send the clipboard image");
-                            break;
+                            if session.control.is_closed() {
+                                break;
+                            }
                         }
                     },
                     Err(error) => tracing::warn!(%error, "cannot use the copied image file"),
@@ -564,17 +572,40 @@ fn decode_image(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     Ok((rgba.width() as usize, rgba.height() as usize, rgba.into_raw()))
 }
 
-fn write_text(text: &str) -> Result<(), String> {
+fn write_text(text: &str, sensitive: bool) -> Result<(), String> {
     let mut clipboard = arboard::Clipboard::new().map_err(|error| error.to_string())?;
-    clipboard
-        .set_text(text.to_owned())
+    clipboard_set(&mut clipboard, sensitive)
+        .text(text.to_owned())
         .map_err(|error| error.to_string())
 }
 
-fn write_image(width: usize, height: usize, rgba: &[u8]) -> Result<(), String> {
+/// Put one decoded image on the clipboard, with the shared access lock held
+/// only for the write itself.
+fn write_phone_image(
+    access: &Mutex<()>,
+    width: usize,
+    height: usize,
+    rgba: &[u8],
+    sensitive: bool,
+) -> Result<(), String> {
+    // arboard applies its Windows exclusion formats to text, HTML, and file
+    // lists, but not to images. Sensitive images therefore use a direct
+    // clipboard write that sets the image and the exclusions together.
+    #[cfg(windows)]
+    if sensitive {
+        let png = encode_png(width, height, rgba)?;
+        let dib = dib_v5(width, height, rgba)?;
+        let _guard = lock(access);
+        return retry(|| write_sensitive_image(&png, &dib));
+    }
+    let _guard = lock(access);
+    retry(|| write_image(width, height, rgba, sensitive))
+}
+
+fn write_image(width: usize, height: usize, rgba: &[u8], sensitive: bool) -> Result<(), String> {
     let mut clipboard = arboard::Clipboard::new().map_err(|error| error.to_string())?;
-    clipboard
-        .set_image(arboard::ImageData {
+    clipboard_set(&mut clipboard, sensitive)
+        .image(arboard::ImageData {
             width,
             height,
             bytes: Cow::Borrowed(rgba),
@@ -582,8 +613,279 @@ fn write_image(width: usize, height: usize, rgba: &[u8]) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// Encode RGBA pixels as the content of a `CF_DIBV5` clipboard block.
+#[cfg(windows)]
+fn dib_v5(width: usize, height: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
+    use windows::Win32::Graphics::Gdi::{BITMAPV5HEADER, BI_BITFIELDS, LCS_GM_IMAGES};
+
+    // `LCS_sRGB` is missing from `windows-rs`.
+    const LCS_SRGB: u32 = 0x7352_4742;
+
+    let too_large = || "The image is too large.".to_owned();
+    let pixel_bytes = width
+        .checked_mul(height)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(too_large)?;
+    if pixel_bytes == 0 || rgba.len() != pixel_bytes {
+        return Err("The image size is invalid.".to_owned());
+    }
+    let header_size = std::mem::size_of::<BITMAPV5HEADER>();
+    let header = BITMAPV5HEADER {
+        bV5Size: u32::try_from(header_size).map_err(|_| too_large())?,
+        bV5Width: i32::try_from(width).map_err(|_| too_large())?,
+        bV5Height: i32::try_from(height).map_err(|_| too_large())?,
+        bV5Planes: 1,
+        bV5BitCount: 32,
+        bV5Compression: BI_BITFIELDS,
+        bV5SizeImage: u32::try_from(pixel_bytes).map_err(|_| too_large())?,
+        bV5RedMask: 0x00ff_0000,
+        bV5GreenMask: 0x0000_ff00,
+        bV5BlueMask: 0x0000_00ff,
+        bV5AlphaMask: 0xff00_0000,
+        bV5CSType: LCS_SRGB,
+        bV5Intent: LCS_GM_IMAGES as u32,
+        ..Default::default()
+    };
+    // SAFETY: `header` is a repr(C) `BITMAPV5HEADER` without padding,
+    // `header_size` is its size, and it stays alive while the bytes are copied.
+    let header_bytes = unsafe {
+        std::slice::from_raw_parts((&header as *const BITMAPV5HEADER).cast::<u8>(), header_size)
+    };
+    let mut dib = Vec::with_capacity(header_size.checked_add(pixel_bytes).ok_or_else(too_large)?);
+    dib.extend_from_slice(header_bytes);
+    // DIB rows are bottom-up and pixels are BGRA on little-endian Windows.
+    for row in rgba.chunks_exact(width * 4).rev() {
+        for pixel in row.chunks_exact(4) {
+            dib.extend_from_slice(&[pixel[2], pixel[1], pixel[0], pixel[3]]);
+        }
+    }
+    Ok(dib)
+}
+
+/// Write a sensitive image on Windows with the exclusion formats in the same
+/// clipboard session. `arboard` skips the exclusions in its image writer.
+#[cfg(windows)]
+fn write_sensitive_image(png: &[u8], dib: &[u8]) -> Result<(), String> {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::{GlobalFree, HANDLE};
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+
+    // `CF_DIBV5` is 17 in `Win32_System_Ole`, which the `windows` feature set
+    // of this crate does not enable.
+    const CF_DIBV5: u32 = 17;
+
+    fn register(name: PCWSTR) -> Result<u32, String> {
+        // SAFETY: `name` is a static, null-terminated UTF-16 string.
+        let format = unsafe { RegisterClipboardFormatW(name) };
+        if format == 0 {
+            Err("Cannot register a clipboard format.".to_owned())
+        } else {
+            Ok(format)
+        }
+    }
+
+    fn put_format(format: u32, bytes: &[u8]) -> Result<(), String> {
+        // SAFETY: `bytes` is readable. The moveable block is locked and checked
+        // before the copy. Windows owns the block after `SetClipboardData`
+        // succeeds; otherwise it is freed here.
+        unsafe {
+            let memory = GlobalAlloc(GMEM_MOVEABLE, bytes.len())
+                .map_err(|error| format!("Cannot allocate clipboard memory: {error}"))?;
+            let pointer = GlobalLock(memory).cast::<u8>();
+            if pointer.is_null() {
+                let _ = GlobalFree(Some(memory));
+                return Err("Cannot lock the clipboard memory.".to_owned());
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), pointer, bytes.len());
+            let _ = GlobalUnlock(memory);
+            if let Err(error) = SetClipboardData(format, Some(HANDLE(memory.0))) {
+                let _ = GlobalFree(Some(memory));
+                return Err(format!("Cannot set the clipboard data: {error}"));
+            }
+        }
+        Ok(())
+    }
+
+    let exclusion_formats = [
+        register(w!("ExcludeClipboardContentFromMonitorProcessing"))?,
+        register(w!("CanIncludeInClipboardHistory"))?,
+        register(w!("CanUploadToCloudClipboard"))?,
+    ];
+    let png_format = register(w!("PNG"))?;
+
+    // SAFETY: `OpenClipboard` opens the shared clipboard for this thread and
+    // is matched by `CloseClipboard` below on every path.
+    unsafe { OpenClipboard(None) }
+        .map_err(|error| format!("Cannot open the clipboard: {error}"))?;
+    let result = (|| -> Result<(), String> {
+        // SAFETY: the clipboard is open on this thread.
+        unsafe { EmptyClipboard() }
+            .map_err(|error| format!("Cannot clear the clipboard: {error}"))?;
+        // The exclusions go first: without them no image may follow.
+        let zero = 0u32.to_ne_bytes();
+        for format in exclusion_formats {
+            put_format(format, &zero)?;
+        }
+        put_format(png_format, png)?;
+        put_format(CF_DIBV5, dib)
+    })();
+    // SAFETY: the clipboard was opened above on this thread.
+    let _ = unsafe { CloseClipboard() };
+    result
+}
+
+/// Prepare one arboard clipboard write. Sensitive text carries the exclusion
+/// formats in the same clipboard operation, so history and cloud sync never
+/// see it before the mark is applied. Windows images use
+/// `write_sensitive_image` instead.
+#[cfg(windows)]
+fn clipboard_set(clipboard: &mut arboard::Clipboard, sensitive: bool) -> arboard::Set<'_> {
+    use arboard::SetExtWindows as _;
+
+    let set = clipboard.set();
+    if sensitive {
+        set.exclude_from_monitoring()
+            .exclude_from_history()
+            .exclude_from_cloud()
+    } else {
+        set
+    }
+}
+
+/// On Linux desktops the exclusion hint keeps sensitive content out of the
+/// clipboard manager history.
+#[cfg(all(
+    unix,
+    not(any(target_os = "macos", target_os = "android", target_os = "emscripten")),
+))]
+fn clipboard_set(clipboard: &mut arboard::Clipboard, sensitive: bool) -> arboard::Set<'_> {
+    use arboard::SetExtLinux as _;
+
+    let set = clipboard.set();
+    if sensitive {
+        set.exclude_from_history()
+    } else {
+        set
+    }
+}
+
+#[cfg(not(any(
+    windows,
+    all(
+        unix,
+        not(any(target_os = "macos", target_os = "android", target_os = "emscripten")),
+    ),
+)))]
+fn clipboard_set(clipboard: &mut arboard::Clipboard, _sensitive: bool) -> arboard::Set<'_> {
+    clipboard.set()
+}
+
 fn unix_now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 3x2 image where every pixel differs, so a swapped row or channel shows.
+    fn sample() -> (usize, usize, Vec<u8>) {
+        let rgba = (0u8..6)
+            .flat_map(|i| [10 + i, 100 + i, 200 + i, 250 - i])
+            .collect();
+        (3, 2, rgba)
+    }
+
+    #[test]
+    fn the_clipboard_png_decodes_to_the_same_pixels() {
+        let (width, height, rgba) = sample();
+        let png = encode_png(width, height, &rgba).unwrap();
+        assert_eq!(decode_image(&png).unwrap(), (width, height, rgba));
+    }
+
+    #[test]
+    fn an_oversized_phone_image_is_refused_before_decoding() {
+        // Only the header is read: 6000 x 5000 is over 25 MP.
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(
+                &vec![0u8; 6000 * 5000],
+                6000,
+                5000,
+                image::ExtendedColorType::L8,
+            )
+            .unwrap();
+        assert!(png.len() < MAX_CLIPBOARD_IMAGE_BYTES);
+        assert_eq!(decode_image(&png).unwrap_err(), "The image is too large.");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_dib_is_bottom_up_bgra_behind_a_v5_header() {
+        let (width, height, rgba) = sample();
+        let dib = dib_v5(width, height, &rgba).unwrap();
+        let word = |at: usize| u32::from_le_bytes(dib[at..at + 4].try_into().unwrap());
+        assert_eq!(dib.len(), 124 + 24);
+        assert_eq!((word(0), word(4), word(8)), (124, 3, 2));
+        assert_eq!(u16::from_le_bytes([dib[14], dib[15]]), 32);
+        assert_eq!((word(16), word(20)), (3, 24), "BI_BITFIELDS and byte count");
+        assert_eq!((word(40), word(52)), (0x00ff_0000, 0xff00_0000));
+        // The first stored pixel is the left pixel of the last row.
+        assert_eq!(&dib[124..128], &[203, 103, 13, 247]);
+        // The last stored pixel is the right pixel of the first row.
+        assert_eq!(&dib[144..148], &[202, 102, 12, 248]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_dib_refuses_a_wrong_pixel_count() {
+        assert!(dib_v5(3, 2, &[0; 23]).is_err());
+        assert!(dib_v5(0, 2, &[]).is_err());
+        assert!(dib_v5(usize::MAX, 2, &[0; 4]).is_err());
+    }
+
+    /// Replaces the clipboard of the signed-in user; save it before the run.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "replaces the content of the real clipboard"]
+    fn a_sensitive_image_is_readable_but_marked() {
+        use windows::core::w;
+        use windows::Win32::System::DataExchange::{
+            IsClipboardFormatAvailable, RegisterClipboardFormatW,
+        };
+
+        let (width, height, rgba) = sample();
+        // Opaque pixels: readers may drop the alpha channel of a bitmap.
+        let rgba: Vec<u8> = rgba
+            .chunks_exact(4)
+            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2], 255])
+            .collect();
+        let access = Mutex::new(());
+        write_phone_image(&access, width, height, &rgba, true).unwrap();
+        for name in [
+            w!("ExcludeClipboardContentFromMonitorProcessing"),
+            w!("CanIncludeInClipboardHistory"),
+            w!("CanUploadToCloudClipboard"),
+            w!("PNG"),
+        ] {
+            // SAFETY: `name` is static and null-terminated; both calls only
+            // read global tables.
+            let present = unsafe { IsClipboardFormatAvailable(RegisterClipboardFormatW(name)) };
+            assert!(present.is_ok());
+        }
+        assert!(is_secret(), "the watcher must not send it back");
+        let mut clipboard = arboard::Clipboard::new().unwrap();
+        let image = clipboard.get_image().unwrap();
+        assert_eq!((image.width, image.height), (width, height));
+        assert_eq!(image.bytes.as_ref(), rgba.as_slice());
+        drop(clipboard);
+
+        write_phone_image(&access, width, height, &rgba, false).unwrap();
+        assert!(!is_secret(), "a normal image must not be marked");
+    }
 }

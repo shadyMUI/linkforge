@@ -66,6 +66,11 @@ pub fn default_base_capabilities() -> DeviceCapabilities {
     }
 }
 
+/// Size of a message on the wire, for callers that must stay below a limit.
+pub fn encoded_len(message: &impl prost::Message) -> usize {
+    message.encoded_len()
+}
+
 /// ALPN identifier for the LinkForge protocol.
 pub const ALPN: &[u8] = b"linkforge/1";
 

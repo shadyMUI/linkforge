@@ -184,10 +184,11 @@ pub(crate) async fn start(
         changed: watch::channel(0u64).0,
     };
     let connection = session.connection.clone();
+    let stream_id = response.stream_id;
     let reader = stream.clone();
     let task = tokio::spawn(async move {
         let mut version = 0u64;
-        let accepted = tokio::time::timeout(ACCEPT_TIMEOUT, PcScreenReceiver::accept(&connection)).await;
+        let accepted = tokio::time::timeout(ACCEPT_TIMEOUT, PcScreenReceiver::accept(&connection, stream_id)).await;
         let mut receiver = match accepted {
             Ok(Ok(receiver)) => receiver,
             _ => {

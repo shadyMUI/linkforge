@@ -50,6 +50,12 @@ const MAX_THUMBNAIL_BYTES: usize = 512 * 1024;
 /// Entries accepted in one folder listing.
 const MAX_FILE_ENTRIES: usize = 2000;
 
+/// Bytes the entries of one folder may take, below the control message limit.
+const MAX_FILE_LIST_BYTES: usize = core_proto::MAX_CONTROL_MESSAGE - 16 * 1024;
+
+/// Page token of a folder that has more entries than one reply holds.
+const FILES_LEFT_OUT: &str = "more";
+
 /// Largest file chunk accepted in one message.
 const MAX_FILE_CHUNK: usize = 512 * 1024;
 
@@ -781,9 +787,10 @@ impl LinkForgeCore {
         pairing_uri: Option<String>,
     ) -> Result<Arc<SessionHandle>, LinkError> {
         on_runtime(async move {
-            let address: SocketAddr = format!("{ip}:{port}")
+            let ip: std::net::IpAddr = ip
                 .parse()
                 .map_err(|_| LinkError::InvalidArgument("invalid address".into()))?;
+            let address = SocketAddr::new(ip, port);
 
             let (fingerprint, options) = match (pairing_uri, peer_fingerprint) {
                 (Some(uri), _) => {
@@ -1230,11 +1237,13 @@ impl SessionHandle {
                 "clipboard image is too large".to_owned(),
             ));
         }
+        let blob_id = core_net::file_channel::blob_id_from_root(&blob_hash)
+            .ok_or_else(|| LinkError::InvalidArgument("invalid image hash".to_owned()))?;
         let connection = self.session.connection.clone();
         on_runtime(async move {
             let received = tokio::time::timeout(
                 std::time::Duration::from_secs(10),
-                core_net::file_channel::accept_blob(&connection, expected),
+                core_net::file_channel::accept_blob(&connection, blob_id, expected),
             )
             .await
             .map_err(|_| LinkError::Timeout)?
@@ -1584,6 +1593,8 @@ impl SessionHandle {
         mime: String,
         data: Vec<u8>,
         last: bool,
+        total_bytes: u64,
+        mtime_unix_ms: u64,
         error: String,
     ) -> Result<(), LinkError> {
         if data.len() > MAX_MEDIA_CHUNK {
@@ -1611,6 +1622,8 @@ impl SessionHandle {
                         data,
                         last,
                         mime,
+                        total_bytes,
+                        mtime_unix_ms,
                     },
                 )),
             };
@@ -1666,12 +1679,7 @@ impl SessionHandle {
         writable: bool,
         error: String,
     ) -> Result<(), LinkError> {
-        if entries.len() > MAX_FILE_ENTRIES {
-            return Err(LinkError::InvalidArgument(
-                "too many entries in one folder".to_owned(),
-            ));
-        }
-        let entries = entries
+        let mut entries = entries
             .into_iter()
             .map(|item| core_proto::RemoteEntry {
                 path: item.path,
@@ -1683,6 +1691,11 @@ impl SessionHandle {
                 is_hidden: item.hidden,
             })
             .collect::<Vec<_>>();
+        let next_page_token = if fit_entries(&mut entries) {
+            FILES_LEFT_OUT.to_owned()
+        } else {
+            String::new()
+        };
         let ok = error.is_empty();
         on_runtime(async move {
             let envelope = core_proto::Envelope {
@@ -1700,7 +1713,7 @@ impl SessionHandle {
                     core_proto::FileListResponse {
                         path,
                         entries,
-                        next_page_token: String::new(),
+                        next_page_token,
                         free_bytes,
                         writable,
                     },
@@ -1725,6 +1738,8 @@ impl SessionHandle {
         offset: u64,
         data: Vec<u8>,
         last: bool,
+        total_bytes: u64,
+        mtime_unix_ms: u64,
         error: String,
     ) -> Result<(), LinkError> {
         if data.len() > MAX_FILE_CHUNK {
@@ -1754,6 +1769,8 @@ impl SessionHandle {
                         last,
                         file_name: String::new(),
                         target_dir: String::new(),
+                        total_bytes,
+                        mtime_unix_ms,
                     },
                 )),
             };
@@ -1971,7 +1988,7 @@ impl SessionHandle {
     /// Forward control events to a Kotlin listener until the session closes.
     pub fn listen(&self, listener: Box<dyn SessionListener>) {
         let listener: Arc<dyn SessionListener> = Arc::from(listener);
-        let mut events = self.session.control.subscribe();
+        let events = self.session.control.subscribe();
         let session = Arc::clone(&self.session);
         let Some(handle) = runtime_handle() else {
             return;
@@ -1983,25 +2000,7 @@ impl SessionHandle {
             let cause = closed_session.connection.closed().await;
             closed_listener.on_event(closed_event(&cause));
         });
-        handle.spawn(async move {
-            loop {
-                match events.recv().await {
-                    Ok(envelope) => {
-                        if let Some(reply) = pong_reply(&envelope) {
-                            // A closed channel ends this loop on the next receive.
-                            let _ = session.control.send(reply).await;
-                            continue;
-                        }
-                        listener.on_event(session_event(envelope));
-                    }
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-                }
-                if events.is_empty() && session.control.is_closed() {
-                    break;
-                }
-            }
-        });
+        handle.spawn(forward_events(session, events, listener));
     }
 }
 
@@ -2011,6 +2010,54 @@ impl std::fmt::Debug for SessionHandle {
             .field("session_id", &self.session.session_id)
             .finish_non_exhaustive()
     }
+}
+
+/// Hand every control event to `listener` until the desktop goes away.
+async fn forward_events(
+    session: Arc<Session>,
+    mut events: tokio::sync::broadcast::Receiver<core_proto::Envelope>,
+    listener: Arc<dyn SessionListener>,
+) {
+    let connection = session.connection.clone();
+    loop {
+        // The events that came before the disconnect are handled first.
+        // This task owns the session, so the event channel never closes
+        // by itself: only the connection says that the desktop is gone.
+        let next = tokio::select! {
+            biased;
+            next = events.recv() => next,
+            _ = connection.closed() => break,
+        };
+        match next {
+            Ok(envelope) => {
+                if let Some(reply) = pong_reply(&envelope) {
+                    // After a disconnect the next round ends the loop.
+                    let _ = session.control.send(reply).await;
+                    continue;
+                }
+                listener.on_event(session_event(envelope));
+            }
+            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+        }
+    }
+}
+
+/// Cut the list to what one reply can hold. True when entries were left out.
+fn fit_entries(entries: &mut Vec<core_proto::RemoteEntry>) -> bool {
+    let mut bytes = 0usize;
+    let fitting = entries
+        .iter()
+        .take(MAX_FILE_ENTRIES)
+        .take_while(|entry| {
+            // Two more fields: the tag and the length of the entry.
+            bytes = bytes.saturating_add(core_proto::encoded_len(*entry) + 8);
+            bytes <= MAX_FILE_LIST_BYTES
+        })
+        .count();
+    let cut = fitting < entries.len();
+    entries.truncate(fitting);
+    cut
 }
 
 /// Map one SMS record to the protobuf message.
@@ -2378,6 +2425,92 @@ fn tier_name(tier: core_proto::Tier) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_very_large_folder_is_cut_and_says_so() {
+        let entry = |length: usize| core_proto::RemoteEntry {
+            path: "p".repeat(length),
+            ..Default::default()
+        };
+        let mut few = vec![entry(100); 10];
+        assert!(!fit_entries(&mut few));
+        assert_eq!(few.len(), 10);
+        let mut many = vec![entry(10); MAX_FILE_ENTRIES + 1];
+        assert!(fit_entries(&mut many));
+        assert_eq!(many.len(), MAX_FILE_ENTRIES);
+        let mut long = vec![entry(4000); 1000];
+        assert!(fit_entries(&mut long));
+        assert!(long.len() * 4000 < core_proto::MAX_CONTROL_MESSAGE);
+    }
+
+    struct Ignore;
+
+    impl SessionListener for Ignore {
+        fn on_event(&self, _event: SessionEvent) {}
+    }
+
+    #[tokio::test]
+    async fn the_event_task_ends_and_frees_the_session_after_a_disconnect() {
+        use core_crypto::verifier::{CapturingClientVerifier, PinnedServerVerifier};
+        use core_crypto::{DeviceIdentity, PairSecret};
+        use core_net::endpoint::{client_endpoint, server_endpoint};
+        use core_net::session::{HandshakeOptions, PeerProfile};
+
+        let address = "127.0.0.1:0".parse().unwrap();
+        let profile = |name: &str, kind| {
+            Arc::new(PeerProfile::new(
+                DeviceIdentity::generate(name).unwrap(),
+                name,
+                kind,
+                35,
+                "0.1.0",
+                core_proto::default_base_capabilities(),
+            ))
+        };
+        let desktop = profile("Desktop", core_proto::DeviceKind::Desktop);
+        let phone = profile("Phone", core_proto::DeviceKind::Android);
+        let fingerprint = desktop.identity.fingerprint();
+        let server = server_endpoint(
+            &desktop.identity,
+            Arc::new(CapturingClientVerifier::new(None)),
+            address,
+        )
+        .unwrap();
+        let client = client_endpoint(
+            &phone.identity,
+            Arc::new(PinnedServerVerifier::new(fingerprint)),
+            address,
+        )
+        .unwrap();
+        let secret = PairSecret::generate();
+        let accept = async {
+            let connection = server.accept().await.unwrap().await.unwrap();
+            let options = HandshakeOptions::pairing_unpinned(secret.clone());
+            Session::accept(connection, Arc::clone(&desktop), options)
+                .await
+                .unwrap()
+        };
+        let connect = Session::connect(
+            &client,
+            server.local_addr().unwrap(),
+            Arc::clone(&phone),
+            HandshakeOptions::pairing(fingerprint, secret.clone()),
+        );
+        let (desktop_session, phone_session) = tokio::join!(accept, connect);
+        let session = Arc::new(phone_session.unwrap());
+        let events = session.control.subscribe();
+        let task = tokio::spawn(forward_events(
+            Arc::clone(&session),
+            events,
+            Arc::new(Ignore),
+        ));
+        desktop_session.close("gone").await;
+        tokio::time::timeout(std::time::Duration::from_secs(5), task)
+            .await
+            .expect("the task must end with the connection")
+            .unwrap();
+        assert_eq!(Arc::strong_count(&session), 1);
+    }
 
     #[test]
     fn identity_and_pairing_round_trip() {

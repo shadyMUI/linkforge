@@ -24,6 +24,7 @@ pub mod shell;
 pub mod sync;
 pub mod transport;
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 pub use auth::AdbKey;
@@ -49,6 +50,9 @@ pub struct AdbConnection {
     max_payload: usize,
     next_id: u32,
     banner: String,
+    /// Data that arrived while a write waited for its `OKAY`, with the local
+    /// stream id. `read_stream` returns it first.
+    inbox: VecDeque<(u32, Vec<u8>)>,
 }
 
 impl std::fmt::Debug for AdbConnection {
@@ -72,6 +76,7 @@ impl AdbConnection {
             max_payload: MAX_PAYLOAD,
             next_id: 1,
             banner: String::new(),
+            inbox: VecDeque::new(),
         };
         connection.handshake(key, name).await?;
         Ok(connection)
@@ -194,6 +199,9 @@ impl AdbConnection {
 
     /// Read the next chunk of a stream, or `None` when it closes.
     pub async fn read_stream(&mut self, stream: &Stream) -> Result<Option<Vec<u8>>, AdbError> {
+        if let Some(index) = self.inbox.iter().position(|(id, _)| *id == stream.local) {
+            return Ok(self.inbox.remove(index).map(|(_, payload)| payload));
+        }
         loop {
             let message = self.recv().await?;
             if message.arg1 != stream.local {
@@ -225,6 +233,11 @@ impl AdbConnection {
         }
     }
 
+    /// True when the phone already sent data that nobody read yet.
+    pub fn has_unread(&self, stream: &Stream) -> bool {
+        self.inbox.iter().any(|(id, _)| *id == stream.local)
+    }
+
     /// Write bytes to a stream, waiting for flow control after each chunk.
     pub async fn write_stream(&mut self, stream: &Stream, data: &[u8]) -> Result<(), AdbError> {
         for chunk in data.chunks(self.max_payload) {
@@ -242,6 +255,16 @@ impl AdbConnection {
                 }
                 match message.command {
                     A_OKAY => break,
+                    A_WRTE => {
+                        self.send(Message::new(
+                            A_OKAY,
+                            stream.local,
+                            stream.remote,
+                            Vec::new(),
+                        ))
+                        .await?;
+                        self.inbox.push_back((stream.local, message.payload));
+                    }
                     A_CLSE => {
                         return Err(AdbError::Rejected(
                             "phone closed the stream during a write".into(),
@@ -287,5 +310,71 @@ mod tests {
         };
         assert_eq!(stream.local, 3);
         assert_eq!(stream.remote, 9);
+    }
+
+    /// A phone that answers with prepared messages.
+    struct Script {
+        incoming: VecDeque<u8>,
+        sent: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl Transport for Script {
+        async fn read_exact(&mut self, buf: &mut [u8]) -> Result<(), AdbError> {
+            if self.incoming.len() < buf.len() {
+                return Err(AdbError::Timeout);
+            }
+            for byte in buf {
+                *byte = self.incoming.pop_front().unwrap();
+            }
+            Ok(())
+        }
+
+        async fn write_all(&mut self, data: &[u8]) -> Result<(), AdbError> {
+            self.sent.lock().unwrap().extend_from_slice(data);
+            Ok(())
+        }
+
+        async fn shutdown(&mut self) -> Result<(), AdbError> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_push_that_fails_early_reports_the_reason_and_stops() {
+        let mut fail = Vec::from(*b"FAIL");
+        fail.extend_from_slice(&23u32.to_le_bytes());
+        fail.extend_from_slice(b"No space left on device");
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut incoming = VecDeque::new();
+        for message in [
+            Message::new(A_CNXN, A_VERSION, 4096, b"device::".to_vec()),
+            Message::new(A_OKAY, 9, 1, Vec::new()),
+            // SEND is accepted, then the reason arrives before the OKAY of the
+            // first DATA chunk.
+            Message::new(A_OKAY, 9, 1, Vec::new()),
+            Message::new(A_WRTE, 9, 1, fail),
+            Message::new(A_OKAY, 9, 1, Vec::new()),
+        ] {
+            incoming.extend(message.encode().unwrap());
+        }
+        let transport = Box::new(Script {
+            incoming,
+            sent: std::sync::Arc::clone(&sent),
+        });
+        let key = AdbKey::generate().unwrap();
+        let mut connection = AdbConnection::connect(transport, &key, "test").await.unwrap();
+        let data = vec![0u8; 3 * sync::SYNC_DATA_MAX];
+        let error = sync::push(&mut connection, "/data/local/tmp/x", &data, 0)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, AdbError::Rejected(message) if message == "No space left on device"),
+            "{error}"
+        );
+        assert!(
+            sent.lock().unwrap().len() < 2 * sync::SYNC_DATA_MAX,
+            "the rest of the file must not be sent"
+        );
     }
 }

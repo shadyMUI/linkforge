@@ -9,7 +9,7 @@ use crate::projection::Snapshot;
 use crate::Daemon;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 
 /// Named pipe used on Windows.
 #[cfg(windows)]
@@ -266,8 +266,9 @@ pub enum Response {
     Thumbnail {
         /// Image MIME type.
         mime: String,
-        /// Encoded image bytes.
-        data: Vec<u8>,
+        /// Encoded image bytes as base64. JSON numbers would need up to four
+        /// characters per byte and far more memory in the window.
+        data: String,
     },
     /// Apps on the phone.
     Apps {
@@ -466,21 +467,25 @@ fn socket_path() -> std::path::PathBuf {
     dir.join(format!("linkforge-daemon-{user}.sock"))
 }
 
+/// One complete request line. `None` when the client sent nothing, a line
+/// longer than [`MAX_LINE`], or a line without its end.
+async fn read_request<R: AsyncRead + Unpin>(reader: R) -> Option<Vec<u8>> {
+    // Read at most one byte past the limit, so a long line cannot grow memory.
+    let mut reader = BufReader::new(reader).take(MAX_LINE as u64 + 1);
+    let mut line = Vec::new();
+    reader.read_until(b'\n', &mut line).await.ok()?;
+    (line.len() <= MAX_LINE && line.last() == Some(&b'\n')).then_some(line)
+}
+
 async fn handle<S>(daemon: Arc<Daemon>, stream: S)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (read_half, mut write_half) = tokio::io::split(stream);
-    let mut reader = BufReader::new(read_half);
-    let mut line = String::new();
-    match reader.read_line(&mut line).await {
-        Ok(0) | Err(_) => return,
-        Ok(_) => {}
-    }
-    if line.len() > MAX_LINE {
+    let Some(line) = read_request(read_half).await else {
         return;
-    }
-    let response = match serde_json::from_str::<Request>(line.trim_end()) {
+    };
+    let response = match serde_json::from_slice::<Request>(&line) {
         Ok(request) => dispatch(daemon, request).await,
         Err(err) => Response::Error {
             message: format!("invalid request: {err}"),
@@ -492,6 +497,13 @@ where
     payload.push(b'\n');
     let _ = write_half.write_all(&payload).await;
     let _ = write_half.flush().await;
+}
+
+fn thumbnail(mime: String, data: &[u8]) -> Response {
+    Response::Thumbnail {
+        mime,
+        data: crate::phone::base64(data),
+    }
 }
 
 fn reply(result: Result<Snapshot, String>) -> Response {
@@ -603,17 +615,17 @@ async fn dispatch(daemon: Arc<Daemon>, request: Request) -> Response {
             )
             .await
         {
-            Ok((mime, data)) => Response::Thumbnail { mime, data },
+            Ok((mime, data)) => thumbnail(mime, &data),
             Err(message) => Response::Error { message },
         },
         Request::FetchPhotoPreview { media_id } => {
             match daemon.fetch_photo_preview(media_id).await {
-                Ok((mime, data)) => Response::Thumbnail { mime, data },
+                Ok((mime, data)) => thumbnail(mime, &data),
                 Err(message) => Response::Error { message },
             }
         }
         Request::FetchPhotoFull { media_id } => match daemon.fetch_photo_full(media_id).await {
-            Ok((mime, data)) => Response::Thumbnail { mime, data },
+            Ok((mime, data)) => thumbnail(mime, &data),
             Err(message) => Response::Error { message },
         },
         Request::SavePhoto {
@@ -692,6 +704,35 @@ mod tests {
     fn pong_reply_uses_the_name_the_window_reads() {
         let json = serde_json::to_string(&Response::Pong { rtt_ms: 8 }).unwrap();
         assert_eq!(json, r#"{"type":"pong","rtt_ms":8}"#);
+    }
+
+    #[test]
+    fn image_reply_carries_base64_in_the_field_the_window_reads() {
+        let json = serde_json::to_string(&thumbnail("image/png".to_owned(), b"foobar")).unwrap();
+        assert_eq!(json, r#"{"type":"thumbnail","mime":"image/png","data":"Zm9vYmFy"}"#);
+    }
+
+    #[tokio::test]
+    async fn a_request_line_at_the_limit_is_accepted() {
+        let mut line = vec![b' '; MAX_LINE - 1];
+        line.push(b'\n');
+        assert_eq!(read_request(line.as_slice()).await.unwrap().len(), MAX_LINE);
+    }
+
+    #[tokio::test]
+    async fn a_request_line_over_the_limit_is_refused() {
+        let mut line = vec![b' '; MAX_LINE];
+        line.push(b'\n');
+        assert!(read_request(line.as_slice()).await.is_none());
+        // An endless line stops at the limit instead of filling memory.
+        assert!(read_request(tokio::io::repeat(b'a')).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_request_without_its_end_is_refused() {
+        assert!(read_request(&b"{\"cmd\":\"quit\"}"[..]).await.is_none());
+        assert!(read_request(&b""[..]).await.is_none());
+        assert!(read_request(&b"{\"cmd\":\"quit\"}\n"[..]).await.is_some());
     }
 
     #[cfg(windows)]

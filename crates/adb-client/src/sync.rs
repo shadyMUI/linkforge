@@ -108,8 +108,14 @@ pub async fn push(
         connection
             .write_stream(&stream, &data_chunk(chunk))
             .await?;
+        // The phone speaks before the end only to report a failure.
+        if connection.has_unread(&stream) {
+            break;
+        }
     }
-    connection.write_stream(&stream, &done(mtime)).await?;
+    if !connection.has_unread(&stream) {
+        connection.write_stream(&stream, &done(mtime)).await?;
+    }
 
     let reply = read_status(connection, &stream).await?;
     connection.close_stream(&stream).await?;

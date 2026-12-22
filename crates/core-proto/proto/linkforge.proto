@@ -532,6 +532,10 @@ message MediaChunk {
   bytes data = 3;
   bool last = 4;
   string mime = 5;
+  // Size and time of the original on the phone, so a copy that resumes never
+  // joins two versions. 0 from phones that do not send them.
+  uint64 total_bytes = 6;
+  uint64 mtime_unix_ms = 7;
 }
 
 // Delete one photo from the phone gallery.
@@ -611,6 +615,10 @@ message FileChunk {
   bool last = 5;
   string file_name = 6;          // upload: name to create
   string target_dir = 7;         // upload: folder on the phone
+  // Download: size and time of the file on the phone, so a copy that resumes
+  // never joins two versions. 0 from phones that do not send them.
+  uint64 total_bytes = 8;
+  uint64 mtime_unix_ms = 9;
 }
 
 message FileChunkAck {
@@ -1036,6 +1044,9 @@ message PcScreenResponse {
   uint32 stream_height = 4;
   uint32 max_fps = 5;
   Status status = 6;
+  // Also in every PC_SCREEN_FRAME header, so the phone skips a stream left
+  // over from an earlier request. 0 = not checked.
+  uint32 stream_id = 7;
 }
 
 enum PcInputKind {

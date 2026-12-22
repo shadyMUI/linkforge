@@ -68,6 +68,18 @@ impl WasapiDuplex {
         })
     }
 
+    /// Both audio threads end by themselves only when Windows loses the
+    /// device, for example because the phone went away.
+    fn check(&self) -> Result<(), HfpError> {
+        if !self.running {
+            return Err(HfpError::NotRunning);
+        }
+        if self.threads.iter().any(JoinHandle::is_finished) {
+            return Err(HfpError::Device("the call audio device is gone".to_owned()));
+        }
+        Ok(())
+    }
+
     fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         for thread in self.threads.drain(..) {
@@ -157,21 +169,17 @@ impl CallAudio for WasapiDuplex {
     }
 
     fn read(&mut self, output: &mut [f32]) -> Result<usize, HfpError> {
-        if !self.running {
-            return Err(HfpError::NotRunning);
-        }
+        self.check()?;
         Ok(lock(&self.microphone).pop(output))
     }
 
     fn write(&mut self, samples: &[f32]) -> Result<usize, HfpError> {
-        if !self.running {
-            return Err(HfpError::NotRunning);
-        }
+        self.check()?;
         Ok(lock(&self.speaker).push(samples))
     }
 
     fn is_running(&self) -> bool {
-        self.running
+        self.check().is_ok()
     }
 
     fn latency_ms(&self) -> u32 {
@@ -224,7 +232,9 @@ fn render_thread(
     let channels = format.channels as usize;
     while !stop.load(Ordering::Relaxed) {
         // SAFETY: the client is started and lives in this thread.
-        let padding = unsafe { client.GetCurrentPadding() }.unwrap_or(buffer_size);
+        let Ok(padding) = (unsafe { client.GetCurrentPadding() }) else {
+            break;
+        };
         let available = buffer_size.saturating_sub(padding);
         if available == 0 {
             thread::sleep(IDLE_SLEEP);
@@ -292,7 +302,9 @@ fn capture_thread(
     let channels = format.channels as usize;
     while !stop.load(Ordering::Relaxed) {
         // SAFETY: the client is started and lives in this thread.
-        let packet = unsafe { capture.GetNextPacketSize() }.unwrap_or(0);
+        let Ok(packet) = (unsafe { capture.GetNextPacketSize() }) else {
+            break;
+        };
         if packet == 0 {
             thread::sleep(IDLE_SLEEP);
             continue;
@@ -422,6 +434,22 @@ mod tests {
         let mut backend = WasapiDuplex::new().unwrap();
         let mut output = [0.0f32; 4];
         assert!(matches!(backend.read(&mut output), Err(HfpError::NotRunning)));
+        assert!(matches!(backend.write(&[0.0]), Err(HfpError::NotRunning)));
+    }
+
+    #[test]
+    fn a_lost_device_is_an_error_and_not_silence() {
+        let mut backend = WasapiDuplex::new().unwrap();
+        backend.running = true;
+        let thread = thread::spawn(|| {});
+        while !thread.is_finished() {
+            thread::yield_now();
+        }
+        backend.threads.push(thread);
+        assert!(!backend.is_running());
+        assert!(matches!(backend.read(&mut [0.0]), Err(HfpError::Device(_))));
+        assert!(matches!(backend.write(&[0.0]), Err(HfpError::Device(_))));
+        backend.stop();
         assert!(matches!(backend.write(&[0.0]), Err(HfpError::NotRunning)));
     }
 }

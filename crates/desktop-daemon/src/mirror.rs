@@ -261,6 +261,10 @@ pub async fn start(
             },
         )),
     };
+    let stale = VideoReceiver::discard_waiting(&session.connection);
+    if stale > 0 {
+        tracing::warn!(stale, "dropped video streams that nobody accepted");
+    }
     let response = session
         .control
         .request_with_timeout(request, DISPLAY_REPLY_TIMEOUT)
@@ -282,13 +286,19 @@ pub async fn start(
     let width = display.width.max(320);
     let height = display.height.max(240);
 
-    let mut receiver = tokio::time::timeout(
+    let accepted = tokio::time::timeout(
         VIDEO_ACCEPT_TIMEOUT,
         VideoReceiver::accept(&session.connection),
     )
-    .await
-    .map_err(|_| "the phone did not open a video stream".to_owned())?
-    .map_err(|error| error.to_string())?;
+    .await;
+    let mut receiver = match accepted {
+        Ok(result) => result.map_err(|error| error.to_string())?,
+        Err(_) => {
+            // The phone already captures its screen for this session.
+            send_end(&session, &display.session_id, "no video stream").await;
+            return Err("the phone did not open a video stream".to_owned());
+        }
+    };
 
     let player_stats = Arc::new(PlayerStats::default());
     let latency = Arc::new(std::sync::Mutex::new(None));

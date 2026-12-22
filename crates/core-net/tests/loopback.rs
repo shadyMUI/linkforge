@@ -132,7 +132,7 @@ async fn pc_screen_frames_cross_the_loopback() {
     let fixture = Fixture::new();
     let (server, client) = fixture.pair().await;
     let reader = tokio::spawn(async move {
-        let mut receiver = PcScreenReceiver::accept(&client.connection).await.unwrap();
+        let mut receiver = PcScreenReceiver::accept(&client.connection, 2).await.unwrap();
         let mut frames = Vec::new();
         let mut ended = false;
         while let Some(message) = receiver.next_message().await.unwrap() {
@@ -146,7 +146,11 @@ async fn pc_screen_frames_cross_the_loopback() {
         }
         (frames, ended)
     });
-    let mut sender = PcScreenSender::open(&server.connection).await.unwrap();
+    // Two streams of earlier requests are still in the queue: one ended before
+    // its first picture, the other did not.
+    drop(PcScreenSender::open(&server.connection, 1).await.unwrap());
+    let mut stale = PcScreenSender::open(&server.connection, 1).await.unwrap();
+    let mut sender = PcScreenSender::open(&server.connection, 2).await.unwrap();
     let first = PcFrame {
         seq: 1,
         width: 1280,
@@ -159,6 +163,13 @@ async fn pc_screen_frames_cross_the_loopback() {
         height: 720,
         jpeg: vec![0xAB; 300_000],
     };
+    stale
+        .send_frame(&PcFrame {
+            seq: 9,
+            ..first.clone()
+        })
+        .await
+        .unwrap();
     sender.send_frame(&first).await.unwrap();
     sender.send_frame(&second).await.unwrap();
     sender.finish().await.unwrap();
@@ -436,12 +447,73 @@ async fn five_mebibyte_blob_round_trip() {
     let sender = FileSender::new(client.connection.clone(), 0);
     let accept = server.connection.clone();
     let length = data.len();
-    let receiver = tokio::spawn(async move { accept_blob(&accept, length).await });
+    // An image that the other side gave up on must not take the place of this one.
+    sender.send_blob(7, &[1, 2, 3]).await.expect("send stale blob");
+    let receiver = tokio::spawn(async move { accept_blob(&accept, blob_id, length).await });
     let sent = sender.send_blob(blob_id, &data).await.expect("send blob");
     let received = receiver.await.unwrap().expect("accept blob");
     assert_eq!(received, expected);
     assert_eq!(sent.root_hex, root);
     assert!(sent.matches(&root));
+}
+
+#[tokio::test]
+async fn an_oversize_message_is_refused_and_the_session_goes_on() {
+    use core_proto::{envelope, Envelope};
+
+    let (server, client) = Fixture::new().pair().await;
+    let message = |size: usize| Envelope {
+        msg_id: 0,
+        reply_to: 0,
+        status: None,
+        body: Some(envelope::Body::WallpaperResponse(
+            core_proto::WallpaperResponse {
+                home: vec![1; size],
+                lock: Vec::new(),
+            },
+        )),
+    };
+    let mut events = server.control.subscribe();
+    let too_large = message(core_proto::MAX_CONTROL_MESSAGE);
+    assert!(client.control.send(too_large.clone()).await.is_err());
+    assert!(client.control.request(too_large).await.is_err());
+    client.control.send(message(1000)).await.expect("send");
+    let received = tokio::time::timeout(Duration::from_secs(5), events.recv())
+        .await
+        .expect("the session must still work")
+        .unwrap();
+    assert_eq!(received.body, message(1000).body);
+}
+
+#[tokio::test]
+async fn a_public_address_is_never_dialled() {
+    let fixture = Fixture::new();
+    let error = core_net::Session::connect(
+        &fixture.phone_endpoint,
+        "8.8.8.8:443".parse().unwrap(),
+        Arc::clone(&fixture.phone),
+        core_net::session::HandshakeOptions::default(),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(error, core_net::NetError::InvalidField(_)), "{error}");
+}
+
+#[tokio::test]
+async fn waiting_video_streams_are_discarded_before_a_new_request() {
+    let (server, client) = Fixture::new().pair().await;
+    let stale = VideoSender::open(&client.connection).await.unwrap();
+    stale.finish(0).await.unwrap();
+    let mut discarded = 0;
+    for _ in 0..100 {
+        discarded = VideoReceiver::discard_waiting(&server.connection);
+        if discarded > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(discarded, 1);
+    assert_eq!(VideoReceiver::discard_waiting(&server.connection), 0);
 }
 
 #[tokio::test]

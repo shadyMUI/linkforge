@@ -10,6 +10,7 @@
 use adb_client::{AdbConnection, AdbKey, UsbTransport};
 use anyhow::{anyhow, Context, Result};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// Name of the dex next to the daemon binary.
 pub const DEX_FILE: &str = "linkforge-shell.dex";
@@ -19,6 +20,9 @@ pub const TOKEN_FILE: &str = "shell-token";
 
 /// Marker for a token that the phone started itself through Shizuku.
 const PHONE_TOKEN_FILE: &str = "shell-token-phone";
+
+/// How long the phone may take to store the dex and start the shell server.
+const LAUNCH_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// One successful elevation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,8 +52,10 @@ pub async fn elevate(dex_path: &Path) -> Result<Elevation> {
         .map_err(|error| anyhow!("ADB handshake failed: {error}"))?;
     let banner = connection.banner().to_owned();
     let token = fresh_token();
-    let pid = adb_client::bootstrap::elevate_detached(&mut connection, &dex, &token)
+    let launch = adb_client::bootstrap::elevate_detached(&mut connection, &dex, &token);
+    let pid = tokio::time::timeout(LAUNCH_TIMEOUT, launch)
         .await
+        .map_err(|_| anyhow!("shell server launch failed: the phone stopped answering"))?
         .map_err(|error| anyhow!("shell server launch failed: {error}"))?;
     save_token(&token)?;
     Ok(Elevation { banner, pid, token })

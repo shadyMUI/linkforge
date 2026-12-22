@@ -72,12 +72,16 @@ impl std::fmt::Debug for UsbTransport {
 }
 
 impl UsbTransport {
-    /// Find the first attached ADB interface and open it.
+    /// Open the first attached ADB interface that this program can use.
+    ///
+    /// Another program, for example an ADB server, may own one of the phones.
+    /// The error of the last phone is returned only when none works.
     pub async fn open() -> Result<Self, AdbError> {
         let devices = nusb::list_devices()
             .await
             .map_err(|err| AdbError::Usb(err.to_string()))?;
 
+        let mut failure = AdbError::NoDevice;
         for info in devices {
             let Some(interface) = info
                 .interfaces()
@@ -85,59 +89,70 @@ impl UsbTransport {
             else {
                 continue;
             };
-            let interface_number = interface.interface_number();
-            let device = info
-                .open()
-                .await
-                .map_err(|err| AdbError::Usb(err.to_string()))?;
-            let interface = device
-                .claim_interface(interface_number)
-                .await
-                .map_err(|err| AdbError::Usb(err.to_string()))?;
-
-            let mut bulk_in = None;
-            let mut bulk_out = None;
-            if let Some(descriptor) = interface.descriptor() {
-                for endpoint in descriptor.endpoints() {
-                    if endpoint.transfer_type() != TransferType::Bulk {
-                        continue;
-                    }
-                    let address = endpoint.address();
-                    if address & 0x80 != 0 {
-                        bulk_in.get_or_insert(address);
-                    } else {
-                        bulk_out.get_or_insert(address);
-                    }
+            match Self::open_interface(&info, interface.interface_number()).await {
+                Ok(transport) => return Ok(transport),
+                Err(error) => {
+                    tracing::debug!(%error, "cannot use this ADB interface");
+                    failure = error;
                 }
             }
-            let (Some(bulk_in), Some(bulk_out)) = (bulk_in, bulk_out) else {
-                return Err(AdbError::Usb(
-                    "ADB interface has no bulk IN/OUT endpoint pair".into(),
-                ));
-            };
-            tracing::debug!(
-                interface = interface_number,
-                bulk_in = format_args!("{bulk_in:#04x}"),
-                bulk_out = format_args!("{bulk_out:#04x}"),
-                "claiming the ADB interface"
-            );
-
-            let reader = interface
-                .endpoint::<Bulk, In>(bulk_in)
-                .map_err(|err| AdbError::Usb(err.to_string()))?
-                .reader(16 * 1024);
-            let writer = interface
-                .endpoint::<Bulk, Out>(bulk_out)
-                .map_err(|err| AdbError::Usb(err.to_string()))?
-                .writer(16 * 1024);
-            return Ok(Self {
-                _interface: interface,
-                reader,
-                writer,
-            });
         }
+        Err(failure)
+    }
 
-        Err(AdbError::NoDevice)
+    async fn open_interface(
+        info: &nusb::DeviceInfo,
+        interface_number: u8,
+    ) -> Result<Self, AdbError> {
+        let device = info
+            .open()
+            .await
+            .map_err(|err| AdbError::Usb(err.to_string()))?;
+        let interface = device
+            .claim_interface(interface_number)
+            .await
+            .map_err(|err| AdbError::Usb(err.to_string()))?;
+
+        let mut bulk_in = None;
+        let mut bulk_out = None;
+        if let Some(descriptor) = interface.descriptor() {
+            for endpoint in descriptor.endpoints() {
+                if endpoint.transfer_type() != TransferType::Bulk {
+                    continue;
+                }
+                let address = endpoint.address();
+                if address & 0x80 != 0 {
+                    bulk_in.get_or_insert(address);
+                } else {
+                    bulk_out.get_or_insert(address);
+                }
+            }
+        }
+        let (Some(bulk_in), Some(bulk_out)) = (bulk_in, bulk_out) else {
+            return Err(AdbError::Usb(
+                "ADB interface has no bulk IN/OUT endpoint pair".into(),
+            ));
+        };
+        tracing::debug!(
+            interface = interface_number,
+            bulk_in = format_args!("{bulk_in:#04x}"),
+            bulk_out = format_args!("{bulk_out:#04x}"),
+            "claiming the ADB interface"
+        );
+
+        let reader = interface
+            .endpoint::<Bulk, In>(bulk_in)
+            .map_err(|err| AdbError::Usb(err.to_string()))?
+            .reader(16 * 1024);
+        let writer = interface
+            .endpoint::<Bulk, Out>(bulk_out)
+            .map_err(|err| AdbError::Usb(err.to_string()))?
+            .writer(16 * 1024);
+        Ok(Self {
+            _interface: interface,
+            reader,
+            writer,
+        })
     }
 }
 

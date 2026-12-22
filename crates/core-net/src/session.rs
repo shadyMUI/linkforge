@@ -166,6 +166,11 @@ impl Session {
         options: HandshakeOptions,
     ) -> Result<Self, NetError> {
         local.validate()?;
+        if !core_crypto::pairing::is_lan_address(addr.ip().to_canonical()) {
+            return Err(NetError::InvalidField(
+                "the address is not on the local network",
+            ));
+        }
         let connecting = endpoint
             .connect(addr, SERVER_NAME)
             .map_err(NetError::Connect)?;

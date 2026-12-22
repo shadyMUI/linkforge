@@ -2,7 +2,8 @@
 //!
 //! The desktop opens one unidirectional stream per control session and writes
 //! `PC_SCREEN_FRAME` frames: an 8-byte header (width, height, sequence) and
-//! one JPEG picture. `PC_SCREEN_EOS` ends the stream.
+//! one JPEG picture. `PC_SCREEN_EOS` ends the stream. The timestamp field of
+//! the frame header holds the stream id from `PcScreenResponse`.
 
 use crate::error::NetError;
 use crate::stream_io::read_frame;
@@ -77,19 +78,26 @@ pub fn decode_frame(payload: &[u8]) -> Result<PcFrame, NetError> {
 #[derive(Debug)]
 pub struct PcScreenSender {
     send: quinn::SendStream,
+    stream_id: u32,
 }
 
 impl PcScreenSender {
-    /// Open the PC screen uni-stream.
-    pub async fn open(connection: &Connection) -> Result<Self, NetError> {
+    /// Open the PC screen uni-stream. Every frame carries `stream_id`.
+    pub async fn open(connection: &Connection, stream_id: u32) -> Result<Self, NetError> {
         let send = connection.open_uni().await.map_err(NetError::Connection)?;
-        Ok(Self { send })
+        Ok(Self { send, stream_id })
+    }
+
+    /// Id that the phone uses to recognise this stream.
+    #[must_use]
+    pub fn stream_id(&self) -> u32 {
+        self.stream_id
     }
 
     /// Send one picture.
     pub async fn send_frame(&mut self, frame: &PcFrame) -> Result<(), NetError> {
         let payload = encode_frame(frame)?;
-        let mut header = FrameHeader::new(MsgType::PcScreenFrame, 0, 0);
+        let mut header = FrameHeader::new(MsgType::PcScreenFrame, u64::from(self.stream_id), 0);
         header.payload_len =
             u32::try_from(payload.len()).map_err(|_| NetError::InvalidField("payload_len"))?;
         let mut buffer = Vec::with_capacity(HEADER_SIZE + payload.len());
@@ -112,17 +120,40 @@ impl PcScreenSender {
 #[derive(Debug)]
 pub struct PcScreenReceiver {
     recv: quinn::RecvStream,
+    first: Option<PcFrame>,
 }
 
 impl PcScreenReceiver {
-    /// Accept the PC's screen uni-stream.
-    pub async fn accept(connection: &Connection) -> Result<Self, NetError> {
-        let recv = connection.accept_uni().await.map_err(NetError::Connection)?;
-        Ok(Self { recv })
+    /// Accept the PC's screen uni-stream with this id and wait for its first
+    /// picture.
+    ///
+    /// Streams arrive in the order they were opened. One that belongs to an
+    /// earlier request, or that ended without a picture, is skipped: taking it
+    /// would leave the phone one stream behind until it reconnects. An id of 0
+    /// comes from a desktop that does not send ids, and accepts any stream.
+    pub async fn accept(connection: &Connection, stream_id: u32) -> Result<Self, NetError> {
+        loop {
+            let mut recv = connection.accept_uni().await.map_err(NetError::Connection)?;
+            let (header, payload) = match read_frame(&mut recv).await {
+                Ok(frame) => frame,
+                Err(NetError::Read(quinn::ReadError::ConnectionLost(error))) => {
+                    return Err(NetError::Connection(error));
+                }
+                Err(_) => continue,
+            };
+            let ours = stream_id == 0 || header.pts_us == u64::from(stream_id);
+            if header.msg_type == MsgType::PcScreenFrame && ours {
+                let first = Some(decode_frame(&payload)?);
+                return Ok(Self { recv, first });
+            }
+        }
     }
 
     /// Read the next message, or `None` at a clean end of stream.
     pub async fn next_message(&mut self) -> Result<Option<PcStreamMessage>, NetError> {
+        if let Some(frame) = self.first.take() {
+            return Ok(Some(PcStreamMessage::Frame(frame)));
+        }
         let (header, payload) = match read_frame(&mut self.recv).await {
             Ok(frame) => frame,
             Err(NetError::ReadExact) => return Ok(None),

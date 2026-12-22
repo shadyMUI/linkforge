@@ -120,10 +120,12 @@ impl CallAudio for PipeWireHfp {
             })
             .map_err(|error| HfpError::Device(error.to_string()))?;
         self.thread = Some(thread);
+        // `shutdown` needs the sender when the start fails, or it would wait for
+        // a thread that nobody told to stop.
+        self.stop = Some(stop_tx);
 
         match ready_rx.recv_timeout(START_TIMEOUT) {
             Ok(Ok(())) => {
-                self.stop = Some(stop_tx);
                 self.running = true;
                 Ok(())
             }
@@ -374,15 +376,16 @@ fn connect_stream(
         .map_err(|error| format!("PipeWire refused the stream: {error}"))
 }
 
-/// UUIDs for the hands-free profile and the hands-free audio gateway.
-const HFP_UUIDS: [&str; 2] = [
-    "0000111e-0000-1000-8000-00805f9b34fb",
+/// UUIDs of the audio gateway role: hands-free and the older headset profile.
+/// Phones offer them; a headset offers the other side (111e and 1108).
+const GATEWAY_UUIDS: [&str; 2] = [
     "0000111f-0000-1000-8000-00805f9b34fb",
+    "00001112-0000-1000-8000-00805f9b34fb",
 ];
 
-fn is_handsfree_uuid(uuid: &str) -> bool {
+fn is_gateway_uuid(uuid: &str) -> bool {
     let lower = uuid.to_ascii_lowercase();
-    HFP_UUIDS.contains(&lower.as_str())
+    GATEWAY_UUIDS.contains(&lower.as_str())
 }
 
 /// Ask BlueZ for every Bluetooth object it knows about.
@@ -426,7 +429,7 @@ fn find_hfp_device() -> Result<(String, String), HfpError> {
             .get("UUIDs")
             .and_then(|value| Vec::<String>::try_from(value.clone()).ok())
             .unwrap_or_default();
-        if !uuids.iter().any(|uuid| is_handsfree_uuid(uuid)) {
+        if !uuids.iter().any(|uuid| is_gateway_uuid(uuid)) {
             continue;
         }
         let name = device
@@ -452,11 +455,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn handsfree_uuids_are_recognised() {
-        assert!(is_handsfree_uuid("0000111E-0000-1000-8000-00805F9B34FB"));
-        assert!(is_handsfree_uuid("0000111f-0000-1000-8000-00805f9b34fb"));
-        assert!(!is_handsfree_uuid("0000110b-0000-1000-8000-00805f9b34fb"));
-        assert!(!is_handsfree_uuid(""));
+    fn a_phone_is_recognised_and_a_headset_is_not() {
+        assert!(is_gateway_uuid("0000111F-0000-1000-8000-00805F9B34FB"));
+        assert!(is_gateway_uuid("00001112-0000-1000-8000-00805f9b34fb"));
+        assert!(!is_gateway_uuid("0000111e-0000-1000-8000-00805f9b34fb"));
+        assert!(!is_gateway_uuid("0000110b-0000-1000-8000-00805f9b34fb"));
+        assert!(!is_gateway_uuid(""));
     }
 
     #[test]

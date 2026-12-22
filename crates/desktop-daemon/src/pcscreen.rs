@@ -12,7 +12,7 @@
 use core_net::pc_channel::{PcFrame, PcScreenSender};
 use core_net::Session;
 use core_proto::{ErrorCode, PcInput, PcInputKind, PcScreenRequest, PcScreenResponse, Status};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -24,12 +24,16 @@ pub const DEFAULT_QUALITY: u8 = 65;
 pub const DEFAULT_MAX_FPS: u32 = 12;
 
 /// Modifier bits shared with the protocol (`PcModifier` values).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const MOD_CTRL: u32 = 1;
 /// Shift bit.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const MOD_SHIFT: u32 = 2;
 /// Alt bit.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const MOD_ALT: u32 = 4;
 /// Windows key bit.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const MOD_WIN: u32 = 8;
 
 /// Longest text typed in one message.
@@ -94,6 +98,7 @@ pub fn stream_size(screen_width: u32, screen_height: u32, max_width: u32) -> (u3
 
 /// Turn a 0..1 position on the picture into the 0..65535 range of Windows'
 /// absolute mouse coordinates.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn absolute_xy(x: f32, y: f32) -> (i32, i32) {
     let nx = if x.is_nan() { 0.0 } else { x.clamp(0.0, 1.0) };
     let ny = if y.is_nan() { 0.0 } else { y.clamp(0.0, 1.0) };
@@ -105,6 +110,7 @@ pub fn absolute_xy(x: f32, y: f32) -> (i32, i32) {
 
 /// Virtual-key code for a key name. Letters and digits map to their ASCII
 /// codes; other characters need [`char_code`].
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn named_key_vk(name: &str) -> Option<u16> {
     let lower = name.trim().to_ascii_lowercase();
     let named = match lower.as_str() {
@@ -170,6 +176,7 @@ pub fn named_key_vk(name: &str) -> Option<u16> {
 ///
 /// The second value is true when typing the key needs Shift on this keyboard
 /// layout (for example `?` on many layouts).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn key_code(name: &str) -> Option<(u16, bool)> {
     if let Some(vk) = named_key_vk(name) {
         return Some((vk, false));
@@ -202,11 +209,13 @@ fn char_code(ch: char) -> Option<(u16, bool)> {
 }
 
 #[cfg(not(windows))]
+#[cfg_attr(not(windows), allow(dead_code))]
 fn char_code(_ch: char) -> Option<(u16, bool)> {
     None
 }
 
 /// A shortcut split into a key and modifier bits.
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParsedCombo {
     /// Virtual-key code of the final key.
@@ -216,6 +225,7 @@ pub struct ParsedCombo {
 }
 
 /// Parse a shortcut such as `ctrl+shift+esc`, `alt+tab` or `win+d`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn parse_combo(combo: &str) -> Result<ParsedCombo, String> {
     let parts: Vec<&str> = combo
         .split('+')
@@ -248,10 +258,52 @@ struct Running {
     task: tokio::task::JoinHandle<()>,
 }
 
+/// Mouse buttons and keys that the phone pressed and did not release yet.
+#[derive(Debug, Default)]
+struct Held {
+    buttons: Vec<u32>,
+    /// Key name with the modifiers that went down with it.
+    keys: Vec<(String, u32)>,
+}
+
+impl Held {
+    /// Remember a press, or forget it after its release.
+    fn note(&mut self, input: &PcInput) {
+        match PcInputKind::try_from(input.kind) {
+            Ok(PcInputKind::PointerButton) => {
+                self.buttons.retain(|button| *button != input.button);
+                if input.down {
+                    self.buttons.push(input.button);
+                }
+            }
+            Ok(PcInputKind::Key) => {
+                self.keys.retain(|(name, _)| *name != input.key);
+                if input.down {
+                    self.keys.push((input.key.clone(), input.modifiers));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// True when `input` releases something that is still pressed.
+    fn releases(&self, input: &PcInput) -> bool {
+        if input.down {
+            return false;
+        }
+        match PcInputKind::try_from(input.kind) {
+            Ok(PcInputKind::PointerButton) => self.buttons.contains(&input.button),
+            Ok(PcInputKind::Key) => self.keys.iter().any(|(name, _)| *name == input.key),
+            _ => false,
+        }
+    }
+}
+
 /// The single screen stream of the daemon.
 #[derive(Debug, Default)]
 pub struct PcRemote {
     running: Mutex<Option<Running>>,
+    held: Mutex<Held>,
 }
 
 impl std::fmt::Debug for Running {
@@ -267,13 +319,52 @@ impl PcRemote {
         Self::default()
     }
 
-    /// Stop the running stream, if any.
+    /// Stop the running stream, if any, and release what the phone still holds.
+    ///
+    /// The link can drop in the middle of a drag. Without the release the PC
+    /// would go on dragging until somebody clicks its own mouse.
     pub fn stop(&self) {
         let running = self.running.lock().ok().and_then(|mut slot| slot.take());
         if let Some(running) = running {
             running.stop.store(true, Ordering::Relaxed);
             running.task.abort();
         }
+        let held = self
+            .held
+            .lock()
+            .map(|mut held| std::mem::take(&mut *held))
+            .unwrap_or_default();
+        for button in held.buttons {
+            if let Err(error) = platform::release_button(button) {
+                tracing::warn!(%error, button, "cannot release the mouse button");
+            }
+        }
+        for (name, modifiers) in held.keys {
+            if let Err(error) = platform::key(&name, false, modifiers) {
+                tracing::warn!(%error, "cannot release the key");
+            }
+        }
+    }
+
+    /// Send the mouse or keyboard event received from the phone.
+    ///
+    /// Without a running stream only the release of something still pressed is
+    /// accepted: the phone controls the PC only while it shows the screen.
+    pub fn apply(&self, input: &PcInput) -> Result<(), String> {
+        let streaming = self
+            .running
+            .lock()
+            .is_ok_and(|slot| slot.as_ref().is_some_and(|running| !running.task.is_finished()));
+        let mut held = self
+            .held
+            .lock()
+            .map_err(|_| "the input state is unavailable".to_owned())?;
+        if !streaming && !held.releases(input) {
+            return Err("no screen stream is running".to_owned());
+        }
+        apply_input(input)?;
+        held.note(input);
+        Ok(())
     }
 }
 
@@ -297,67 +388,101 @@ fn failure(code: ErrorCode, message: &str) -> PcScreenResponse {
     }
 }
 
-/// Start (or replace) the screen stream for one phone request.
+/// Id for one stream. The phone treats 0 as "no id".
+fn next_stream_id() -> u32 {
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    LAST.fetch_add(1, Ordering::Relaxed).wrapping_add(1).max(1)
+}
+
+/// An open stream that does not capture the screen yet.
+#[derive(Debug)]
+pub struct Prepared {
+    sender: PcScreenSender,
+    limits: StreamLimits,
+    screen: (u32, u32),
+    stream: (u32, u32),
+}
+
+/// Check one phone request and open its stream, without starting the capture.
 ///
-/// The reply always carries a status: OK with the screen and stream sizes, or
-/// the reason why the stream cannot run.
-pub async fn start(
-    session: Arc<Session>,
-    remote: &PcRemote,
+/// The error is the reply for the phone, with the reason why the stream cannot
+/// run.
+pub async fn prepare(
+    session: &Session,
     request: &PcScreenRequest,
-) -> PcScreenResponse {
-    remote.stop();
+) -> Result<Prepared, PcScreenResponse> {
     if !is_supported() {
-        return failure(
+        return Err(failure(
             ErrorCode::UnsupportedCapability,
             "Screen control is only available on a Windows PC.",
-        );
+        ));
     }
     let Some((screen_width, screen_height)) = platform::screen_size() else {
-        return failure(ErrorCode::Io, "Cannot read the size of the PC screen.");
+        return Err(failure(ErrorCode::Io, "Cannot read the size of the PC screen."));
     };
     let limits = StreamLimits::from_request(request);
     let (stream_width, stream_height) = stream_size(screen_width, screen_height, limits.max_width);
     if stream_width < 2 || stream_height < 2 {
-        return failure(ErrorCode::Io, "The PC screen is too small to share.");
+        return Err(failure(ErrorCode::Io, "The PC screen is too small to share."));
     }
-    let sender = match PcScreenSender::open(&session.connection).await {
+    let sender = match PcScreenSender::open(&session.connection, next_stream_id()).await {
         Ok(sender) => sender,
         Err(error) => {
             tracing::warn!(%error, "cannot open the PC screen stream");
-            return failure(ErrorCode::Io, "Cannot open the screen stream.");
+            return Err(failure(ErrorCode::Io, "Cannot open the screen stream."));
         }
     };
-    let stop = Arc::new(AtomicBool::new(false));
-    let task = tokio::spawn(capture_loop(
+    Ok(Prepared {
         sender,
-        Arc::clone(&stop),
         limits,
-        (stream_width, stream_height),
-    ));
-    if let Ok(mut running) = remote.running.lock() {
-        *running = Some(Running { stop, task });
-    }
-    tracing::info!(
-        screen_width,
-        screen_height,
-        stream_width,
-        stream_height,
-        fps = limits.max_fps,
-        "PC screen stream started"
-    );
-    PcScreenResponse {
-        width: screen_width,
-        height: screen_height,
-        stream_width,
-        stream_height,
-        max_fps: limits.max_fps,
-        status: status(ErrorCode::Ok, ""),
+        screen: (screen_width, screen_height),
+        stream: (stream_width, stream_height),
+    })
+}
+
+impl Prepared {
+    /// Start the capture, replacing any running stream, and return the reply
+    /// for the phone.
+    pub fn launch(self, remote: &PcRemote) -> PcScreenResponse {
+        let Self {
+            sender,
+            limits,
+            screen: (screen_width, screen_height),
+            stream: (stream_width, stream_height),
+        } = self;
+        remote.stop();
+        let stream_id = sender.stream_id();
+        let stop = Arc::new(AtomicBool::new(false));
+        let task = tokio::spawn(capture_loop(
+            sender,
+            Arc::clone(&stop),
+            limits,
+            (stream_width, stream_height),
+        ));
+        if let Ok(mut running) = remote.running.lock() {
+            *running = Some(Running { stop, task });
+        }
+        tracing::info!(
+            screen_width,
+            screen_height,
+            stream_width,
+            stream_height,
+            fps = limits.max_fps,
+            "PC screen stream started"
+        );
+        PcScreenResponse {
+            width: screen_width,
+            height: screen_height,
+            stream_width,
+            stream_height,
+            max_fps: limits.max_fps,
+            status: status(ErrorCode::Ok, ""),
+            stream_id,
+        }
     }
 }
 
-/// Send the mouse or keyboard event received from the phone.
-pub fn apply_input(input: &PcInput) -> Result<(), String> {
+fn apply_input(input: &PcInput) -> Result<(), String> {
     match PcInputKind::try_from(input.kind).unwrap_or(PcInputKind::Unspecified) {
         PcInputKind::PointerMove => platform::pointer_move(input.x, input.y),
         PcInputKind::PointerButton => {
@@ -695,6 +820,17 @@ mod platform {
         ])
     }
 
+    /// Release one button where the pointer is now.
+    pub fn release_button(button: u32) -> Result<(), String> {
+        let flag = match button {
+            1 => MOUSEEVENTF_LEFTUP,
+            2 => MOUSEEVENTF_RIGHTUP,
+            3 => MOUSEEVENTF_MIDDLEUP,
+            _ => return Err("unknown mouse button".to_owned()),
+        };
+        send(&[mouse_input(0, 0, 0, flag)])
+    }
+
     /// Turn the wheel by a number of notches; positive scrolls up.
     pub fn wheel(x: f32, y: f32, notches: f32) -> Result<(), String> {
         let delta = (notches * WHEEL_DELTA).round();
@@ -783,6 +919,11 @@ mod platform {
     }
 
     /// No input injection outside Windows.
+    pub fn release_button(_button: u32) -> Result<(), String> {
+        Err("Screen control is only available on a Windows PC.".to_owned())
+    }
+
+    /// No input injection outside Windows.
     pub fn wheel(_x: f32, _y: f32, _notches: f32) -> Result<(), String> {
         Err("Screen control is only available on a Windows PC.".to_owned())
     }
@@ -807,6 +948,48 @@ mod platform {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    fn button(button: u32, down: bool) -> PcInput {
+        PcInput {
+            kind: PcInputKind::PointerButton as i32,
+            button,
+            down,
+            ..Default::default()
+        }
+    }
+
+    fn key(name: &str, modifiers: u32, down: bool) -> PcInput {
+        PcInput {
+            kind: PcInputKind::Key as i32,
+            key: name.to_owned(),
+            modifiers,
+            down,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_press_stays_held_until_its_release() {
+        let mut held = Held::default();
+        held.note(&button(1, true));
+        held.note(&key("a", MOD_CTRL, true));
+        held.note(&key("a", MOD_CTRL, true));
+        assert!(held.releases(&button(1, false)));
+        assert!(!held.releases(&button(1, true)));
+        assert!(!held.releases(&button(2, false)));
+        assert_eq!(held.keys, [("a".to_owned(), MOD_CTRL)]);
+        held.note(&button(1, false));
+        held.note(&key("a", 0, false));
+        assert!(held.buttons.is_empty() && held.keys.is_empty());
+    }
+
+    #[test]
+    fn input_without_a_stream_is_refused() {
+        let remote = PcRemote::new();
+        assert!(remote.apply(&button(1, true)).is_err());
+        assert!(remote.apply(&button(1, false)).is_err());
+        assert!(remote.held.lock().unwrap().buttons.is_empty());
+    }
 
     #[test]
     fn stream_size_keeps_the_shape_and_scales_down() {
@@ -1018,7 +1201,7 @@ mod tests {
         // Keep the desktop session alive like the daemon does: dropping it
         // ends the control channel and closes the connection.
         let server = Arc::new(server);
-        let response = start(Arc::clone(&server), &remote, &request).await;
+        let response = prepare(&server, &request).await.unwrap().launch(&remote);
         let status = response.status.clone().unwrap();
         assert_eq!(status.code, ErrorCode::Ok as i32, "{}", status.message);
         assert!(response.stream_width >= 2 && response.stream_height >= 2);
@@ -1026,7 +1209,7 @@ mod tests {
 
         let mut receiver = tokio::time::timeout(
             Duration::from_secs(10),
-            PcScreenReceiver::accept(&client.connection),
+            PcScreenReceiver::accept(&client.connection, response.stream_id),
         )
         .await
         .unwrap()

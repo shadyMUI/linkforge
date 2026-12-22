@@ -1,7 +1,7 @@
 //! Multiplexed request/response over the control bi-stream (ARCHITECTURE §5.3).
 
 use crate::error::NetError;
-use core_proto::control::{read_envelope, write_envelope};
+use core_proto::control::{check_size, read_envelope, write_envelope};
 use core_proto::Envelope;
 use quinn::{RecvStream, SendStream};
 use std::collections::HashMap;
@@ -84,10 +84,14 @@ impl ControlChannel {
     }
 
     /// Send an envelope without waiting for a reply.
+    ///
+    /// An envelope over the size limit is refused here. The writer task could
+    /// only drop it, and the caller would never know.
     pub async fn send(&self, mut envelope: Envelope) -> Result<(), NetError> {
         if envelope.reply_to == 0 && envelope.msg_id == 0 {
             envelope.msg_id = self.allocate_id();
         }
+        check_size(&envelope)?;
         self.outgoing
             .send(envelope)
             .await
@@ -111,6 +115,7 @@ impl ControlChannel {
         let msg_id = self.allocate_id();
         envelope.msg_id = msg_id;
         envelope.reply_to = 0;
+        check_size(&envelope)?;
 
         let (reply_tx, reply_rx) = oneshot::channel();
         {

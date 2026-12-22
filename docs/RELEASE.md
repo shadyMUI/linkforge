@@ -19,7 +19,8 @@ Every part has version `0.1.12`: the workspace `Cargo.toml`, `tauri.conf.json`,
 
 The last published release is 0.1.12 (pre-release); its text is
 `docs/release-notes/0.1.12.md`. It has the Windows installer, the Android APK and
-`linkforge-shell.dex`. The Linux packages come from the Linux packages workflow and are not attached to that release.
+`linkforge-shell.dex`. The Linux packages come from the Linux packages workflow
+and are not attached to that release.
 
 For the next release: publish the APK, the dex and the installer together, then
 change the version, the links, the sizes and the hashes in `README.md` and
@@ -317,7 +318,8 @@ Known limit: such a player also ignores seek, and no headset button does it.
 
 The 0.1.12 packages were tried the same day. The command of "Update now" took a
 running 0.1.11 build with the fix to 0.1.12 and opened LinkForge again after 8 s;
-the download from GitHub was not part of this test. The APK installed over
+after the release, "Update now" in that build also downloaded 0.1.12 from GitHub
+and installed it. The APK installed over
 0.1.11, the phone connected again, and an app window and the phone screen opened
 in Pro Mode. With the phone asleep an app window does not open: the desktop says
 that the phone did not open a video stream.
@@ -328,7 +330,7 @@ phone, SMS and calls (no SIM), an Android emulator, Linux.
 ## Missing before a public release
 
 - Device verification on a Linux PC and on Android 11-16 phones.
-- The update from GitHub on both apps, which needs a newer release to run.
+- The update from GitHub in the phone app, which needs a newer release to run.
 - Code signing for the Windows bundle and the APK.
 - Store metadata and screenshots that match the current window.
 

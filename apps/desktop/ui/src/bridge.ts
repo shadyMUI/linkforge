@@ -84,12 +84,12 @@ export function fetchPhotos(pageToken: string): Promise<Snapshot> {
 export function fetchThumbnail(
   mediaId: number,
   maxDim = 320,
-): Promise<number[]> {
-  return invoke<number[]>("fetch_thumbnail", { mediaId, maxDim });
+): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("fetch_thumbnail", { mediaId, maxDim });
 }
 
-export function fetchPhotoFull(mediaId: number): Promise<number[]> {
-  return invoke<number[]>("fetch_photo_full", { mediaId });
+export function fetchPhotoFull(mediaId: number): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("fetch_photo_full", { mediaId });
 }
 
 export function deletePhoto(mediaId: number): Promise<Snapshot> {

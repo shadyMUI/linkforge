@@ -261,7 +261,8 @@ export default function App() {
         {snapshot?.call && <CallBar call={snapshot.call} busy={busy} run={run} />}
         <UpdateBar status={update} onChange={setUpdate} />
 
-        {offline && (
+        {/* An update stops the service on purpose. */}
+        {offline && update?.phase !== "installing" && (
           <div className="bar problem" role="alert">
             <Icon name="warning" />
             <div>

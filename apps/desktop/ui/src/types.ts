@@ -138,6 +138,8 @@ export type Snapshot = {
   files: FileView[];
   filesWritable: boolean;
   filesError: string | null;
+  /** The phone left entries out because the folder is too large. */
+  filesMore: boolean;
   transfers: TransferView[];
   status: StatusView | null;
   media: MediaView | null;

@@ -18,7 +18,7 @@ import {
   type Language,
 } from "./i18n";
 import { bytes, clock, Dialog, SectionHead } from "./parts";
-import { updateLine, updatePercent } from "./Updates";
+import { updateCanRetry, updateLine, updatePercent } from "./Updates";
 import type { SectionProps } from "./App";
 import type { UpdateStatus } from "./types";
 
@@ -169,9 +169,9 @@ export function SettingsSection({
           )}
         </div>
         <div className="row">
-          {update?.phase === "available" && (
+          {update && (update.phase === "available" || updateCanRetry(update)) && (
             <button className="button primary" onClick={install}>
-              {t.updateNow}
+              {updateCanRetry(update) ? t.retry : t.updateNow}
             </button>
           )}
           <button

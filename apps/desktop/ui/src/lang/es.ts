@@ -1,4 +1,4 @@
-import type { Errors } from "../i18n";
+import type { Errors } from "../errors";
 import type { Texts } from "./en";
 
 export const es: Texts = {
@@ -215,10 +215,10 @@ export const es: Texts = {
   dragHint: "También puedes arrastrar archivos aquí desde el PC.",
   dropFiles: "Suelta para enviar al teléfono",
   dropFilesHint: "Los archivos van a la carpeta abierta o a Descargas.",
+  filesMore: (count: number) =>
+    `Esta carpeta es muy grande. Solo se muestran los primeros ${count} elementos.`,
   filesAdded: (count) =>
-    count === 1 ? "1 archivo enviado al teléfono." : `${count} archivos enviados al teléfono.`,
-  filesDownloaded: (count) =>
-    count === 1 ? "1 archivo guardado en Descargas." : `${count} archivos guardados en Descargas.`,
+    count === 1 ? "1 archivo añadido a Transferencias." : `${count} archivos añadidos a Transferencias.`,
   selectFile: (name) => `Seleccionar ${name}`,
   downloadSelected: (count) =>
     count === 1 ? "Guardar 1 archivo en Descargas" : `Guardar ${count} archivos en Descargas`,
@@ -243,7 +243,7 @@ export const es: Texts = {
   freeSpace: (size) => `${size} libres en el teléfono`,
   updatesTitle: "Actualizaciones",
   updatesBody:
-    "LinkForge comprueba en GitHub si hay una versión nueva al iniciarse y cada seis horas.",
+    "LinkForge comprueba en GitHub si hay una versión nueva al iniciarse y cada hora.",
   checkUpdates: "Buscar actualizaciones",
   checkingUpdates: "Buscando actualizaciones…",
   upToDate: "Tienes la última versión.",
@@ -327,7 +327,7 @@ export const es: Texts = {
     },
     {
       q: "Después de reiniciar el teléfono el modo Pro ya no está",
-      a: "Es normal. Repite solo los pasos en el PC. Los ajustes del teléfono siguen activos.",
+      a: "Es normal. Con Shizuku, vuelve a iniciarlo y toca «Activar modo Pro». Sin Shizuku, repite solo los pasos en el PC. Los ajustes del teléfono siguen activos.",
     },
     {
       q: "¿Puedo activarlo solo desde el teléfono, sin PC?",
@@ -355,6 +355,22 @@ export const es: Texts = {
 };
 
 export const esErrors: Errors = {
+  updateNotReady: "No hay ninguna actualización lista. Busca primero actualizaciones.",
+  githubNoAnswer: "GitHub no ha respondido.",
+  githubBadAnswer: "GitHub ha enviado una respuesta no válida.",
+  updateUnverified: "Con los datos de GitHub no se puede comprobar la actualización.",
+  updateNotStarted: "La descarga no ha empezado.",
+  updateStopped: "La descarga se ha interrumpido.",
+  updateDamaged: "El archivo descargado no es igual al de GitHub. Inténtalo de nuevo.",
+  updateNotSaved: "No se ha podido guardar la actualización.",
+  updatePath: "La ruta de LinkForge tiene caracteres que impiden la actualización. Instala la nueva versión a mano.",
+  updateNotInstalled: "No se ha podido instalar la actualización.",
+  updateByHand: "Para terminar la actualización, instala a mano este paquete.",
+  updateUnsupported: "Aquí no hay actualización automática. Descarga la nueva versión de GitHub.",
+  folderMissing: "La carpeta no existe.",
+  folderNotOpened: "No se ha podido abrir la carpeta.",
+  fileChanged: "El archivo del teléfono ha cambiado. Inténtalo de nuevo.",
+  fileTooLarge: "El archivo es demasiado grande para copiarlo.",
   noPhone: "No hay ningún teléfono conectado.",
   alreadyConnected: "Ya hay un teléfono conectado. Desconéctalo primero.",
   noAnswer: "El teléfono no ha respondido. Comprueba que LinkForge esté actualizado en el teléfono.",

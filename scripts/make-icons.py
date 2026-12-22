@@ -146,6 +146,10 @@ def main():
     pictures[-1].save(
         desktop / "icon.ico", sizes=[(s, s) for s in sizes], append_images=pictures[:-1]
     )
+    # The Linux packages and a macOS bundle take these.
+    for name, size in (("32x32", 32), ("128x128", 128), ("128x128@2x", 256)):
+        icon(size).save(desktop / f"{name}.png")
+    icon(1024).save(desktop / "icon.icns")
     # The mirror window takes raw RGBA, so it needs no image decoder.
     (ROOT / "crates/video-player/src/icon-64.rgba").write_bytes(icon(64).tobytes())
 

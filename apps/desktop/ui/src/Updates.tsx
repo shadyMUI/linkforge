@@ -7,7 +7,7 @@ import { errorText, t } from "./i18n";
 import { Icon } from "./parts";
 import type { UpdateStatus } from "./types";
 
-/// The shell checks GitHub every six hours; while the window is open this
+/// The shell checks GitHub every hour; while the window is open this
 /// only asks the shell for its last state, without any network traffic.
 const POLL_MS = 2500;
 
@@ -32,6 +32,15 @@ export function updatePercent(status: UpdateStatus): number {
   return Math.max(0, Math.min(100, Math.round((status.progress / status.total) * 100)));
 }
 
+/** The found version could not be installed: the shell can try it again. */
+export function updateCanRetry(status: UpdateStatus): boolean {
+  return status.phase === "error" && Boolean(status.version);
+}
+
+function updateError(status: UpdateStatus): string {
+  return status.error ? errorText(status.error) : t.updateFailed;
+}
+
 /** One line for the Settings card. */
 export function updateLine(
   status: UpdateStatus | null,
@@ -51,7 +60,7 @@ export function updateLine(
     case "uptodate":
       return `${t.version} ${version}. ${t.upToDate}`;
     case "error":
-      return status.error || t.updateFailed;
+      return updateError(status);
     default:
       return `${t.version} ${version}`;
   }
@@ -68,7 +77,9 @@ export function UpdateBar({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (!status) return null;
+  const failed = updateCanRetry(status);
   if (
+    !failed &&
     status.phase !== "available" &&
     status.phase !== "downloading" &&
     status.phase !== "installing"
@@ -90,12 +101,13 @@ export function UpdateBar({
       },
     );
   };
+  const reason = problem ?? (failed ? updateError(status) : null);
   return (
     <div className="bar update" role="status">
-      <Icon name="save" />
+      <Icon name={failed ? "warning" : "save"} />
       <div>
         <strong>
-          {status.phase === "available"
+          {failed || status.phase === "available"
             ? t.updateAvailable(status.version ?? "")
             : status.phase === "downloading"
               ? t.downloadingUpdate(percent)
@@ -104,11 +116,11 @@ export function UpdateBar({
         {status.phase === "downloading" && (
           <progress max={100} value={percent} aria-hidden="true" />
         )}
-        {problem && <p role="alert">{problem}</p>}
+        {reason && <p role="alert">{reason}</p>}
       </div>
-      {status.phase === "available" && (
+      {(failed || status.phase === "available") && (
         <button className="button primary" disabled={busy} onClick={start}>
-          {t.updateNow}
+          {failed ? t.retry : t.updateNow}
         </button>
       )}
     </div>

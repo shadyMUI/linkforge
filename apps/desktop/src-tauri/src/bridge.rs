@@ -4,11 +4,12 @@
 //! enforces user-only access (named pipe DACL on Windows, `0600` on Linux), so
 //! this module carries no authentication token of its own.
 
+use base64::Engine as _;
 use serde_json::{json, Value};
 
-/// Image bytes travel as JSON numbers, up to four characters per byte, and the
-/// phone may send 16 MiB in one control message.
-const MAX_LINE: usize = 64 * 1024 * 1024;
+/// Longest daemon reply. Images travel as base64: the largest photo, 16 MiB,
+/// needs 22 MiB. The rest is room for long lists with their icons.
+const MAX_LINE: usize = 80 * 1024 * 1024;
 
 /// Named pipe of the daemon.
 #[cfg(windows)]
@@ -139,41 +140,40 @@ pub async fn fetch_photos(page_token: String) -> Result<Value, String> {
 
 /// Load one thumbnail or preview; returns the encoded bytes.
 #[tauri::command]
-pub async fn fetch_thumbnail(media_id: i64, max_dim: u32) -> Result<Vec<u8>, String> {
+pub async fn fetch_thumbnail(
+    media_id: i64,
+    max_dim: u32,
+) -> Result<tauri::ipc::Response, String> {
     let response = request(json!({
         "cmd": "fetch_thumbnail",
         "media_id": media_id,
         "max_dim": max_dim,
     }))
     .await?;
-    image_bytes(response)
+    image_bytes(&response).map(tauri::ipc::Response::new)
 }
 
 /// Load the original bytes of one photo for the zoomable viewer.
 #[tauri::command]
-pub async fn fetch_photo_full(media_id: i64) -> Result<Vec<u8>, String> {
+pub async fn fetch_photo_full(media_id: i64) -> Result<tauri::ipc::Response, String> {
     let response = request(json!({ "cmd": "fetch_photo_full", "media_id": media_id })).await?;
-    image_bytes(response)
+    image_bytes(&response).map(tauri::ipc::Response::new)
 }
 
-fn image_bytes(response: Value) -> Result<Vec<u8>, String> {
+/// Decoded bytes of an image reply. The window receives them as an
+/// `ArrayBuffer`, not as a JSON list of numbers.
+fn image_bytes(response: &Value) -> Result<Vec<u8>, String> {
     match response.get("type").and_then(Value::as_str) {
         Some("thumbnail") => {
-            let bytes = response
+            let data = response
                 .get("data")
-                .and_then(Value::as_array)
+                .and_then(Value::as_str)
                 .ok_or_else(|| "daemon returned no thumbnail bytes".to_owned())?;
-            bytes
-                .iter()
-                .map(|value| {
-                    value
-                        .as_u64()
-                        .and_then(|number| u8::try_from(number).ok())
-                        .ok_or_else(|| "daemon returned a bad thumbnail byte".to_owned())
-                })
-                .collect()
+            base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .map_err(|_| "daemon returned bad thumbnail bytes".to_owned())
         }
-        Some("error") => Err(error_message(&response)),
+        Some("error") => Err(error_message(response)),
         _ => Err("daemon returned an unexpected reply".to_owned()),
     }
 }
@@ -333,10 +333,9 @@ fn open_folder(path: &str) -> Result<(), String> {
             .map(std::path::Path::to_path_buf)
             .unwrap_or_else(|| target.to_path_buf())
     };
-    if folder.as_os_str().is_empty() {
-        return Err("Cannot open the folder.".to_owned());
+    if !folder.is_dir() {
+        return Err("The folder does not exist.".to_owned());
     }
-    std::fs::create_dir_all(&folder).map_err(|err| format!("Cannot open the folder: {err}"))?;
     #[cfg(target_os = "windows")]
     let spawned = std::process::Command::new("explorer").arg(&folder).spawn();
     #[cfg(target_os = "macos")]
@@ -532,62 +531,58 @@ async fn open_pipe(
     }
 }
 
-#[cfg(windows)]
-async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+/// Send one request line and read one reply line.
+#[cfg(any(windows, unix))]
+async fn exchange<S>(stream: S, bytes: &[u8]) -> Result<Value, String>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite,
+{
+    use tokio::io::AsyncWriteExt;
 
-    let stream = open_pipe(PIPE)
-        .await
-        .map_err(|err| format!("daemon is not running: {err}"))?;
     let (read_half, mut write_half) = tokio::io::split(stream);
     write_half
-        .write_all(&bytes)
+        .write_all(bytes)
         .await
         .map_err(|err| err.to_string())?;
     write_half.flush().await.map_err(|err| err.to_string())?;
-    let mut reader = BufReader::new(read_half);
-    let mut line = String::new();
-    if reader
-        .read_line(&mut line)
+    read_reply(read_half).await
+}
+
+/// Read one reply line of at most [`MAX_LINE`] bytes.
+#[cfg(any(windows, unix))]
+async fn read_reply<R: tokio::io::AsyncRead + Unpin>(reader: R) -> Result<Value, String> {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+
+    // One byte past the limit is enough to see that the line is too long.
+    let mut reader = BufReader::new(reader).take(MAX_LINE as u64 + 1);
+    let mut line = Vec::new();
+    reader
+        .read_until(b'\n', &mut line)
         .await
-        .map_err(|err| err.to_string())?
-        == 0
-    {
-        return Err("daemon closed the connection".to_owned());
-    }
+        .map_err(|err| err.to_string())?;
     if line.len() > MAX_LINE {
         return Err("daemon reply is too large".to_owned());
     }
-    serde_json::from_str(line.trim_end()).map_err(|err| err.to_string())
+    if line.last() != Some(&b'\n') {
+        return Err("daemon closed the connection".to_owned());
+    }
+    serde_json::from_slice(&line).map_err(|err| err.to_string())
+}
+
+#[cfg(windows)]
+async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
+    let stream = open_pipe(PIPE)
+        .await
+        .map_err(|err| format!("daemon is not running: {err}"))?;
+    exchange(stream, &bytes).await
 }
 
 #[cfg(unix)]
 async fn roundtrip(bytes: Vec<u8>) -> Result<Value, String> {
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-
     let stream = tokio::net::UnixStream::connect(socket_path())
         .await
         .map_err(|err| format!("daemon is not running: {err}"))?;
-    let (read_half, mut write_half) = tokio::io::split(stream);
-    write_half
-        .write_all(&bytes)
-        .await
-        .map_err(|err| err.to_string())?;
-    write_half.flush().await.map_err(|err| err.to_string())?;
-    let mut reader = BufReader::new(read_half);
-    let mut line = String::new();
-    if reader
-        .read_line(&mut line)
-        .await
-        .map_err(|err| err.to_string())?
-        == 0
-    {
-        return Err("daemon closed the connection".to_owned());
-    }
-    if line.len() > MAX_LINE {
-        return Err("daemon reply is too large".to_owned());
-    }
-    serde_json::from_str(line.trim_end()).map_err(|err| err.to_string())
+    exchange(stream, &bytes).await
 }
 
 #[cfg(unix)]
@@ -644,6 +639,52 @@ mod tests {
         assert!(!waiting.is_finished());
         let _second_server = ServerOptions::new().create(&name).unwrap();
         assert!(waiting.await.unwrap().is_ok());
+    }
+
+    /// Largest photo the daemon sends to the viewer (`MAX_PHOTO_FULL_BYTES`).
+    const LARGEST_PHOTO: usize = 16 * 1024 * 1024;
+
+    #[tokio::test]
+    async fn the_largest_photo_fits_in_one_reply() {
+        // 0xFF bytes were the worst case of the old number list.
+        let photo = vec![0xFF_u8; LARGEST_PHOTO];
+        let data = base64::engine::general_purpose::STANDARD.encode(&photo);
+        let mut line = json!({ "type": "thumbnail", "mime": "image/jpeg", "data": data })
+            .to_string()
+            .into_bytes();
+        line.push(b'\n');
+        assert!(line.len() < MAX_LINE / 2, "{} bytes", line.len());
+        let reply = read_reply(line.as_slice()).await.unwrap();
+        assert!(image_bytes(&reply).unwrap() == photo);
+    }
+
+    #[tokio::test]
+    async fn a_reply_over_the_limit_is_refused() {
+        let endless = tokio::io::repeat(b' ');
+        assert_eq!(
+            read_reply(endless).await.unwrap_err(),
+            "daemon reply is too large"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reply_without_its_end_is_refused() {
+        for cut in [&b""[..], &br#"{"type":"pong","rtt_ms":8}"#[..]] {
+            assert_eq!(
+                read_reply(cut).await.unwrap_err(),
+                "daemon closed the connection"
+            );
+        }
+    }
+
+    #[test]
+    fn a_damaged_image_reply_is_an_error() {
+        // Same bytes as the daemon test
+        // `image_reply_carries_base64_in_the_field_the_window_reads`.
+        let good = json!({ "type": "thumbnail", "mime": "image/png", "data": "Zm9vYmFy" });
+        assert_eq!(image_bytes(&good).unwrap(), b"foobar");
+        let bad = json!({ "type": "thumbnail", "mime": "image/png", "data": "?" });
+        assert!(image_bytes(&bad).is_err());
     }
 
     #[test]

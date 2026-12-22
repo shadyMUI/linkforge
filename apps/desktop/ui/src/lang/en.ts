@@ -226,10 +226,10 @@ export const en = {
   dragHint: "You can also drag files here from the PC.",
   dropFiles: "Drop to send to the phone",
   dropFilesHint: "Files go to the open folder, or to Download.",
+  filesMore: (count: number) =>
+    `This folder is very large. Only the first ${count} entries are shown.`,
   filesAdded: (count: number) =>
-    count === 1 ? "1 file sent to the phone." : `${count} files sent to the phone.`,
-  filesDownloaded: (count: number) =>
-    count === 1 ? "1 file saved to Downloads." : `${count} files saved to Downloads.`,
+    count === 1 ? "1 file added to Transfers." : `${count} files added to Transfers.`,
   selectFile: (name: string) => `Select ${name}`,
   downloadSelected: (count: number) =>
     count === 1 ? "Save 1 file to Downloads" : `Save ${count} files to Downloads`,
@@ -256,7 +256,7 @@ export const en = {
   freeSpace: (size: string) => `${size} free on the phone`,
   updatesTitle: "Updates",
   updatesBody:
-    "LinkForge checks GitHub for a new release when it starts and every six hours.",
+    "LinkForge checks GitHub for a new release when it starts and every hour.",
   checkUpdates: "Check for updates",
   checkingUpdates: "Checking for updates…",
   upToDate: "You have the newest version.",
@@ -340,7 +340,7 @@ export const en = {
     },
     {
       q: "After a phone restart Pro Mode is gone",
-      a: "This is normal. Repeat only the PC steps. The phone settings stay on.",
+      a: "This is normal. With Shizuku, start it again and tap “Activate Pro Mode”. Without it, repeat only the PC steps. The phone settings stay on.",
     },
     {
       q: "Can I turn it on from the phone alone?",

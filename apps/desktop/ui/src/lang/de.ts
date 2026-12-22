@@ -1,4 +1,4 @@
-import type { Errors } from "../i18n";
+import type { Errors } from "../errors";
 import type { Texts } from "./en";
 
 export const de: Texts = {
@@ -216,10 +216,10 @@ export const de: Texts = {
   dragHint: "Du kannst Dateien auch vom PC hierher ziehen.",
   dropFiles: "Loslassen, um sie ans Telefon zu senden",
   dropFilesHint: "Dateien kommen in den offenen Ordner oder nach Download.",
+  filesMore: (count: number) =>
+    `Dieser Ordner ist sehr groß. Es werden nur die ersten ${count} Einträge angezeigt.`,
   filesAdded: (count) =>
-    count === 1 ? "1 Datei ans Telefon gesendet." : `${count} Dateien ans Telefon gesendet.`,
-  filesDownloaded: (count) =>
-    count === 1 ? "1 Datei in Downloads gespeichert." : `${count} Dateien in Downloads gespeichert.`,
+    count === 1 ? "1 Datei zu den Übertragungen hinzugefügt." : `${count} Dateien zu den Übertragungen hinzugefügt.`,
   selectFile: (name) => `${name} auswählen`,
   downloadSelected: (count) =>
     count === 1 ? "1 Datei in Downloads speichern" : `${count} Dateien in Downloads speichern`,
@@ -244,7 +244,7 @@ export const de: Texts = {
   freeSpace: (size) => `${size} auf dem Telefon frei`,
   updatesTitle: "Updates",
   updatesBody:
-    "LinkForge prüft beim Start und alle sechs Stunden auf GitHub nach einer neuen Version.",
+    "LinkForge prüft beim Start und jede Stunde auf GitHub nach einer neuen Version.",
   checkUpdates: "Nach Updates suchen",
   checkingUpdates: "Suche nach Updates…",
   upToDate: "Du hast die neueste Version.",
@@ -328,7 +328,7 @@ export const de: Texts = {
     },
     {
       q: "Nach einem Neustart des Telefons ist die Pro Mode weg",
-      a: "Das ist normal. Wiederhole nur die Schritte am PC. Die Einstellungen am Telefon bleiben aktiv.",
+      a: "Das ist normal. Mit Shizuku: Starte es erneut und tippe auf „Pro Mode aktivieren“. Ohne Shizuku wiederhole nur die Schritte am PC. Die Einstellungen am Telefon bleiben aktiv.",
     },
     {
       q: "Kann ich sie nur am Telefon einschalten, ohne PC?",
@@ -356,6 +356,22 @@ export const de: Texts = {
 };
 
 export const deErrors: Errors = {
+  updateNotReady: "Kein Update bereit. Suche zuerst nach Updates.",
+  githubNoAnswer: "GitHub hat nicht geantwortet.",
+  githubBadAnswer: "GitHub hat eine ungültige Antwort gesendet.",
+  updateUnverified: "Mit den Daten von GitHub lässt sich das Update nicht prüfen.",
+  updateNotStarted: "Der Download hat nicht begonnen.",
+  updateStopped: "Der Download wurde unterbrochen.",
+  updateDamaged: "Die geladene Datei stimmt nicht mit der auf GitHub überein. Versuche es erneut.",
+  updateNotSaved: "Das Update konnte nicht gespeichert werden.",
+  updatePath: "Der Pfad von LinkForge enthält Zeichen, die das Update verhindern. Installiere die neue Version von Hand.",
+  updateNotInstalled: "Das Update konnte nicht installiert werden.",
+  updateByHand: "Installiere dieses Paket von Hand, um das Update abzuschließen.",
+  updateUnsupported: "Automatische Updates gibt es hier nicht. Lade die neue Version von GitHub herunter.",
+  folderMissing: "Der Ordner existiert nicht.",
+  folderNotOpened: "Der Ordner konnte nicht geöffnet werden.",
+  fileChanged: "Die Datei auf dem Telefon hat sich geändert. Versuche es erneut.",
+  fileTooLarge: "Die Datei ist zu groß zum Kopieren.",
   noPhone: "Kein Telefon verbunden.",
   alreadyConnected: "Es ist schon ein Telefon verbunden. Trenne es zuerst.",
   noAnswer: "Das Telefon hat nicht geantwortet. Prüfe, ob LinkForge auf dem Telefon aktuell ist.",

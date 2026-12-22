@@ -1,4 +1,4 @@
-import type { Errors } from "../i18n";
+import type { Errors } from "../errors";
 import type { Texts } from "./en";
 
 export const it: Texts = {
@@ -215,10 +215,10 @@ export const it: Texts = {
   dragHint: "Puoi anche trascinare qui i file dal PC.",
   dropFiles: "Rilascia per inviare al telefono",
   dropFilesHint: "I file vanno nella cartella aperta o in Download.",
+  filesMore: (count: number) =>
+    `Questa cartella è molto grande. Sono mostrati solo i primi ${count} elementi.`,
   filesAdded: (count) =>
-    count === 1 ? "1 file inviato al telefono." : `${count} file inviati al telefono.`,
-  filesDownloaded: (count) =>
-    count === 1 ? "1 file salvato in Download." : `${count} file salvati in Download.`,
+    count === 1 ? "1 file aggiunto ai Trasferimenti." : `${count} file aggiunti ai Trasferimenti.`,
   selectFile: (name) => `Seleziona ${name}`,
   downloadSelected: (count) =>
     count === 1 ? "Salva 1 file in Download" : `Salva ${count} file in Download`,
@@ -243,7 +243,7 @@ export const it: Texts = {
   freeSpace: (size) => `${size} liberi sul telefono`,
   updatesTitle: "Aggiornamenti",
   updatesBody:
-    "LinkForge controlla su GitHub se c’è una nuova versione all’avvio e ogni sei ore.",
+    "LinkForge controlla su GitHub se c’è una nuova versione all’avvio e ogni ora.",
   checkUpdates: "Controlla aggiornamenti",
   checkingUpdates: "Controllo aggiornamenti…",
   upToDate: "Hai l’ultima versione.",
@@ -327,7 +327,7 @@ export const it: Texts = {
     },
     {
       q: "Dopo il riavvio del telefono la Pro Mode non c’è più",
-      a: "È normale. Rifai solo i passaggi sul PC. Le impostazioni del telefono restano attive.",
+      a: "È normale. Con Shizuku, riavvialo e tocca “Attiva Pro Mode”. Senza, rifai solo i passaggi sul PC. Le impostazioni del telefono restano attive.",
     },
     {
       q: "Posso attivarla solo dal telefono, senza PC?",
@@ -355,6 +355,22 @@ export const it: Texts = {
 };
 
 export const itErrors: Errors = {
+  updateNotReady: "Nessun aggiornamento pronto. Controlla prima gli aggiornamenti.",
+  githubNoAnswer: "GitHub non ha risposto.",
+  githubBadAnswer: "GitHub ha dato una risposta non valida.",
+  updateUnverified: "Con i dati di GitHub non è possibile controllare l’aggiornamento.",
+  updateNotStarted: "Il download non è partito.",
+  updateStopped: "Il download si è interrotto.",
+  updateDamaged: "Il file scaricato non è uguale a quello su GitHub. Riprova.",
+  updateNotSaved: "Non è stato possibile salvare l’aggiornamento.",
+  updatePath: "Il percorso di LinkForge contiene caratteri che impediscono l’aggiornamento. Installa la nuova versione a mano.",
+  updateNotInstalled: "Non è stato possibile installare l’aggiornamento.",
+  updateByHand: "Per finire l’aggiornamento installa a mano questo pacchetto.",
+  updateUnsupported: "Qui l’aggiornamento automatico non è disponibile. Scarica la nuova versione da GitHub.",
+  folderMissing: "La cartella non esiste.",
+  folderNotOpened: "Non è stato possibile aprire la cartella.",
+  fileChanged: "Il file sul telefono è cambiato. Riprova.",
+  fileTooLarge: "Il file è troppo grande da copiare.",
   noPhone: "Nessun telefono collegato.",
   alreadyConnected: "C’è già un telefono collegato. Scollegalo prima.",
   noAnswer: "Il telefono non ha risposto. Controlla che LinkForge sul telefono sia aggiornato.",

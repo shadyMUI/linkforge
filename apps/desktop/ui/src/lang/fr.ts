@@ -1,4 +1,4 @@
-import type { Errors } from "../i18n";
+import type { Errors } from "../errors";
 import type { Texts } from "./en";
 
 export const fr: Texts = {
@@ -216,10 +216,10 @@ export const fr: Texts = {
   dragHint: "Vous pouvez aussi glisser des fichiers ici depuis le PC.",
   dropFiles: "Déposez pour envoyer au téléphone",
   dropFilesHint: "Les fichiers vont dans le dossier ouvert ou dans Téléchargements.",
+  filesMore: (count: number) =>
+    `Ce dossier est très volumineux. Seuls les ${count} premiers éléments sont affichés.`,
   filesAdded: (count) =>
-    count === 1 ? "1 fichier envoyé au téléphone." : `${count} fichiers envoyés au téléphone.`,
-  filesDownloaded: (count) =>
-    count === 1 ? "1 fichier enregistré dans Téléchargements." : `${count} fichiers enregistrés dans Téléchargements.`,
+    count === 1 ? "1 fichier ajouté aux transferts." : `${count} fichiers ajoutés aux transferts.`,
   selectFile: (name) => `Sélectionner ${name}`,
   downloadSelected: (count) =>
     count === 1 ? "Enregistrer 1 fichier dans Téléchargements" : `Enregistrer ${count} fichiers dans Téléchargements`,
@@ -244,7 +244,7 @@ export const fr: Texts = {
   freeSpace: (size) => `${size} libres sur le téléphone`,
   updatesTitle: "Mises à jour",
   updatesBody:
-    "LinkForge vérifie sur GitHub s’il existe une nouvelle version au démarrage et toutes les six heures.",
+    "LinkForge vérifie sur GitHub s’il existe une nouvelle version au démarrage et toutes les heures.",
   checkUpdates: "Rechercher des mises à jour",
   checkingUpdates: "Recherche de mises à jour…",
   upToDate: "Vous avez la dernière version.",
@@ -328,7 +328,7 @@ export const fr: Texts = {
     },
     {
       q: "Après un redémarrage du téléphone, le mode Pro n’est plus là",
-      a: "C’est normal. Refaites seulement les étapes sur le PC. Les réglages du téléphone restent actifs.",
+      a: "C’est normal. Avec Shizuku, relancez-le et touchez « Activer le mode Pro ». Sans Shizuku, refaites seulement les étapes sur le PC. Les réglages du téléphone restent actifs.",
     },
     {
       q: "Puis-je l’activer seulement depuis le téléphone, sans PC ?",
@@ -356,6 +356,22 @@ export const fr: Texts = {
 };
 
 export const frErrors: Errors = {
+  updateNotReady: "Aucune mise à jour n’est prête. Recherchez d’abord des mises à jour.",
+  githubNoAnswer: "GitHub n’a pas répondu.",
+  githubBadAnswer: "GitHub a envoyé une réponse non valide.",
+  updateUnverified: "Les données de GitHub ne permettent pas de vérifier la mise à jour.",
+  updateNotStarted: "Le téléchargement n’a pas commencé.",
+  updateStopped: "Le téléchargement s’est interrompu.",
+  updateDamaged: "Le fichier téléchargé est différent de celui de GitHub. Réessayez.",
+  updateNotSaved: "Impossible d’enregistrer la mise à jour.",
+  updatePath: "Le chemin de LinkForge contient des caractères qui empêchent la mise à jour. Installez la nouvelle version à la main.",
+  updateNotInstalled: "Impossible d’installer la mise à jour.",
+  updateByHand: "Pour terminer la mise à jour, installez ce paquet à la main.",
+  updateUnsupported: "La mise à jour automatique n’est pas disponible ici. Téléchargez la nouvelle version sur GitHub.",
+  folderMissing: "Le dossier n’existe pas.",
+  folderNotOpened: "Impossible d’ouvrir le dossier.",
+  fileChanged: "Le fichier sur le téléphone a changé. Réessayez.",
+  fileTooLarge: "Le fichier est trop volumineux pour être copié.",
   noPhone: "Aucun téléphone connecté.",
   alreadyConnected: "Un téléphone est déjà connecté. Déconnectez-le d’abord.",
   noAnswer: "Le téléphone n’a pas répondu. Vérifiez que LinkForge est à jour sur le téléphone.",

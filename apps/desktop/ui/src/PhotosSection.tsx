@@ -90,7 +90,7 @@ export function PhotosSection({
           thumbs.set(
             id,
             URL.createObjectURL(
-              new Blob([new Uint8Array(data)], { type: "image/webp" }),
+              new Blob([data], { type: "image/webp" }),
             ),
           );
           redraw((count) => count + 1);
@@ -366,9 +366,9 @@ function Viewer({
   useEffect(() => {
     let cancelled = false;
     const urls: string[] = [];
-    function objectUrl(data: number[], mime: string): string {
+    function objectUrl(data: ArrayBuffer, mime: string): string {
       const url = URL.createObjectURL(
-        new Blob([new Uint8Array(data)], { type: mime }),
+        new Blob([data], { type: mime }),
       );
       urls.push(url);
       return url;

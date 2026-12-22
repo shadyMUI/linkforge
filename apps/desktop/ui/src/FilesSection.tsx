@@ -25,22 +25,33 @@ export function FilesSection({
   fail,
   toast,
 }: SectionProps) {
-  const { files, filesPath, filesWritable, filesError } = snapshot;
+  const { files, filesPath, filesWritable, filesError, filesMore } = snapshot;
   const [step, setStep] = useState<Step | null>(null);
   const [copying, setCopying] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const asked = useRef(false);
+  const session = snapshot.session?.sessionId ?? "";
+  const peer = snapshot.session?.peerId ?? "";
+  const askedIn = useRef("");
+  const last = useRef({ peer, path: "" });
 
   useEffect(() => {
     setSelected(new Set());
   }, [filesPath]);
 
   useEffect(() => {
-    if (!asked.current && !filesPath) {
-      asked.current = true;
-      void run("files", () => listFiles(""));
+    if (filesPath) {
+      askedIn.current = "";
+      last.current = { peer, path: filesPath };
+      return;
     }
-  }, [filesPath, run]);
+    if (session && askedIn.current !== session) {
+      // First visit, or a new session: the daemon clears the list when the
+      // phone reconnects, so open the last folder of that phone again.
+      askedIn.current = session;
+      const path = last.current.peer === peer ? last.current.path : "";
+      void run("files", () => listFiles(path));
+    }
+  }, [session, peer, filesPath, run]);
 
   // When an upload to this folder finishes, show the new file.
   const doneUploads = snapshot.transfers
@@ -134,7 +145,7 @@ export function FilesSection({
       }
       if (saved > 0) {
         setSelected(new Set());
-        toast({ text: t.filesDownloaded(saved) });
+        toast({ text: t.filesAdded(saved) });
       }
     });
 
@@ -204,6 +215,7 @@ export function FilesSection({
           {errorText(filesError)}
         </p>
       )}
+      {filesMore && <p className="note">{t.filesMore(files.length)}</p>}
       {files.length === 0 ? (
         <Empty
           icon="files"

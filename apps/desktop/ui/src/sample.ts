@@ -52,6 +52,7 @@ const snapshot: Snapshot = {
   files: [],
   filesWritable: true,
   filesError: null,
+  filesMore: false,
   transfers: [],
   status: { batteryPercent: 68, charging: false, batteryLow: false, wifi: "Wi-Fi", wifiBars: 4, operator: "", ringer: "vibrate", dnd: false, volume: 6, volumeMax: 15, storageFreeBytes: 41_000_000_000, wallpaper: query.get("wallpaper") ?? "" },
   media: { title: "Brano di prova", artist: "Artista", durationMs: 214_000, positionMs: 63_000, receivedAtUnixMs: now, playing: true },
@@ -78,7 +79,7 @@ if (query.get("call")) {
 
 const names = ["Banca", "Calcolatrice", "Calendario", "Chat", "Contatti", "Fotocamera", "Galleria", "Mappe", "Meteo", "Musica", "Note", "Orologio", "Posta", "Salute"];
 
-async function picture(id: number): Promise<number[]> {
+async function picture(id: number): Promise<ArrayBuffer> {
   const canvas = document.createElement("canvas");
   canvas.width = 320;
   canvas.height = 320;
@@ -90,7 +91,7 @@ async function picture(id: number): Promise<number[]> {
   context.arc(160, 340, 190, 0, 7);
   context.fill();
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp"));
-  return Array.from(new Uint8Array(await blob!.arrayBuffer()));
+  return blob!.arrayBuffer();
 }
 
 /** A landscape with a sun, as base64 WebP. */
@@ -111,7 +112,7 @@ async function scene(light: number): Promise<string> {
   return canvas.toDataURL("image/webp").split(",")[1];
 }
 
-let updatePhase: UpdateStatus["phase"] = query.get("update") ? "available" : "uptodate";
+let updatePhase: UpdateStatus["phase"] = query.get("update") === "error" ? "error" : query.get("update") ? "available" : "uptodate";
 function updateSample(): UpdateStatus {
   if (updatePhase === "downloading") {
     updatePhase = "installing";
@@ -123,7 +124,7 @@ function updateSample(): UpdateStatus {
     notes: "",
     progress: updatePhase === "installing" ? 5_900_000 : 0,
     total: 5_900_000,
-    error: null,
+    error: updatePhase === "error" ? "The download stopped: connection closed" : null,
     checkedAtUnix: Math.floor(now / 1000),
   };
 }

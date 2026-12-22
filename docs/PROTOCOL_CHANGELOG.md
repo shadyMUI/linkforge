@@ -6,15 +6,16 @@ because they do not change what peers send.
 ## v1 — Phase 1 (2026-12-11)
 
 - Initial `linkforge.proto` schema (`linkforge.v1`), 121 definitions.
-- Control frames: 17-byte header (`kind` u8, `flags` u16, `msg_id` u32,
-  `reply_to` u32, `payload_len` u32, `crc32c` u32), little-endian.
-- Data frames: `VIDEO_CONFIG`, `VIDEO_NAL`, `FILE_BEGIN`, `FILE_CHUNK`,
-  `FILE_END`, `BLOB_BEGIN`, `BLOB_CHUNK`, `BLOB_END`.
+- Control frames: 4-byte big-endian length, then one protobuf `Envelope`.
+- Data frames: 17-byte little-endian header (`msg_type` u8, `pts_us` u64,
+  `flags` u32, `payload_len` u32), then the payload. Types:
+  `VIDEO_CONFIG`, `VIDEO_NAL`, `VIDEO_EOS`, `FILE_BEGIN`, `FILE_CHUNK`,
+  `FILE_END`, `BLOB_CHUNK`, `STREAM_ACK`.
 - Input datagrams (max 1200 bytes) and UDP-lite fallback via reliable input.
 - Shell socket framing for the UID 2000 helper.
 - mDNS service `_linkforge._udp.local.` with TXT keys `v`, `id`, `name`,
   `tier`, `fp`.
-- Limits: control message 16 MiB, video payload 8 MiB, file payload 1 MiB +
+- Limits: control message 1 MiB, video payload 4 MiB, file payload 1 MiB +
   32 B, chunk 1 MiB, datagram 1200 B.
 - QUIC: TLS 1.3 only, ALPN `linkforge/1`, 8 MiB stream window, 128 MiB
   connection window, initial MTU 1472.
@@ -157,3 +158,37 @@ because they do not change what peers send.
   snapshot remains the full-screen window only.
 - No new data-plane frame type. Android shell dex size stays below the 150 KB
   budget.
+
+## v1 — Pro Mode from the phone, 0.1.6 (2026-12-18)
+
+- New `ProShellToken` (envelope tag 131): the phone sends the token of the
+  shell server that it started with Shizuku. Empty means that none is running.
+
+## v1 — PC control, 0.1.9 (2026-12-18)
+
+- New `CAPABILITY_PC_REMOTE` (`1 << 23`), `PcScreenRequest` (tag 140),
+  `PcScreenResponse` (tag 141) and `PcInput` (tag 142).
+- New data frames `PC_SCREEN_FRAME` (`0x30`, one JPEG picture, at most 4 MiB)
+  and `PC_SCREEN_EOS` (`0x31`, end of the stream), on a stream that the PC
+  opens.
+
+## v1 — After 0.1.11 (2026-12-22)
+
+All fields are new and optional: an older peer ignores them and sends 0.
+
+- `MediaChunk` gains fields 6 `total_bytes` and 7 `mtime_unix_ms`; `FileChunk`
+  gains the same as fields 8 and 9. They describe the original on the phone. A
+  copy that resumes starts again when one of them changed, so a file never
+  joins two versions. Without a size the desktop stops at 16 GiB.
+- `PcScreenResponse` gains field 7 `stream_id`. The PC writes the same number
+  in the `pts_us` field of every `PC_SCREEN_FRAME` header, and the phone skips
+  a stream with another number. 0 turns the check off.
+- `FileListResponse.next_page_token` is now `"more"` when the phone left entries
+  out (over 2000 entries, or a list that does not fit in one message). There is
+  still no request for the next page.
+- A message above the 1 MiB control limit is refused by the sender. Before, it
+  ended the session.
+- FFI only: `send_media_chunk` and `send_file_chunk` take `total_bytes` and
+  `mtime_unix_ms`.
+- Local desktop IPC only: photo thumbnails travel as base64, `filesMore` is new
+  in the snapshot, and the daemon refuses a request line above 64 KiB.

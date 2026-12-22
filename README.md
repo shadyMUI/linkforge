@@ -13,14 +13,17 @@ below marks what compiles and passes its tests but has not run on the phone.
 ## Install
 
 Download the files from the
-[latest release](https://github.com/shadyMUI/linkforge/releases/latest):
+[0.1.11 release](https://github.com/shadyMUI/linkforge/releases/tag/v0.1.11):
 
 | File | For |
 |---|---|
 | `LinkForge_0.1.11_x64-setup.exe` | Windows |
 | `LinkForge_0.1.11_android.apk` | Android phone |
-| `LinkForge_0.1.11_amd64.deb` | Ubuntu 24.04 |
-| `LinkForge_0.1.11_amd64.AppImage` | Other Linux desktops |
+| `linkforge-shell.dex` | Pro Mode shell server (`enable-pro --dex`) |
+
+The 0.1.11 release has the Windows installer, the Android APK and the Pro
+Mode dex. Linux packages are built separately by the Linux packages workflow
+(see `docs/RELEASE.md`).
 
 1. Install LinkForge on the PC and on the phone, both on the same Wi-Fi.
 2. On the PC choose "Show the QR code", then scan it with the phone app.
@@ -37,20 +40,20 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Session | QUIC over TLS 1.3 with mutual certificates, local network only |
 | Discovery | mDNS advertisement and browsing on the local link |
 | Desktop daemon | `run`, `pair`, `status`, `enable-pro`; JSON over a local IPC pipe |
-| Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, keyboard shortcuts `Ctrl+1` to `Ctrl+6` |
+| Desktop window | Phone and its state on the left, one section at a time on the right. Light and dark, keyboard shortcuts `Ctrl+1` to `Ctrl+7` |
 | Languages | English, Italian, German, Spanish and French in the window, the phone app, the mirror window and the Windows installer. Everything follows the system; the PC has a choice in Settings, and Android 13 and later have one in the app's system settings |
 | Beside the clock | Closing the window keeps LinkForge running as an icon. On Windows its right button opens a card with the battery, the latest notifications, the music, quick controls and the button for the phone screen; Linux has a menu. "Quit" ends everything |
 | Reconnection | The phone keeps the link while its screen is off and returns by itself when it breaks, with no time limit. "Disconnect" stays disconnected. After a phone reboot it starts the link again by itself when the last desktop was connected |
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. "Find phone" rings it for up to 120 seconds (30 by default) |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode a click opens the app in its own live window, so several apps work at the same time; the "Open app windows" list closes each one |
-| PC control | From the phone: the Windows PC screen as JPEG pictures, tap, drag, two-finger scroll, right click, the Android keyboard, a shortcuts menu with Ctrl, Shift, Alt and Win combinations, pinch zoom and pan. Windows PCs only. Streaming, zoom/pan, shortcuts menu, keyboard open/close and screen off/on were tried on the Redmi Note 10S; tap/typing input and pinch/rotation are not tried on a phone yet |
+| PC control | From the phone: the Windows PC screen as JPEG pictures, tap, drag, two-finger scroll, right click, the Android keyboard, a shortcuts menu with Ctrl, Shift, Alt and Win combinations, pinch zoom and pan. Windows PCs only. Streaming, zoom buttons, shortcuts menu, tap, drag, typing and screen off/on were tried on the Redmi Note 10S; two-finger gestures and rotation are not tried on a phone yet |
 | Updates | Until the Play Store signs the app: the desktop window and the phone app check GitHub at start and every 60 minutes, verify the SHA-256 and install the new release. On the PC click "Update now"; on the phone confirm in Android's installer (allow installs from LinkForge once) |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone; call audio over Bluetooth HFP is not connected to the app. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
-| Media | Play, pause and skip the phone's player. Not tried yet |
-| Clipboard | Shared text and images with a switch; skips content marked as secret. Images up to 8 MiB |
-| Pro Mode | ADB client, UID 2000 Java shell server, virtual display and H.264/HEVC encoders, single-app windows, input, clipboard and screen off. The phone can also start it with Shizuku, without a PC, and starts the shell server again by itself when Shizuku comes back if Pro Mode was already on. Both apps have an in-app guide page; the same guide is on the site in `site/pro-mode.html` |
-| Mirroring | `video-player` window with winit + wgpu, Media Foundation or FFmpeg decoding, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen (bar not tried with a live phone yet). Several Pro Mode windows can stay open together, each with its own app, and each closes its own phone session |
+| Media | Play, pause and skip the phone's player, and move in the track. Play and pause were tried with the LineageOS player; some players ignore the move in the track |
+| Clipboard | Shared text and images with a switch. On Windows, content that a password manager marks as secret is not sent; Linux does not read that mark yet. Images up to 8 MiB |
+| Pro Mode | ADB client, UID 2000 Java shell server, virtual display with an H.264 encoder, single-app windows, input and screen off. The clipboard uses the normal session. The phone can also start it with Shizuku, without a PC, and starts the shell server again by itself when Shizuku comes back if Pro Mode was already on. Both apps have an in-app guide page; the same guide is on the site in `site/pro-mode.html` |
+| Mirroring | `video-player` window with winit + wgpu, Media Foundation decoding on Windows, FFmpeg software decoding on Linux when built with the `ffmpeg` feature, input mapping, drag and drop, and a bar with Back, Home, Recents, Keep on top, Screen off and Full screen. Several Pro Mode windows can stay open together, each with its own app, and each closes its own phone session |
 | Notifications | Phone listener service, snapshot over the session, live list, reply and dismiss in the desktop window |
 | Messages | SMS conversation list, thread view and send from the desktop window, to a contact or to a typed number. Long SMS are sent as multiple parts and the composer shows the part count. MMS is not supported |
 | Photos | Gallery grid in the desktop window, with 320 px WebP thumbnails, a full-size viewer, and save or copy of the original to the PC |
@@ -66,9 +69,13 @@ needs a different renderer and is not done yet.
 - No cloud service, no account and no analytics.
 - Discovery uses mDNS on the local link only.
 - QUIC connects only to addresses from the QR code, from mDNS or from pinned
-  peers. `core-net` never dials a public address.
+  peers. `core-net` refuses every address outside the local network.
+- The only connection outside the local network is the update check: both apps
+  ask GitHub for new releases at start and every 60 minutes, and download one
+  when you choose to update. GitHub sees your IP address; no personal data is
+  sent.
 - The pairing secret exists only in the QR code and in memory. The desktop
-  stores the phone public key and its fingerprint, not the secret.
+  stores the fingerprint of the phone's key, not the secret.
 - `LINKFORGE_STATE_DIR` selects portable mode: identity and pins go to files
   in that directory instead of the OS keyring.
 
@@ -127,11 +134,12 @@ cd android
 The Pro Mode dex is a separate Gradle project:
 
 ```bash
-cd android-shell-server
-./gradlew buildDex verifyDexBudget
+cd android
+./gradlew -p ../android-shell-server buildDex verifyDexBudget
 ```
 
-The Pro Mode dex build is unverified here.
+The Pro Mode dex was verified with JDK 17 and the Android SDK: `buildDex`
+succeeds and stays under the 150 KB budget.
 
 ## Check the source
 
@@ -150,12 +158,12 @@ Windows 11, release profile, empty state directory, daemon only:
 
 | Metric | Value |
 |---|---|
-| Daemon ready (first `status` answer) | 140-158 ms over three runs |
-| Idle working set after 5 s | 13.3-13.4 MiB (13,955,072-14,008,320 bytes) |
-| Binary size | 11.3 MB (11,290,624 bytes) |
+| Daemon ready (first `status` answer) | 308-310 ms over three runs |
+| Idle working set after 5 s | 15.4-15.6 MiB (16,195,584-16,310,272 bytes) |
+| Binary size | 13.3 MB (13,313,024 bytes) |
 
-These cover the daemon, not the desktop window. One first run directly after
-the release build took 5.5 s; the cause was not established. Cold start to an
+These cover the daemon, not the desktop window. The first run
+after a build is slower (2.0 s and 6.6 s); the cause was not established. Cold start to an
 interactive window, mirroring latency and phone battery drain are not measured.
 
 ## Troubleshooting
@@ -201,7 +209,7 @@ other phone makers.
 
 ## Known limits
 
-- PC control needs a Windows PC; the Linux daemon answers "Screen control is only available on a Windows PC." The phone shows the picture as resized JPEG frames (1280 px longest edge, about 12 fps, unchanged screens are not resent) and sends input over the control channel. On the Redmi Note 10S the stream, zoom/pan, shortcuts menu, keyboard open/close and stop/restart were tried; mouse and keyboard input into the PC and pinch/rotation are still untested on a phone.
+- PC control needs a Windows PC; the Linux daemon answers "Screen control is only available on a Windows PC." The phone shows the picture as resized JPEG frames (1280 px longest edge, about 12 fps, unchanged screens are not resent) and sends input over the control channel. Two-finger gestures and rotation are still untested on a phone.
 - The HFP backend has not run on a device.
 - The Linux packages were only tried on a virtual screen, without a phone.
   They need a keyring service such as GNOME Keyring or KWallet.
@@ -209,7 +217,7 @@ other phone makers.
   SmartScreen warns on first run. The Android APK is a release build
   signed with a debug key.
 - Photos shows the original in the viewer when it is up to 16 MiB, otherwise
-  a 1600 px preview. Save to PC writes the original file.
+  a 1024 px preview. Save to PC writes the original file, up to 64 MiB.
 - Clipboard images are sent as PNG from the PC, or JPEG when a large photo
   does not fit (up to 8 MiB and 25 MP; larger photos are scaled down). Photo
   files copied in Explorer are sent as images too. The phone sends PNG, JPEG or
@@ -221,13 +229,17 @@ other phone makers.
   capture alive. The mirror window shows black. Pro Mode also puts the real
   display to sleep.
 - Files needs All files access on the phone. Without it the panel shows a
-  hint. Copies run one file at a time and have no progress bar. Uploads go to
+  hint. Copies run one file at a time. A folder shows its first 2000 entries,
+  and the panel says so when there are more. Uploads go to
   the folder shown in the panel. Rename and delete change the phone directly;
   a deleted folder also loses its content.
+- Pro Mode windows type only what an Android key layout can type: emoji and
+  non-Latin letters are skipped. At most 32 Pro sessions can be open together.
 - Contacts and Calls each need their own permission on the phone. Every
   permission is optional and has its own button in the phone app.
 - Messages needs SMS access on the phone. LinkForge is not the default SMS
-  app, so texts it sends are not stored in the phone's message history.
+  app; Android itself adds the texts to the phone's message history. That was
+  not checked on a phone.
 
 See `docs/ARCHITECTURE.md` for the binding specification and
 `docs/RELEASE.md` for packaging steps.

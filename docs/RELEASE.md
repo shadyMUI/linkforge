@@ -17,6 +17,10 @@ Every part has version `0.1.11`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
 `versionCode` 12). Raise `versionCode` too for the next APK.
 
+The 0.1.11 release on GitHub has the Windows installer, the Android APK and
+`linkforge-shell.dex`. The Linux packages come from the Linux packages workflow
+and are not attached to that release.
+
 ## Updates from GitHub
 
 Until LinkForge is on the Play Store, both apps update from GitHub releases.
@@ -27,10 +31,16 @@ compare it with their own version. So a new release only needs the usual assets
 (`LinkForge_<version>_x64-setup.exe` or `LinkForge_<version>_amd64.AppImage`
 on Linux, and `LinkForge_<version>_android.apk`); a pre-release tag works too.
 
-- Desktop: downloads to `%TEMP%/linkforge-update`, checks the SHA-256 from the
-  GitHub API, and installs only when the user clicks "Update now". Windows runs
-the NSIS installer silently and opens the app again; Linux replaces the
-  AppImage or installs the `.deb` with `pkexec apt-get install -y`.
+- Desktop: downloads to `%TEMP%/linkforge-update` (Linux:
+  `~/.cache/linkforge/update`, readable by the user only), checks the SHA-256
+  from the GitHub API, and installs only when the user clicks "Update now".
+  Windows runs the NSIS installer silently and opens the app again; Linux
+  replaces the AppImage or installs the `.deb` with `pkexec apt-get install -y`.
+  **Versions 0.1.8 to 0.1.11 cannot update themselves on Windows**: the
+  command that starts the installer has quotes that `cmd` cannot read, so
+  LinkForge closes and nothing is installed. The fix is in the code
+  after 0.1.11, so users of those versions install the next release by hand
+  once. Say this in its release notes.
 - Phone: downloads the APK to `cacheDir/updates`, checks the SHA-256, and
   opens Android's installer through a `FileProvider`. Android always asks the
   user to confirm; the first time also needs the "install unknown apps" switch
@@ -67,10 +77,9 @@ Linux packages need `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`,
 `librsvg2-dev` and `patchelf`. Windows needs WebView2 (installed on Windows 11)
 and lets the Tauri CLI download NSIS and WiX on first use.
 
-Icons: the tree has one PNG and one ICO. A Tauri bundle normally needs the full
-icon set (`32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`,
-`icon.ico`). Generate it with `cargo tauri icon path/to/icon.png` and commit the
-result before the first bundle.
+Icons: the tree has the full set (`icon.png`, `32x32.png`, `128x128.png`,
+`128x128@2x.png`, `icon.icns`, `icon.ico`). After a change of the drawing run
+`python scripts/make-icons.py`, which writes them all, and commit the result.
 
 On Windows, `scripts/build-installer.ps1` builds an NSIS installer with the
 daemon inside. The LinkForge window starts the daemon when none runs, and the
@@ -104,8 +113,8 @@ secrets out of commits. Phones must then uninstall the old app first.
 ## Pro Mode dex
 
 ```bash
-cd android-shell-server
-./gradlew buildDex verifyDexBudget
+cd android
+./gradlew -p ../android-shell-server buildDex verifyDexBudget
 ```
 
 The dex must stay under 150 KB. Pass it to the daemon with:
@@ -114,8 +123,10 @@ The dex must stay under 150 KB. Pass it to the daemon with:
 linkforge-daemon enable-pro --dex path/to/linkforge-shell.dex
 ```
 
-The dex build was verified on 2026-12-12 with JDK 17 and the Android SDK:
-`buildDex` succeeds and stays under the 150 KB budget.
+The dex build was verified on 2026-12-12 and 2026-12-19 with JDK 17 and the
+Android SDK: `buildDex` succeeds and stays under the 150 KB budget (46,480
+bytes on 2026-12-19, 53,840 bytes on 2026-12-22). Ship the dex and the APK
+together: the app has the same classes inside for Shizuku.
 
 ## Call audio build
 
@@ -127,7 +138,16 @@ cargo test -p bt-hfp --features bt-hfp
 ```
 
 On Linux the feature needs `libpipewire-0.3-dev`, `libdbus-1-dev` and
-`pkg-config`. This module was never compiled.
+`pkg-config`. The Windows backend compiles and its tests pass with
+`--features bt-hfp`; the Linux backend and call audio on a real device are still
+untested.
+
+Call audio stays out of the app until these parts exist: the daemon must start
+the backend during a call and stop it after, the window needs a switch and a
+device choice, and the phone must be paired with the PC over Bluetooth. On
+Windows the operating system itself owns the hands-free profile, so the backend
+can only use the audio devices that Windows makes for a paired phone. Each part
+needs a test with a real call, a SIM and a Bluetooth adapter.
 
 ## Checks before a release
 
@@ -150,14 +170,14 @@ Windows 11, release profile, empty state directory, no phone connected:
 
 | Metric | Value |
 |---|---|
-| Ready (first `status` answer) | 140-158 ms over three warm runs |
-| Idle working set after 5 s | 13.3-13.4 MiB (13,955,072-14,008,320 bytes) |
+| Ready (first `status` answer) | 308-310 ms over three warm runs on 2026-12-22 (140-158 ms on 2026-12-12; the machine load was not the same) |
+| Idle working set after 5 s | 15.4-15.6 MiB (16,195,584-16,310,272 bytes) |
 | Idle working set after closing the mirror | 4.7-6.5 MiB RSS; private commit stays about 72 MiB because the graphics driver keeps the pages. The daemon trims its working set 500 ms after the mirror hides |
-| Binary size | 11.3 MB (11,290,624 bytes) |
+| Binary size | 13.3 MB (13,313,024 bytes) |
 
-One first run directly after the release build took 5.5 s. The cause was not
-established; a virus scan of the new binary is likely. Warm runs stay under
-160 ms.
+The first run after a build is slower: 2.0 s and 6.6 s on 2026-12-22. The cause
+was not established; a virus scan of the new binary is likely. Warm runs stay
+under the budget of 500 ms.
 
 Reproduce with:
 
@@ -264,12 +284,47 @@ rotation, because `adb shell input` has only one pointer and the activity is
 fullSensor (physical rotation needed). Zoom, pan and layout are covered by
 `PcViewMathTest` and `PcCombosTest`.
 
+## Device test: code after 0.1.11, 2026-12-22
+
+Redmi Note 10S (Android 17, no SIM) and Windows 11, same Wi-Fi network. APK
+installed with `adb install -r`, PC programs from the NSIS installer. The shell
+server for Pro Mode was started by hand over ADB as UID 2000.
+
+| Check | Result |
+|---|---|
+| Installer | Silent install, install over an old copy and silent uninstall end with code 0. The uninstall removes the programs, the shortcuts and the `Run` entry, and keeps `adb-key.pkcs8` and `shell-token` |
+| Beside the clock | Closing hides the window, a click on the icon opens it, the right button opens the card, "Quit" ends the window and the daemon |
+| Files | 60 MB download with the right SHA-256, cancel, resume after the daemon was killed, restart when the file changed on the phone, upload, rename, delete, a folder of 2,500 files shows the first 2,000 and says so |
+| Photos | Up to 16 MiB in the viewer; a 20 MB photo is refused there and saved to the PC without a change |
+| Clipboard | Text with accents and an image to the phone, text to the PC |
+| Notifications | A test notification arrived; dismissing it on the PC removed it from the phone |
+| Music | Track, play and pause with the LineageOS player. Seek had no effect there, see below |
+| Base Mode mirror | Consent dialog, 40 ms total, 10 fps on a still screen. Input not tried: the accessibility service was off |
+| Pro Mode | Phone screen and app windows together; touch, drag, wheel, text, Ctrl+A, Shift+Home, Back, Home, screen off and on |
+| PC control | Tap, drag, text, delete, Ctrl+A and zoom reached a test window on the PC. Two-finger gestures were not tried |
+
+Defects found on the phone and fixed: app windows never opened on Android 17,
+because the system refused the launch and the shell server did not read the
+answer; keys and text did nothing in the Pro Mode copy of the phone screen; a
+green line was on the right edge of Pro Mode windows; the mirror window opened
+with its bar under the Windows taskbar; play and pause were ignored by players
+that cannot see LinkForge.
+
+Known limit: such a player also ignores seek, and no headset button does it.
+
+Not tried: Shizuku (not on that phone), `enable-pro` over USB, pairing a new
+phone, SMS and calls (no SIM), an Android emulator, Linux.
+
 ## Missing before a public release
 
-- Device verification on a Windows 11 PC, a Linux PC and Android 11-16 phones.
-- Uninstall tests; the GitHub update path has not run on a real phone yet.
+- A new release. The fixes after 0.1.11 are only in the source tree; the APK,
+  the dex and the installer must go out together.
+- Device verification on a Linux PC and on Android 11-16 phones.
+- The update from GitHub on both apps, which needs a newer release to run.
 - Code signing for the Windows bundle and the APK.
-- A full icon set and store metadata.
 - Store metadata and screenshots that match the current window.
-- A decision on how the daemon starts with the desktop session (service,
-  autostart entry or sidecar).
+
+Decided: the daemon starts with the desktop session through the window. The
+Windows installer adds a per-user `Run` entry for `linkforge-desktop.exe
+--background`, and the window starts the daemon next to it. There is no
+service, so nothing needs administrator rights.

@@ -110,7 +110,7 @@ linkforge/
 │   │       ├── app.rs                  # winit event loop + control bar surface
 │   │       ├── decode/mod.rs           # decoder trait + frame ring
 │   │       ├── decode/windows.rs       # D3D11VA / Media Foundation
-│   │       ├── decode/linux.rs         # VAAPI / Vulkan Video via ffmpeg-next
+│   │       ├── decode/linux.rs         # software H.264 via ffmpeg-next (`ffmpeg` feature)
 │   │       ├── render.rs               # wgpu pipeline, NV12 → RGBA on GPU
 │   │       ├── input.rs                # pointer/key/scroll → InputPacket
 │   │       └── dnd.rs                  # OS file drop onto the mirrored screen
@@ -2024,7 +2024,7 @@ Pro`.
 |---|---|---|
 | Daemon idle RSS < 35 MB | No WebView when the window is closed: `desktop-daemon` holds only QUIC state, caches and OS handles. Thumbnail/icon cache is on disk and memory-mapped lazily; caches are capped (icons 64 MB disk, 8 MB RAM hot set; thumbs 512 MB disk, 16 MB RAM) | RSS sampling in `desktop-daemon` tests + manual Task Manager / `smem` check (Phase 3) |
 | Cold start to interactive < 500 ms | Daemon starts before the window; the Tauri shell opens with a persisted snapshot (`projection` DTO written on every change), then reconciles. No blocking network call on the UI path | Timed launch harness (Phase 3) |
-| Mirroring < 35 ms @ 60 fps | Encoder uses `KEY_LOW_LATENCY=1` + `KEY_INTRA_REFRESH_PERIOD`; video goes on a dedicated `UniStream`; `video-player` decodes with Media Foundation (Windows) or FFmpeg/VAAPI (Linux, `ffmpeg` feature) into two `wgpu` textures; input returns as datagrams with no retransmit wait. Current gap: the Windows decoder copies NV12 to system memory before the texture upload; shared-texture interop is not implemented, so the 35 ms budget is **not yet measured** | `video-player` benchmark + `VideoStats.glass_to_glass_ms_est` measured on device (Phase 4; pending) |
+| Mirroring < 35 ms @ 60 fps | Encoder uses `KEY_LOW_LATENCY=1` + `KEY_INTRA_REFRESH_PERIOD`; video goes on a dedicated `UniStream`; `video-player` decodes with Media Foundation (Windows) or FFmpeg in software (Linux, `ffmpeg` feature) into two `wgpu` textures; input returns as datagrams with no retransmit wait. Current gap: the Windows decoder copies NV12 to system memory before the texture upload; shared-texture interop is not implemented, so the 35 ms budget is **not yet measured** | `video-player` benchmark + `VideoStats.glass_to_glass_ms_est` measured on device (Phase 4; pending) |
 | Android idle drain < 1.5 % / 8 h | No polling: notification/SMS/telemetry changes are pushed by platform callbacks; QUIC keepalive only while foreground or streaming; `ForegroundService` stops when the user disables sync | Battery historian run overnight (Phase 2 checklist) |
 | LAN file transfer > 300 MB/s loopback | 4 parallel bi-streams × 4 MiB chunks, 8 MiB stream window, `Bytes` slicing, BLAKE3 on a worker thread | `core-net` loopback throughput test (Phase 1) |
 | Reconnect < 2 s after Wi-Fi toggle | Backoff caps at 5 s but the first three attempts are 0 / 250 ms / 500 ms; QUIC connection migration handles IP change when a path survives | Phase 5 checklist |
@@ -2276,16 +2276,16 @@ Android SDK.
 | P4-03 | Sync: SEND/DATA/DONE, STAT, OKAY/FAIL | Pass: 4 tests |
 | P4-04 | Shell v2: service name, packet framing, exit code, `tcpip:` | Pass: 4 tests |
 | P4-05 | Bootstrap: token check, `app_process` command, push, `chmod`, detached PID | Pass: 3 tests |
-| P4-06 | USB transport on the ADB interface (`0xFF/0x42/0x01`) | Compiles; not run, no phone attached |
+| P4-06 | USB transport on the ADB interface (`0xFF/0x42/0x01`) | Tried on a phone on 2026-12-12 (`docs/RELEASE.md`) |
 | P4-07 | TCP transport | Compiles; not run against a phone |
 | P4-08 | `video-player` window: winit 0.30 event loop, wgpu 31 surface, NV12 shader, letterbox, stop flag | Compiles; 18 unit tests and one doc test pass |
 | P4-09 | Windows decode: Media Foundation `CLSID_CMSH264DecoderMFT`, NV12 output, late-drop ring | Compiles; no GPU/phone stream was decoded here |
 | P4-10 | Linux decode: FFmpeg `h264` decoder, NV12 scaling, EAGAIN handling | Feature-gated; not compiled here (no FFmpeg development libraries) |
 | P4-11 | Input mapping: letterbox, four rotations, touch/scroll sequence, Android key codes, text vs key split | Pass: 9 tests |
 | P4-12 | Drag-and-drop mapping onto encoder pixels | Pass: 3 tests |
-| P4-13 | `android-shell-server`: abstract socket, token auth, virtual display, H.264/HEVC encoders, input injection, clipboard, app launch, dex budget task | Written; not compiled (no JDK/Android SDK) |
-| P4-14 | Daemon `enable-pro`: USB ADB, key store, detached launch, token store | Compiles; 4 tests; not run against a phone |
-| P4-15 | Daemon mirror: `DisplaySessionRequest` with shell token, video offer, window thread, datagram and reliable input | Compiles; not run with a phone |
+| P4-13 | `android-shell-server`: abstract socket, token auth, virtual display, H.264/HEVC encoders, input injection, clipboard, app launch, dex budget task | Tried on a phone on 2026-12-12 with H.264. HEVC exists in the shell server, but no LinkForge program asks for it |
+| P4-14 | Daemon `enable-pro`: USB ADB, key store, detached launch, token store | Tried on a phone on 2026-12-12 |
+| P4-15 | Daemon mirror: `DisplaySessionRequest` with shell token, video offer, window thread, datagram and reliable input | Tried on a phone on 2026-12-12 |
 | P4-16 | Workspace check, clippy and tests | Pass: check and clippy clean; all tests pass, 3 ignored |
 
 Deviations recorded during Phase 4:
@@ -2393,12 +2393,16 @@ guide. No installer, APK or dex was produced here.
 | P6-02 | Dual license: `LICENSE-MIT` and the canonical `LICENSE-APACHE` text | Present; `license = "MIT OR Apache-2.0"` in the workspace |
 | P6-03 | CI: Windows and Ubuntu jobs for check, clippy, tests and the UI build; Linux HFP feature step | Written; not run on GitHub |
 | P6-04 | Release guide: desktop bundle, APK, dex, checks, signing gaps | `docs/RELEASE.md` |
-| P6-05 | Daemon readiness, release profile, empty state directory | 140-158 ms over three warm runs; one first run after the build took 5.5 s, cause not established |
-| P6-06 | Daemon idle working set after 5 s | 13.3-13.4 MiB (13,955,072-14,008,320 bytes) |
-| P6-07 | Daemon binary size, stripped release build | 11.3 MB (11,290,624 bytes) |
-| P6-08 | Desktop bundle (MSI/NSIS, deb/AppImage) | Not built: no Tauri CLI and no full icon set |
-| P6-09 | Android APK and Pro Mode dex | Not built: no JDK, SDK or NDK |
+| P6-05 | Daemon readiness, release profile, empty state directory | 308-310 ms over three warm runs on 2026-12-22; the first run after a build takes 2-7 s, cause not established |
+| P6-06 | Daemon idle working set after 5 s | 15.4-15.6 MiB (16,195,584-16,310,272 bytes) |
+| P6-07 | Daemon binary size, stripped release build | 13.3 MB (13,313,024 bytes) |
+| P6-08 | Desktop bundle (MSI/NSIS, deb/AppImage) | NSIS installer built, installed and removed on Windows 11; .deb and AppImage built on GitHub and opened on a virtual screen |
+| P6-09 | Android APK and Pro Mode dex | Built and tried on a Redmi Note 10S, see `docs/RELEASE.md` |
 | P6-10 | Workspace check, clippy and tests | Pass; all suites green |
+
+Closed since then: Messages, Photos and Files work, the Windows installer has
+the daemon inside and the window starts it, all parts have the same version, and
+the icon set is complete. `docs/RELEASE.md` has the current open points.
 
 Deviations and gaps recorded during Phase 6:
 
@@ -2438,7 +2442,7 @@ Windows 11 PC on the same Wi-Fi network.
 | Multi-touch | Ctrl+wheel sends one two-finger DOWN, MOVEs and an UP. A 90 ms step was too fast for the browser to detect a scale; after the step was raised to 450 ms the page visibly zoomed in. Click and drag still worked after the pinch |
 | Clipboard, desktop to phone | The desktop clipboard watcher sent the text; the phone logged the push |
 | Clipboard, phone to desktop | The assisted return button copied the phone text; Windows `Get-Clipboard` showed it |
-| Pro Mode | `enable-pro` works over root adbd. Normal adbd rejects the AUTH signature; run `adb root` first |
+| Pro Mode | `enable-pro` worked over root adbd first. Normal adbd rejected the AUTH signature; that was fixed on the same day and `adb root` is not needed |
 
 Defects found and fixed during this test:
 

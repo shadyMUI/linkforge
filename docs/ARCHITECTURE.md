@@ -2072,7 +2072,7 @@ bit required; `BASE` features work immediately after QR pairing.
 | Phone → PC assisted capture (tile / trampoline) | `BASE` / `CAPABILITY_CLIPBOARD_ASSISTED_PULL` | `ClipboardContent`, `ClipboardCaptureRequest/Response` | — | android `ClipboardTileService`, `ClipboardTrampolineActivity` |
 | Screen mirroring with MediaProjection consent | `BASE` / `CAPABILITY_MIRROR_BASE` | `DisplaySessionRequest/Response`, `DisplaySessionEnd`, `VideoStats`, `VideoAdaptRequest` | `VIDEO_CONFIG` + `VIDEO_NAL` | android `ProjectionService`, `ScreenEncoder`, crate `video-player` |
 | App catalog (for search + launching) | `BASE` / `CAPABILITY_APPS_CATALOG` | `AppCatalogRequest/Response`, `LaunchAppRequest/Response` | icons on `BLOB_CHUNK` | android package manager, UI `Apps` |
-| Phone-controlled PC (Windows only) | `BASE` / `CAPABILITY_PC_REMOTE` (desktop side) | `PcScreenRequest/Response` (140/141), `PcInput` (142) | `PC_SCREEN_FRAME` (0x30, JPEG) + `PC_SCREEN_EOS` (0x31) on a uni-stream from the PC | daemon `pcscreen`, core-net `pc_channel`, android `pc` |
+| Phone-controlled PC (Windows only) | `BASE` / `CAPABILITY_PC_REMOTE` (desktop side) | `PcScreenRequest/Response` (140/141), `PcInput` (142), `PcScreenAck` (143), `PcCaret` (144) | `PC_SCREEN_FRAME` (0x30, JPEG) + `PC_SCREEN_EOS` (0x31) on a uni-stream from the PC | daemon `pcscreen` and `caret`, core-net `pc_channel`, android `pc` |
 
 **Note on quick controls.** Toggles are commands, so they use the reliable
 control plane: `TelemetrySnapshot` carries state and

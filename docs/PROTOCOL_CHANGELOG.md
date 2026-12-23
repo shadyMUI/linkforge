@@ -192,3 +192,25 @@ All fields are new and optional: an older peer ignores them and sends 0.
   `mtime_unix_ms`.
 - Local desktop IPC only: photo thumbnails travel as base64, `filesMore` is new
   in the snapshot, and the daemon refuses a request line above 64 KiB.
+
+## v1 — PC control: sharp picture and text cursor (after 0.1.12, 2026-12-23)
+
+All fields are new and optional. An older peer ignores them and sends 0, so an
+old phone with a new PC, or the reverse, works as before.
+
+- `PcScreenRequest` gains fields 5 `ack_frames` and 6 `caret`;
+  `PcScreenResponse` gains 8 `ack_frames` and 9 `caret`. Each side uses the new
+  messages only when both said yes.
+- New `PcScreenAck` (tag 143): the phone confirms every picture. The PC keeps at
+  most two pictures on the way, so a slow link shows fewer pictures and not old
+  ones.
+- New `PcCaret` (tag 144): the place of the text cursor of the PC, 0..1. Only a
+  rectangle travels, never text, a window title or a field name.
+- `PcInput` gains field 11 `tap`, the number of a finished left click.
+  `PcCaret.tap` repeats it only when that click hit a text field.
+- `max_width` may now go up to 2560. The PC never enlarges the picture, and it
+  captures the real pixels of a scaled screen. Before, a 1920x1080 screen at
+  125% was captured as 1536x864.
+- FFI only: `start_pc_control` takes `caret`, `send_pc_pointer_button` takes
+  `tap`, `PcScreenInfo` gains `stream_id` and `caret`, and `SessionEvent` gains
+  `PcCaret`.

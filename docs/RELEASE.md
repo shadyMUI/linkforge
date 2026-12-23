@@ -327,6 +327,41 @@ that the phone did not open a video stream.
 Not tried: Shizuku (not on that phone), `enable-pro` over USB, pairing a new
 phone, SMS and calls (no SIM), an Android emulator, Linux.
 
+## Device test: PC control after 0.1.12, 2026-12-23
+
+Redmi Note 10S (Android 17) and Windows 11, 1920x1080 at 125%, same Wi-Fi
+network. A Chrome window with its own profile and a local test page was the
+target. Two-finger gestures were written to the touch panel with `sendevent`.
+
+| Check | Result |
+|---|---|
+| Picture | "Sharp" sends 1920x1080 (before: 1280x720 made from 1536x864), "Light" 1280x720. The change keeps the keyboard |
+| Full screen | Turns the phone on its side, hides the bars and uses the place beside the camera. Back closes the keyboard, then the full screen |
+| Bubble | Moves up and down; Shortcuts, Keyboard, move the view and leave the full screen |
+| Tap on a text field | Zoom and keyboard in a page field, a text area, the Chrome address bar and the Windows search box |
+| No zoom | On a button and on text that is only read. A double tap selects the word |
+| Long text | The view follows the cursor to the right and back at a new line; all characters arrived |
+| Closing the keyboard | The earlier view comes back |
+| Shortcuts | "Select all", then typing, replaced the text; the zoom and the keyboard stay after a menu |
+| Two fingers | Pinch, scroll and right click. A pinch while typing stops the automatic zoom |
+| Leaving the app and coming back | The stream starts again; the Keyboard button zooms to the text (3 of 3) |
+| Errors | No crash in logcat, no warning in the daemon log |
+
+Defects found on the phone and fixed: no zoom in the Chrome address bar, which
+puts the cursor at the start of the line and hides the text pointer; a black band
+beside the camera; the first report of the cursor was lost when the screen
+opened; a menu of the toolbar closed the keyboard.
+
+A code review after this test found three more cases: "Send" beside a chat box
+counted as a tap on text, a keyboard that came back after a menu moved a view
+chosen by hand, and a stream that ended with a menu open kept the keyboard open.
+They are fixed. The first has a unit test; none of the three was repeated on the
+phone. With the final builds only opening the screen and full screen were
+repeated.
+
+Not tried: slow Wi-Fi, Word and Firefox, a PC with two monitors, turning the
+phone by hand, other keyboards than the one of LineageOS.
+
 ## Missing before a public release
 
 - Device verification on a Linux PC and on Android 11-16 phones.

@@ -47,7 +47,7 @@ Windows may show a SmartScreen warning because the installer is unsigned.
 | Phone state | Battery, Wi-Fi, Do not disturb, ring mode and volume. "Find phone" rings it for up to 120 seconds (30 by default) |
 | Wallpapers | The small phone shows the lock screen picture and the left side the home screen picture, darkened for readability. Needs All files access on the phone |
 | Apps | The phone's apps with their icons; a click opens one on the phone and in the mirror window. In Pro Mode a click opens the app in its own live window, so several apps work at the same time; the "Open app windows" list closes each one |
-| PC control | From the phone: the Windows PC screen as JPEG pictures, tap, drag, two-finger scroll, right click, the Android keyboard, a shortcuts menu with Ctrl, Shift, Alt and Win combinations, pinch zoom and pan. Windows PCs only. Streaming, zoom buttons, shortcuts menu, tap, drag, typing and screen off/on were tried on the Redmi Note 10S; two-finger gestures and rotation are not tried on a phone yet |
+| PC control | From the phone: the Windows PC screen as JPEG pictures, tap, drag, two-finger scroll, right click, the Android keyboard, a shortcuts menu with Ctrl, Shift, Alt and Win combinations, pinch zoom and pan. The picture has all the pixels of the PC ("Sharp") or 1280 px for slow Wi-Fi ("Light"). Full screen turns the phone on its side and leaves only a bubble for the shortcuts and the keyboard. A tap on a text field zooms to it, opens the keyboard and follows the text while you type. Windows PCs only. Tried on the Redmi Note 10S, two-finger gestures included |
 | Updates | Until the Play Store signs the app: the desktop window and the phone app check GitHub at start and every 60 minutes, verify the SHA-256 and install the new release. On the PC click "Update now"; on the phone confirm in Android's installer (allow installs from LinkForge once) |
 | Calls | Recent calls, dial, answer and decline. Audio stays on the phone; call audio over Bluetooth HFP is not connected to the app. Tried on the emulator with simulated calls; calls over a real SIM are not tried yet |
 | Media | Play, pause and skip the phone's player, and move in the track. Play and pause were tried with the LineageOS player; some players ignore the move in the track |
@@ -209,7 +209,7 @@ other phone makers.
 
 ## Known limits
 
-- PC control needs a Windows PC; the Linux daemon answers "Screen control is only available on a Windows PC." The phone shows the picture as resized JPEG frames (1280 px longest edge, about 12 fps, unchanged screens are not resent) and sends input over the control channel. Two-finger gestures and rotation are still untested on a phone.
+- PC control needs a Windows PC; the Linux daemon answers "Screen control is only available on a Windows PC." The phone shows the picture as JPEG frames (up to 2560 px longest edge, about 8-10 a second, unchanged screens are not resent) and sends input over the control channel. The zoom to the text needs a program that tells Windows where its text cursor is: Chrome, Edge, the Windows search box and classic text boxes do. In other programs the Keyboard button zooms to the last tap. Slow Wi-Fi and a PC with two monitors are still untested.
 - The HFP backend has not run on a device.
 - The Linux packages were only tried on a virtual screen, without a phone.
   They need a keyring service such as GNOME Keyring or KWallet.

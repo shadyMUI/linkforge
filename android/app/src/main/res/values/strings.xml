@@ -153,6 +153,16 @@
     <string name="pc_zoom_in">Zoom in</string>
     <string name="pc_zoom_out">Zoom out</string>
     <string name="pc_zoom_reset">Reset zoom</string>
+    <string name="pc_fullscreen">Full screen</string>
+    <string name="pc_fullscreen_exit">Exit full screen</string>
+    <string name="pc_picture">Picture</string>
+    <string name="pc_quality_sharp">Sharp</string>
+    <string name="pc_quality_sharp_body">All the pixels of the PC</string>
+    <string name="pc_quality_light">Light</string>
+    <string name="pc_quality_light_body">Smaller picture for slow Wi-Fi</string>
+    <string name="pc_auto_zoom">Zoom where I type</string>
+    <string name="pc_auto_zoom_body">Zoom and keyboard open when you tap a text field</string>
+    <string name="pc_bubble">PC controls</string>
     <string name="combo_copy">Copy</string>
     <string name="combo_paste">Paste</string>
     <string name="combo_cut">Cut</string>

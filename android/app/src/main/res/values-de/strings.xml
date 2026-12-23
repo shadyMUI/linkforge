@@ -152,6 +152,16 @@
     <string name="pc_zoom_in">Vergrößern</string>
     <string name="pc_zoom_out">Verkleinern</string>
     <string name="pc_zoom_reset">Zoom zurücksetzen</string>
+    <string name="pc_fullscreen">Vollbild</string>
+    <string name="pc_fullscreen_exit">Vollbild beenden</string>
+    <string name="pc_picture">Bild</string>
+    <string name="pc_quality_sharp">Scharf</string>
+    <string name="pc_quality_sharp_body">Alle Pixel des PCs</string>
+    <string name="pc_quality_light">Leicht</string>
+    <string name="pc_quality_light_body">Kleineres Bild für langsames WLAN</string>
+    <string name="pc_auto_zoom">Zoom beim Schreiben</string>
+    <string name="pc_auto_zoom_body">Zoom und Tastatur öffnen sich, wenn du ein Textfeld antippst</string>
+    <string name="pc_bubble">PC-Steuerung</string>
     <string name="combo_copy">Kopieren</string>
     <string name="combo_paste">Einfügen</string>
     <string name="combo_cut">Ausschneiden</string>

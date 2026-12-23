@@ -152,6 +152,16 @@
     <string name="pc_zoom_in">Acercar</string>
     <string name="pc_zoom_out">Alejar</string>
     <string name="pc_zoom_reset">Restablecer zoom</string>
+    <string name="pc_fullscreen">Pantalla completa</string>
+    <string name="pc_fullscreen_exit">Salir de pantalla completa</string>
+    <string name="pc_picture">Imagen</string>
+    <string name="pc_quality_sharp">Nítida</string>
+    <string name="pc_quality_sharp_body">Todos los píxeles del PC</string>
+    <string name="pc_quality_light">Ligera</string>
+    <string name="pc_quality_light_body">Imagen más pequeña para Wi-Fi lento</string>
+    <string name="pc_auto_zoom">Zoom donde escribo</string>
+    <string name="pc_auto_zoom_body">El zoom y el teclado se abren al tocar un campo de texto</string>
+    <string name="pc_bubble">Controles del PC</string>
     <string name="combo_copy">Copiar</string>
     <string name="combo_paste">Pegar</string>
     <string name="combo_cut">Cortar</string>

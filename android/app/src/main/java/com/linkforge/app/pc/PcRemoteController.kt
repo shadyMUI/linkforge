@@ -12,9 +12,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -58,6 +63,22 @@ class PcRemoteController(context: Context) {
     private val _frame = MutableStateFlow<PcRemoteFrame?>(null)
     val frame: StateFlow<PcRemoteFrame?> = _frame.asStateFlow()
 
+    // The first report may come before the screen is there to collect it.
+    private val _caret = MutableSharedFlow<PcCaret>(
+        replay = 1,
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Moves of the text cursor on the PC, for the stream on screen. */
+    val caret: SharedFlow<PcCaret> = _caret.asSharedFlow()
+
+    val settings = PcSettings(appContext)
+
+    /** Newest report with its stream: it may arrive before the stream opens. */
+    @Volatile
+    private var lastCaret: Pair<UInt, PcCaret>? = null
+
     @Volatile
     private var session: SessionHandle? = null
 
@@ -82,6 +103,12 @@ class PcRemoteController(context: Context) {
             val restart: Boolean,
             val sent: CompletableDeferred<Unit>,
         ) : Command
+
+        /** Open the stream again with other settings, with the picture kept. */
+        data class Change(
+            val handle: SessionHandle,
+            val sent: CompletableDeferred<Unit>,
+        ) : Command
     }
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
@@ -95,6 +122,7 @@ class PcRemoteController(context: Context) {
                     when (command) {
                         is Command.Start -> beginStream(command.handle)
                         is Command.Stop -> endStream(command)
+                        is Command.Change -> changeStream(command)
                     }
                 } catch (error: CancellationException) {
                     throw error
@@ -130,6 +158,7 @@ class PcRemoteController(context: Context) {
         supported = false
         wanted = false
         streamOpen = false
+        lastCaret = null
         held.clear()
         inputs.clear()
         frameJob?.cancel()
@@ -168,6 +197,26 @@ class PcRemoteController(context: Context) {
         commands.trySend(Command.Stop(handle, restart = true, sent = releaseHeld()))
     }
 
+    /**
+     * Use the current [settings] now. The last picture stays on screen and the
+     * state stays Streaming, so the zoom and the keyboard do not change.
+     */
+    fun applySettings() {
+        val handle = session ?: return
+        if (_state.value is PcRemoteState.Streaming) {
+            commands.trySend(Command.Change(handle, releaseHeld()))
+        }
+    }
+
+    /** The PC reported its text cursor. */
+    fun onCaret(streamId: UInt, caret: PcCaret) {
+        lastCaret = streamId to caret
+        val current = _state.value
+        if (current is PcRemoteState.Streaming && current.info.streamId == streamId) {
+            _caret.tryEmit(caret)
+        }
+    }
+
     fun pointerMove(x: Float, y: Float) {
         if (_state.value is PcRemoteState.Streaming) {
             held.moved(x, y)
@@ -175,7 +224,8 @@ class PcRemoteController(context: Context) {
         }
     }
 
-    fun pointerButton(x: Float, y: Float, button: Int, down: Boolean) {
+    /** [tap] numbers the release that ends a click; 0 is no click. */
+    fun pointerButton(x: Float, y: Float, button: Int, down: Boolean, tap: Int = 0) {
         if (down) {
             if (_state.value is PcRemoteState.Streaming) {
                 held.buttonDown(button, x, y)
@@ -183,12 +233,12 @@ class PcRemoteController(context: Context) {
             }
         } else if (held.buttonUp(button)) {
             // The stream may have ended meanwhile; the PC still needs this.
-            sendButton(x, y, button, false)
+            sendButton(x, y, button, false, tap)
         }
     }
 
-    private fun sendButton(x: Float, y: Float, button: Int, down: Boolean) =
-        inputs.add({ it.sendPcPointerButton(x, y, button.toUInt(), down) }, isMove = false)
+    private fun sendButton(x: Float, y: Float, button: Int, down: Boolean, tap: Int = 0) =
+        inputs.add({ it.sendPcPointerButton(x, y, button.toUInt(), down, tap.toUInt()) }, isMove = false)
 
     fun wheel(x: Float, y: Float, notches: Float) = enqueue {
         it.sendPcWheel(x, y, notches)
@@ -249,12 +299,36 @@ class PcRemoteController(context: Context) {
             return
         }
         _state.value = PcRemoteState.Starting
+        openStream(handle)
+    }
+
+    private suspend fun changeStream(command: Command.Change) {
+        val handle = command.handle
+        if (session !== handle || !wanted || _state.value !is PcRemoteState.Streaming) {
+            return
+        }
+        withTimeoutOrNull(RELEASE_WAIT_MS) { command.sent.await() }
+        // The old reader must be gone first: it would take the end of its
+        // stream for a failure.
+        frameJob?.cancelAndJoin()
+        frameJob = null
+        openStream(handle)
+    }
+
+    private suspend fun openStream(handle: SessionHandle) {
+        val quality = settings.quality
         val info = try {
-            handle.startPcControl(MAX_WIDTH.toUInt(), QUALITY.toUInt(), MAX_FPS.toUInt())
+            handle.startPcControl(
+                maxWidth = quality.maxWidth.toUInt(),
+                quality = quality.jpegQuality.toUInt(),
+                maxFps = quality.maxFps.toUInt(),
+                caret = settings.autoZoom,
+            )
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             if (session === handle) {
+                _frame.value = null
                 _state.value = failureState(error)
             }
             return
@@ -263,7 +337,14 @@ class PcRemoteController(context: Context) {
             return
         }
         streamOpen = true
+        if (!wanted) {
+            // stop() ran meanwhile; its command is next in the queue.
+            return
+        }
         _state.value = PcRemoteState.Streaming(info)
+        // In its place, "no cursor" replaces the report of an earlier stream.
+        val known = lastCaret?.takeIf { it.first == info.streamId }?.second
+        _caret.tryEmit(known ?: PcCaret(visible = false, PcViewMath.Spot(0f, 0f, 0f), tap = 0))
         frameJob = scope.launch { readFrames(handle) }
     }
 
@@ -346,9 +427,6 @@ class PcRemoteController(context: Context) {
 
     private companion object {
         const val TAG = "LinkForgePc"
-        const val MAX_WIDTH = 1280
-        const val QUALITY = 65
-        const val MAX_FPS = 12
         const val FRAME_WAIT_MS = 1000u
         const val INPUT_QUEUE = 128
         const val RELEASE_WAIT_MS = 1_000L

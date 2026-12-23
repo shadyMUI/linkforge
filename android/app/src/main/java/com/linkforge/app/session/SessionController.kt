@@ -20,7 +20,9 @@ import com.linkforge.app.input.TouchPoint
 import com.linkforge.app.mirror.MirrorController
 import com.linkforge.app.notifications.NotificationRelay
 import com.linkforge.app.files.FileStore
+import com.linkforge.app.pc.PcCaret
 import com.linkforge.app.pc.PcRemoteController
+import com.linkforge.app.pc.PcViewMath
 import com.linkforge.app.phone.PhoneFeatures
 import com.linkforge.app.photo.PhotoStore
 import com.linkforge.app.pro.ProManager
@@ -399,6 +401,14 @@ class SessionController(
                     }
                 }
             }
+            is SessionEvent.PcCaret -> pcRemote.onCaret(
+                event.streamId,
+                PcCaret(
+                    visible = event.visible,
+                    spot = PcViewMath.Spot(event.x, event.y, event.height),
+                    tap = event.tap.toInt(),
+                ),
+            )
             is SessionEvent.Touch -> remote.onTouch(
                 event.sessionTag.toInt(),
                 event.action.toInt(),

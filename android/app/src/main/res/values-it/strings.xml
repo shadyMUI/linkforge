@@ -152,6 +152,16 @@
     <string name="pc_zoom_in">Ingrandisci</string>
     <string name="pc_zoom_out">Riduci</string>
     <string name="pc_zoom_reset">Reimposta zoom</string>
+    <string name="pc_fullscreen">Schermo intero</string>
+    <string name="pc_fullscreen_exit">Esci da schermo intero</string>
+    <string name="pc_picture">Immagine</string>
+    <string name="pc_quality_sharp">Nitida</string>
+    <string name="pc_quality_sharp_body">Tutti i pixel del PC</string>
+    <string name="pc_quality_light">Fluida</string>
+    <string name="pc_quality_light_body">Immagine ridotta per Wi-Fi lenti</string>
+    <string name="pc_auto_zoom">Zoom dove scrivo</string>
+    <string name="pc_auto_zoom_body">Zoom e tastiera si aprono quando tocchi un campo di testo</string>
+    <string name="pc_bubble">Comandi del PC</string>
     <string name="combo_copy">Copia</string>
     <string name="combo_paste">Incolla</string>
     <string name="combo_cut">Taglia</string>

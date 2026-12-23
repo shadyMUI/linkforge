@@ -34,7 +34,7 @@ class PcKeyboardView(context: Context) : View(context) {
         // Some keyboards ignore showSoftInput until the view has focus.
         post {
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+            imm?.showSoftInput(this, 0)
         }
     }
 
@@ -49,9 +49,17 @@ class PcKeyboardView(context: Context) : View(context) {
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
             InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE
+        // In landscape a keyboard may otherwise cover the whole screen.
+        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
+            EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+            EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+            EditorInfo.IME_ACTION_NONE
         return object : BaseInputConnection(this, false) {
+            /** A word that the keyboard still changes. */
+            private var composing = ""
+
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                composing = ""
                 val value = text?.toString().orEmpty()
                 if (value.isNotEmpty()) {
                     sendText(value)
@@ -61,11 +69,19 @@ class PcKeyboardView(context: Context) : View(context) {
 
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 // Most keyboards do not compose in this input type. One that
-                // still does gets its word when it commits it.
+                // still does gets its word when it commits or finishes it.
+                composing = text?.toString().orEmpty()
                 return true
             }
 
-            override fun finishComposingText(): Boolean = true
+            override fun finishComposingText(): Boolean {
+                val word = composing
+                composing = ""
+                if (word.isNotEmpty()) {
+                    sendText(word)
+                }
+                return true
+            }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 repeat(beforeLength.coerceIn(0, 64)) { tap("backspace") }

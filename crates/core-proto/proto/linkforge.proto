@@ -1035,6 +1035,8 @@ message PcScreenRequest {
   uint32 max_width = 2;       // longest edge of the picture; 0 = default
   uint32 quality = 3;         // JPEG quality 1..100; 0 = default
   uint32 max_fps = 4;         // frame-rate ceiling; 0 = default
+  bool ack_frames = 5;        // the phone answers every picture with PcScreenAck
+  bool caret = 6;             // the phone wants PcCaret messages
 }
 
 message PcScreenResponse {
@@ -1047,6 +1049,27 @@ message PcScreenResponse {
   // Also in every PC_SCREEN_FRAME header, so the phone skips a stream left
   // over from an earlier request. 0 = not checked.
   uint32 stream_id = 7;
+  bool ack_frames = 8;        // the PC waits for PcScreenAck messages
+  bool caret = 9;             // the PC sends PcCaret messages
+}
+
+// Phone to PC: the newest picture that arrived. The PC keeps at most two
+// pictures on the way, so a slow link shows fewer pictures and not old ones.
+message PcScreenAck {
+  uint32 stream_id = 1;
+  uint32 seq = 2;
+}
+
+// PC to phone: where the text cursor of the PC is. Only the rectangle
+// travels, never the text.
+message PcCaret {
+  uint32 stream_id = 1;
+  bool visible = 2;           // false: no text field has the focus
+  float x = 3;                // 0..1 across the desktop picture
+  float y = 4;
+  float width = 5;
+  float height = 6;
+  uint32 tap = 7;             // PcInput.tap when that tap hit a text field
 }
 
 enum PcInputKind {
@@ -1079,6 +1102,7 @@ message PcInput {
   uint32 modifiers = 8;       // OR of PcModifier values
   string text = 9;            // UTF-8 text to type
   string combo = 10;          // "ctrl+c", "alt+tab", "win+d" ...
+  uint32 tap = 11;            // number of a finished left click; 0 = none
 }
 
 message WallpaperRequest {}
@@ -1209,6 +1233,8 @@ message Envelope {
     PcScreenRequest pc_screen_request = 140;
     PcScreenResponse pc_screen_response = 141;
     PcInput pc_input = 142;
+    PcScreenAck pc_screen_ack = 143;
+    PcCaret pc_caret = 144;
   }
 }
 

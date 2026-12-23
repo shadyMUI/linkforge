@@ -14,6 +14,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+mod caret;
 mod clipboard;
 mod ipc;
 mod mirror;
@@ -807,7 +808,7 @@ impl Daemon {
                                     let Some(_owner) = self.own_state(&active).await else {
                                         break;
                                     };
-                                    prepared.launch(&self.pc_remote)
+                                    prepared.launch(&self.pc_remote, &active.session)
                                 }
                                 Err(refusal) => refusal,
                             }
@@ -821,6 +822,10 @@ impl Daemon {
                         if let Err(err) = active.session.control.send(reply).await {
                             warn!(%err, "cannot answer the PC screen request");
                         }
+                    }
+                    Some(envelope::Body::PcScreenAck(ack)) => {
+                        // The stream id tells the phone and the stream apart.
+                        self.pc_remote.confirm(&ack);
                     }
                     Some(envelope::Body::PcInput(input)) => {
                         // A replaced phone must not move the mouse of the new one.

@@ -349,6 +349,24 @@ pub enum SessionEvent {
         /// True to turn the display off, false to turn it back on.
         off: bool,
     },
+    /// The text cursor of the PC moved, appeared or went away. Positions are
+    /// 0..1 across the picture.
+    PcCaret {
+        /// Stream that the message belongs to, see `PcScreenInfo`.
+        stream_id: u32,
+        /// False when no text field has the focus.
+        visible: bool,
+        /// Left edge.
+        x: f32,
+        /// Top edge.
+        y: f32,
+        /// Width; 0 is normal.
+        width: f32,
+        /// Height of the line of text.
+        height: f32,
+        /// Number of the click that hit this text field, or 0.
+        tap: u32,
+    },
     /// A touch from the mirror window, in encoder pixels.
     Touch {
         /// `crc16(display_session_id)`, to pick the right window.
@@ -1901,12 +1919,14 @@ impl SessionHandle {
     /// Ask the desktop to stream its screen to this phone.
     ///
     /// The desktop answers with the screen size and opens a stream of JPEG
-    /// pictures. Read them with [`Self::next_pc_frame`].
+    /// pictures. Read them with [`Self::next_pc_frame`]. With `caret` it also
+    /// sends [`SessionEvent::PcCaret`] when its text cursor moves.
     pub async fn start_pc_control(
         &self,
         max_width: u32,
         quality: u32,
         max_fps: u32,
+        caret: bool,
     ) -> Result<pc::PcScreenInfo, LinkError> {
         on_runtime(pc::start(
             &self.session,
@@ -1914,6 +1934,7 @@ impl SessionHandle {
             max_width,
             quality,
             max_fps,
+            caret,
         ))
         .await
     }
@@ -1942,14 +1963,18 @@ impl SessionHandle {
     }
 
     /// Press or release one mouse button: 1 left, 2 right, 3 middle.
+    ///
+    /// `tap` numbers the release that ends a click. The desktop sends it back in
+    /// [`SessionEvent::PcCaret`] when the click hit a text field. 0 is no click.
     pub async fn send_pc_pointer_button(
         &self,
         x: f32,
         y: f32,
         button: u32,
         down: bool,
+        tap: u32,
     ) -> Result<(), LinkError> {
-        on_runtime(pc::pointer_button(&self.session, x, y, button, down)).await
+        on_runtime(pc::pointer_button(&self.session, x, y, button, down, tap)).await
     }
 
     /// Turn the mouse wheel. Positive values scroll up; 1 is one notch.
@@ -2139,6 +2164,15 @@ fn session_event(envelope: core_proto::Envelope) -> SessionEvent {
                 prefer_prompt_free: request.prefer_prompt_free,
                 shell_token: request.shell_token,
             },
+        },
+        Some(Body::PcCaret(caret)) => SessionEvent::PcCaret {
+            stream_id: caret.stream_id,
+            visible: caret.visible,
+            x: caret.x,
+            y: caret.y,
+            width: caret.width,
+            height: caret.height,
+            tap: caret.tap,
         },
         Some(Body::DisplaySessionEnd(end)) => SessionEvent::DisplayEnded {
             session_id: end.session_id,
@@ -2375,6 +2409,8 @@ fn body_kind(body: &core_proto::envelope::Body) -> &'static str {
         Body::PcScreenRequest(_) => "PcScreenRequest",
         Body::PcScreenResponse(_) => "PcScreenResponse",
         Body::PcInput(_) => "PcInput",
+        Body::PcScreenAck(_) => "PcScreenAck",
+        Body::PcCaret(_) => "PcCaret",
     }
 }
 
@@ -2607,6 +2643,29 @@ mod tests {
             incoming: false,
             body: "hi".to_owned(),
             timestamp_unix_ms: 9,
+        }
+    }
+
+    #[test]
+    fn the_pc_caret_becomes_an_event() {
+        let event = session_event(core_proto::Envelope {
+            body: Some(core_proto::envelope::Body::PcCaret(core_proto::PcCaret {
+                stream_id: 3,
+                visible: true,
+                x: 0.25,
+                y: 0.5,
+                width: 0.0,
+                height: 0.02,
+                tap: 8,
+            })),
+            ..Default::default()
+        });
+        match event {
+            SessionEvent::PcCaret { stream_id, visible, x, y, height, tap, .. } => {
+                assert_eq!((stream_id, visible, tap), (3, true, 8));
+                assert_eq!((x, y, height), (0.25, 0.5, 0.02));
+            }
+            other => panic!("unexpected event: {other:?}"),
         }
     }
 

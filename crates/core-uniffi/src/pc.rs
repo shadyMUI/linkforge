@@ -3,13 +3,14 @@
 //! The phone asks the desktop for its screen with `PcScreenRequest`. The
 //! desktop answers with `PcScreenResponse` and opens a uni-stream of JPEG
 //! pictures (`core_net::pc_channel`). A background task keeps only the newest
-//! picture; Kotlin takes it with `next_pc_frame`. Mouse and keyboard input go
+//! picture and confirms each one with `PcScreenAck`, so that the desktop does not
+//! send faster than the link. Kotlin takes it with `next_pc_frame`. Mouse and keyboard input go
 //! back as `PcInput` envelopes.
 
 use core_net::pc_channel::{PcFrame, PcScreenReceiver, PcStreamMessage};
 use core_net::Session;
 use core_proto::{
-    envelope, Envelope, ErrorCode, PcInput, PcInputKind, PcModifier, PcScreenRequest,
+    envelope, Envelope, ErrorCode, PcInput, PcInputKind, PcModifier, PcScreenAck, PcScreenRequest,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,6 +42,10 @@ pub struct PcScreenInfo {
     pub stream_height: u32,
     /// Frame-rate ceiling promised by the desktop.
     pub max_fps: u32,
+    /// Number of the stream; `PcCaret` events carry the same one.
+    pub stream_id: u32,
+    /// The desktop reports where its text cursor is.
+    pub caret: bool,
 }
 
 /// One JPEG picture of the desktop screen.
@@ -134,6 +139,7 @@ pub(crate) async fn start(
     max_width: u32,
     quality: u32,
     max_fps: u32,
+    caret: bool,
 ) -> Result<PcScreenInfo, LinkError> {
     if let Ok(mut current) = slot.lock() {
         current.take();
@@ -147,6 +153,8 @@ pub(crate) async fn start(
             max_width,
             quality,
             max_fps,
+            ack_frames: true,
+            caret,
         })),
     };
     let reply = session
@@ -186,6 +194,7 @@ pub(crate) async fn start(
     let connection = session.connection.clone();
     let stream_id = response.stream_id;
     let reader = stream.clone();
+    let confirm = response.ack_frames.then(|| Arc::downgrade(session));
     let task = tokio::spawn(async move {
         let mut version = 0u64;
         let accepted = tokio::time::timeout(ACCEPT_TIMEOUT, PcScreenReceiver::accept(&connection, stream_id)).await;
@@ -200,11 +209,15 @@ pub(crate) async fn start(
         loop {
             match receiver.next_message().await {
                 Ok(Some(PcStreamMessage::Frame(frame))) => {
+                    let seq = frame.seq;
                     if let Ok(mut latest) = reader.latest.lock() {
                         *latest = Some(frame);
                     }
                     version = version.wrapping_add(1);
                     let _ = reader.changed.send(version);
+                    if let Some(session) = confirm.as_ref().and_then(std::sync::Weak::upgrade) {
+                        let _ = session.control.send(confirmation(stream_id, seq)).await;
+                    }
                 }
                 Ok(Some(PcStreamMessage::End { .. })) | Ok(None) => break,
                 Err(_) => break,
@@ -222,7 +235,19 @@ pub(crate) async fn start(
         stream_width: response.stream_width,
         stream_height: response.stream_height,
         max_fps: response.max_fps,
+        stream_id: response.stream_id,
+        caret: response.caret,
     })
+}
+
+/// Tell the desktop that a picture arrived.
+fn confirmation(stream_id: u32, seq: u32) -> Envelope {
+    Envelope {
+        msg_id: 0,
+        reply_to: 0,
+        status: None,
+        body: Some(envelope::Body::PcScreenAck(PcScreenAck { stream_id, seq })),
+    }
 }
 
 /// Take the stream out and ask the desktop to stop sending.
@@ -277,6 +302,7 @@ pub(crate) async fn pointer_button(
     y: f32,
     button: u32,
     down: bool,
+    tap: u32,
 ) -> Result<(), LinkError> {
     let envelope = send(PcInput {
         kind: PcInputKind::PointerButton as i32,
@@ -284,6 +310,7 @@ pub(crate) async fn pointer_button(
         y,
         button: button.clamp(1, 3),
         down,
+        tap,
         ..Default::default()
     });
     session.control.send(envelope).await.map_err(LinkError::from)

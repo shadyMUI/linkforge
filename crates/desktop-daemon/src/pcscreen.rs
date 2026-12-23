@@ -4,18 +4,26 @@
 //! Only Windows is supported. On other systems `start` answers with a clear
 //! error and the phone does not show the feature.
 //!
-//! The screen is copied with GDI into a 32-bit buffer, resized and encoded as
-//! JPEG. A picture that did not change since the last one is not sent again,
-//! so a still desktop costs almost no bandwidth. Input uses `SendInput` with
+//! The screen is copied with GDI into a 32-bit buffer in its real pixels, resized
+//! when the phone asks for less, and encoded as JPEG. A picture that did not change since the last one is not sent again,
+//! so a still desktop costs almost no bandwidth. At most two pictures are on the
+//! way at a time when the phone confirms them: a slow link shows fewer pictures
+//! instead of old ones. Input uses `SendInput` with
 //! absolute coordinates across the primary screen.
 
-use core_net::pc_channel::{PcFrame, PcScreenSender};
+use crate::caret::CaretWatcher;
+use core_net::pc_channel::{PcFrame, PcScreenSender, FRAME_HEADER};
 use core_net::Session;
-use core_proto::{ErrorCode, PcInput, PcInputKind, PcScreenRequest, PcScreenResponse, Status};
+use core_proto::{
+    envelope, Envelope, ErrorCode, PcInput, PcInputKind, PcScreenAck, PcScreenRequest,
+    PcScreenResponse, Status, MAX_VIDEO_PAYLOAD,
+};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+/// Longest edge that a phone may ask for.
+const MAX_WIDTH: u32 = 2560;
 /// Longest edge sent to the phone unless the phone asks otherwise.
 pub const DEFAULT_MAX_WIDTH: u32 = 1280;
 /// JPEG quality unless the phone asks otherwise.
@@ -39,6 +47,15 @@ pub const MOD_WIN: u32 = 8;
 /// Longest text typed in one message.
 const MAX_TEXT_BYTES: usize = 64 * 1024;
 
+/// Pictures that may be on the way before the phone confirms one.
+const MAX_UNCONFIRMED: u32 = 2;
+/// How long a missing confirmation may hold the next picture back.
+const CONFIRM_TIMEOUT: Duration = Duration::from_secs(10);
+/// Largest JPEG that fits in one frame of the stream.
+const MAX_JPEG_BYTES: usize = MAX_VIDEO_PAYLOAD - FRAME_HEADER;
+/// JPEG quality of the last try to make a picture fit.
+const LOWEST_QUALITY: u8 = 20;
+
 /// Consecutive capture failures before the stream gives up.
 const MAX_CAPTURE_FAILURES: u32 = 25;
 
@@ -59,7 +76,7 @@ impl StreamLimits {
         let max_width = if request.max_width == 0 {
             DEFAULT_MAX_WIDTH
         } else {
-            request.max_width.clamp(640, 1920)
+            request.max_width.clamp(640, MAX_WIDTH)
         };
         let quality = if request.quality == 0 {
             DEFAULT_QUALITY
@@ -252,8 +269,56 @@ pub fn parse_combo(combo: &str) -> Result<ParsedCombo, String> {
     Ok(ParsedCombo { vk, modifiers })
 }
 
+/// Pictures sent and not confirmed by the phone yet.
+///
+/// The network buffers would otherwise take several seconds of pictures on a
+/// slow link, and the phone would show the past.
+#[derive(Debug)]
+struct Confirmations {
+    stream_id: u32,
+    /// Newest picture that arrived on the phone.
+    arrived: AtomicU32,
+    changed: tokio::sync::Notify,
+}
+
+impl Confirmations {
+    fn new(stream_id: u32) -> Self {
+        Self {
+            stream_id,
+            arrived: AtomicU32::new(0),
+            changed: tokio::sync::Notify::new(),
+        }
+    }
+
+    /// Picture numbers start again with every stream, so a confirmation that
+    /// belongs to an earlier stream does not count.
+    fn note(&self, ack: &PcScreenAck) {
+        if ack.stream_id == self.stream_id {
+            self.arrived.fetch_max(ack.seq, Ordering::Relaxed);
+            self.changed.notify_one();
+        }
+    }
+
+    /// Wait until another picture may follow number `sent`.
+    ///
+    /// Confirmations travel on a reliable stream, so a late one means a slow
+    /// link. [`CONFIRM_TIMEOUT`] is long for that reason: giving up early would
+    /// fill the network with old pictures again.
+    async fn room_after(&self, sent: u32) {
+        let room = async {
+            while sent.saturating_sub(self.arrived.load(Ordering::Relaxed)) >= MAX_UNCONFIRMED {
+                self.changed.notified().await;
+            }
+        };
+        if tokio::time::timeout(CONFIRM_TIMEOUT, room).await.is_err() {
+            self.arrived.fetch_max(sent, Ordering::Relaxed);
+        }
+    }
+}
+
 /// One running screen capture task.
 struct Running {
+    confirmations: Option<Arc<Confirmations>>,
     stop: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -304,6 +369,7 @@ impl Held {
 pub struct PcRemote {
     running: Mutex<Option<Running>>,
     held: Mutex<Held>,
+    caret: CaretWatcher,
 }
 
 impl std::fmt::Debug for Running {
@@ -324,6 +390,7 @@ impl PcRemote {
     /// The link can drop in the middle of a drag. Without the release the PC
     /// would go on dragging until somebody clicks its own mouse.
     pub fn stop(&self) {
+        self.caret.stop();
         let running = self.running.lock().ok().and_then(|mut slot| slot.take());
         if let Some(running) = running {
             running.stop.store(true, Ordering::Relaxed);
@@ -364,7 +431,23 @@ impl PcRemote {
         }
         apply_input(input)?;
         held.note(input);
+        match PcInputKind::try_from(input.kind) {
+            Ok(PcInputKind::PointerButton) if input.button == 1 && !input.down => {
+                self.caret.tapped(input.tap, input.x, input.y);
+            }
+            Ok(PcInputKind::Key | PcInputKind::Text | PcInputKind::Shortcut) => self.caret.typed(),
+            _ => {}
+        }
         Ok(())
+    }
+
+    /// The phone received a picture.
+    pub fn confirm(&self, ack: &PcScreenAck) {
+        if let Ok(running) = self.running.lock() {
+            if let Some(confirmations) = running.as_ref().and_then(|task| task.confirmations.as_ref()) {
+                confirmations.note(ack);
+            }
+        }
     }
 }
 
@@ -401,6 +484,8 @@ pub struct Prepared {
     limits: StreamLimits,
     screen: (u32, u32),
     stream: (u32, u32),
+    ack_frames: bool,
+    caret: bool,
 }
 
 /// Check one phone request and open its stream, without starting the capture.
@@ -437,37 +522,50 @@ pub async fn prepare(
         limits,
         screen: (screen_width, screen_height),
         stream: (stream_width, stream_height),
+        ack_frames: request.ack_frames,
+        caret: request.caret,
     })
 }
 
 impl Prepared {
     /// Start the capture, replacing any running stream, and return the reply
     /// for the phone.
-    pub fn launch(self, remote: &PcRemote) -> PcScreenResponse {
+    pub fn launch(self, remote: &PcRemote, session: &Arc<Session>) -> PcScreenResponse {
         let Self {
             sender,
             limits,
             screen: (screen_width, screen_height),
             stream: (stream_width, stream_height),
+            ack_frames,
+            caret,
         } = self;
         remote.stop();
         let stream_id = sender.stream_id();
         let stop = Arc::new(AtomicBool::new(false));
+        let confirmations = ack_frames.then(|| Arc::new(Confirmations::new(stream_id)));
         let task = tokio::spawn(capture_loop(
             sender,
             Arc::clone(&stop),
             limits,
             (stream_width, stream_height),
+            confirmations.clone(),
         ));
         if let Ok(mut running) = remote.running.lock() {
-            *running = Some(Running { stop, task });
+            *running = Some(Running {
+                confirmations,
+                stop,
+                task,
+            });
         }
+        let caret = caret && watch_caret(remote, session, stream_id);
         tracing::info!(
             screen_width,
             screen_height,
             stream_width,
             stream_height,
             fps = limits.max_fps,
+            ack_frames,
+            caret,
             "PC screen stream started"
         );
         PcScreenResponse {
@@ -478,8 +576,34 @@ impl Prepared {
             max_fps: limits.max_fps,
             status: status(ErrorCode::Ok, ""),
             stream_id,
+            ack_frames,
+            caret,
         }
     }
+}
+
+/// Send the place of the text cursor to the phone until the stream stops.
+fn watch_caret(remote: &PcRemote, session: &Arc<Session>, stream_id: u32) -> bool {
+    let (sender, mut moves) = tokio::sync::mpsc::unbounded_channel();
+    if !remote.caret.start(stream_id, sender) {
+        return false;
+    }
+    let session = Arc::downgrade(session);
+    tokio::spawn(async move {
+        while let Some(caret) = moves.recv().await {
+            let Some(session) = session.upgrade() else {
+                break;
+            };
+            let message = Envelope {
+                body: Some(envelope::Body::PcCaret(caret)),
+                ..Default::default()
+            };
+            if session.control.send(message).await.is_err() {
+                break;
+            }
+        }
+    });
+    true
 }
 
 fn apply_input(input: &PcInput) -> Result<(), String> {
@@ -506,12 +630,17 @@ async fn capture_loop(
     stop: Arc<AtomicBool>,
     limits: StreamLimits,
     size: (u32, u32),
+    confirmations: Option<Arc<Confirmations>>,
 ) {
     let interval = Duration::from_millis((1000 / u64::from(limits.max_fps.max(1))).max(5));
     let mut seq = 0u32;
     let mut previous: Option<Vec<u8>> = None;
     let mut failures = 0u32;
     loop {
+        if let Some(confirmations) = &confirmations {
+            // Wait first and copy the screen after, so the picture is fresh.
+            confirmations.room_after(seq).await;
+        }
         if stop.load(Ordering::Relaxed) {
             break;
         }
@@ -581,30 +710,38 @@ fn encode_step(
     }
     let image = image::RgbImage::from_raw(screen_width, screen_height, raw)
         .ok_or_else(|| "screen buffer size mismatch".to_owned())?;
-    let mut jpeg = Vec::new();
-    if (screen_width, screen_height) == (stream_width, stream_height) {
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, quality);
-        encoder
-            .encode(
-                image.as_raw(),
-                screen_width,
-                screen_height,
-                image::ExtendedColorType::Rgb8,
-            )
-            .map_err(|error| format!("JPEG encoder failed: {error}"))?;
+    let jpeg = if (screen_width, screen_height) == (stream_width, stream_height) {
+        encode_jpeg(&image, quality, MAX_JPEG_BYTES)?
     } else {
         let scaled = image::imageops::thumbnail(&image, stream_width, stream_height);
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, quality);
-        encoder
+        encode_jpeg(&scaled, quality, MAX_JPEG_BYTES)?
+    };
+    Ok((image.into_raw(), Some(jpeg)))
+}
+
+/// Encode a picture in at most `limit` bytes, with less quality when needed.
+///
+/// A picture that does not fit in one frame would end the stream.
+fn encode_jpeg(image: &image::RgbImage, quality: u8, limit: usize) -> Result<Vec<u8>, String> {
+    let mut quality = quality;
+    loop {
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, quality)
             .encode(
-                scaled.as_raw(),
-                stream_width,
-                stream_height,
+                image.as_raw(),
+                image.width(),
+                image.height(),
                 image::ExtendedColorType::Rgb8,
             )
             .map_err(|error| format!("JPEG encoder failed: {error}"))?;
+        if jpeg.len() <= limit {
+            return Ok(jpeg);
+        }
+        if quality <= LOWEST_QUALITY {
+            return Err(format!("the picture is too large: {} bytes", jpeg.len()));
+        }
+        quality = quality.saturating_sub(25).max(LOWEST_QUALITY);
     }
-    Ok((image.into_raw(), Some(jpeg)))
 }
 
 #[cfg(windows)]
@@ -624,12 +761,40 @@ mod platform {
         MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
         MOUSE_EVENT_FLAGS,
     };
+    use windows::Win32::UI::HiDpi::{
+        SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+
+    /// Lets this thread see the real pixels of the screen until it is dropped.
+    ///
+    /// Without it Windows shows the daemon a smaller screen when the display
+    /// uses a scale above 100 %, and the picture is blurred before it is sent.
+    /// The threads are shared with other work, so the old mode comes back.
+    struct RealPixels(DPI_AWARENESS_CONTEXT);
+
+    impl RealPixels {
+        fn enter() -> Self {
+            // SAFETY: changes only how this thread sees the screen.
+            Self(unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) })
+        }
+    }
+
+    impl Drop for RealPixels {
+        fn drop(&mut self) {
+            if !self.0 .0.is_null() {
+                // SAFETY: puts back the mode that `enter` replaced.
+                unsafe { SetThreadDpiAwarenessContext(self.0) };
+            }
+        }
+    }
 
     const WHEEL_DELTA: f32 = 120.0;
 
-    /// Size of the primary screen in logical pixels.
+    /// Size of the primary screen in real pixels.
     pub fn screen_size() -> Option<(u32, u32)> {
+        let _real = RealPixels::enter();
         // SAFETY: GetSystemMetrics only reads a system constant.
         let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
         // SAFETY: same as above.
@@ -639,6 +804,7 @@ mod platform {
 
     /// Copy the primary screen as packed RGB, top row first.
     pub fn capture_rgb() -> Result<(u32, u32, Vec<u8>), String> {
+        let _real = RealPixels::enter();
         let (width, height) = screen_size().ok_or_else(|| "no screen".to_owned())?;
         let row_bytes = width as usize * 4;
         let buffer_bytes = row_bytes * height as usize;
@@ -1017,15 +1183,72 @@ mod tests {
             max_width: 9000,
             quality: 300,
             max_fps: 240,
+            ..Default::default()
         });
-        assert_eq!(huge, StreamLimits { max_width: 1920, quality: 90, max_fps: 30 });
+        assert_eq!(huge, StreamLimits { max_width: 2560, quality: 90, max_fps: 30 });
         let tiny = StreamLimits::from_request(&PcScreenRequest {
             stop: false,
             max_width: 10,
             quality: 1,
             max_fps: 1,
+            ..Default::default()
         });
         assert_eq!(tiny, StreamLimits { max_width: 640, quality: 30, max_fps: 1 });
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unconfirmed_pictures_hold_the_next_one_back() {
+        let ack = |stream_id, seq| PcScreenAck { stream_id, seq };
+        let confirmations = Arc::new(Confirmations::new(5));
+        let started = tokio::time::Instant::now();
+        confirmations.room_after(0).await;
+        confirmations.room_after(1).await;
+        assert_eq!(started.elapsed(), Duration::ZERO);
+
+        let waiting = tokio::spawn({
+            let confirmations = Arc::clone(&confirmations);
+            async move { confirmations.room_after(2).await }
+        });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        confirmations.note(&ack(4, 2));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!waiting.is_finished(), "a confirmation of an old stream does not count");
+        confirmations.note(&ack(5, 1));
+        waiting.await.unwrap();
+        assert_eq!(started.elapsed(), Duration::from_millis(400));
+
+        // A lost confirmation delays the stream once and does not stop it.
+        confirmations.room_after(3).await;
+        assert_eq!(started.elapsed(), Duration::from_millis(400) + CONFIRM_TIMEOUT);
+        confirmations.room_after(4).await;
+        assert_eq!(started.elapsed(), Duration::from_millis(400) + CONFIRM_TIMEOUT);
+    }
+
+    #[test]
+    fn a_picture_that_is_too_large_loses_quality() {
+        let mut noise = 1u32;
+        let image = image::RgbImage::from_fn(128, 128, |_, _| {
+            noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            image::Rgb([(noise >> 24) as u8, (noise >> 16) as u8, (noise >> 8) as u8])
+        });
+        let full = encode_jpeg(&image, 90, usize::MAX).unwrap();
+        let smaller = encode_jpeg(&image, 90, full.len() - 1).unwrap();
+        assert!(smaller.len() < full.len());
+        assert_eq!(&smaller[..2], &[0xFF, 0xD8]);
+        assert!(encode_jpeg(&image, 90, 100).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_capture_leaves_the_thread_as_it_was() {
+        use windows::Win32::UI::HiDpi::{AreDpiAwarenessContextsEqual, GetThreadDpiAwarenessContext};
+        // SAFETY: reads the mode of this thread.
+        let before = unsafe { GetThreadDpiAwarenessContext() };
+        let _ = platform::screen_size();
+        let _ = platform::capture_rgb();
+        // SAFETY: as above.
+        let same = unsafe { AreDpiAwarenessContextsEqual(before, GetThreadDpiAwarenessContext()) };
+        assert!(same.as_bool());
     }
 
     #[test]
@@ -1197,11 +1420,13 @@ mod tests {
             max_width: 640,
             quality: 50,
             max_fps: 5,
+            ack_frames: true,
+            caret: false,
         };
         // Keep the desktop session alive like the daemon does: dropping it
         // ends the control channel and closes the connection.
         let server = Arc::new(server);
-        let response = prepare(&server, &request).await.unwrap().launch(&remote);
+        let response = prepare(&server, &request).await.unwrap().launch(&remote, &server);
         let status = response.status.clone().unwrap();
         assert_eq!(status.code, ErrorCode::Ok as i32, "{}", status.message);
         assert!(response.stream_width >= 2 && response.stream_height >= 2);

@@ -85,6 +85,8 @@ impl PcScreenSender {
     /// Open the PC screen uni-stream. Every frame carries `stream_id`.
     pub async fn open(connection: &Connection, stream_id: u32) -> Result<Self, NetError> {
         let send = connection.open_uni().await.map_err(NetError::Connection)?;
+        // Replies and the text cursor go before a large picture.
+        let _ = send.set_priority(-1);
         Ok(Self { send, stream_id })
     }
 

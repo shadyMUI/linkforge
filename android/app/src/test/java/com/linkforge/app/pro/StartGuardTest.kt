@@ -37,4 +37,14 @@ class StartGuardTest {
         guard.onShizukuReady()
         assertFalse(guard.mayAutoStart())
     }
+
+    @Test
+    fun aServerThatEndsTooSoonDoesNotStartAgainByItself() {
+        assertTrue(guard.mayStartAfterEnd(StartGuard.MIN_LIFE_MS))
+        assertTrue(guard.mayAutoStart())
+        assertFalse(guard.mayStartAfterEnd(StartGuard.MIN_LIFE_MS - 1))
+        assertFalse(guard.mayAutoStart())
+        guard.reset()
+        assertTrue(guard.mayAutoStart())
+    }
 }

@@ -55,7 +55,8 @@ APK only through the store.
 
 The Android app also starts the shell server from the phone through Shizuku.
 Its classes come from `android-shell-server/src/main/java` and are compiled
-into the app APK.
+into the app APK. When the Shizuku UserService does not start within 10 s, the
+app runs `com.linkforge.shell.Main` from its own APK through Shizuku instead.
 
 ## Desktop bundle
 
@@ -361,6 +362,32 @@ repeated.
 
 Not tried: slow Wi-Fi, Word and Firefox, a PC with two monitors, turning the
 phone by hand, other keyboards than the one of LineageOS.
+
+## Device test: Shizuku after 0.1.12, 2026-12-23
+
+Redmi Note 10S (Android 17, LineageOS) with Shizuku 13.6.0 from its GitHub
+release, started as the shell user from ADB. Shizuku was removed after the test.
+
+| Check | Result |
+|---|---|
+| Not installed, not running, permission, start | Right text each time; Pro Mode runs 3 s after "Always allow" |
+| Shizuku restarted while LinkForge is open | Before: "not running" until the app was left and opened again. Now Pro Mode is back in 3 to 12 s and the PC gets the new token |
+| Shizuku restarted while LinkForge is in the background | Back 2 s after the screen lock |
+| LinkForge force stopped and opened again, APK updated | Pro Mode starts again by itself |
+| Service ended as soon as it starts | The server starts directly after 8 to 10 s |
+| Shizuku or LinkForge ended with the direct server | The server ends too (0.4 s after Shizuku) |
+| Server ended soon after a start | "Did not start" and no endless restart; "Activate" works again |
+| Phone screen on the PC | Opens without the screen-sharing request |
+
+On Android 17, Shizuku offers its service only to an app that starts or comes to
+the front. LinkForge always runs in the background, so it now asks for it with
+the same request as Shizuku's `rish`: a few times after Shizuku stops or the app
+opens, and once more at each screen lock and unlock.
+
+The ended service was forced with a script. Reports about Shizuku describe it on
+Xiaomi HyperOS (RikkaApps/Shizuku issues 2800 and 2871); no such phone was tried.
+Also not tried: starting Shizuku with wireless debugging, a phone restart, root,
+Sui and Shizuku forks.
 
 ## Missing before a public release
 

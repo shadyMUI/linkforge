@@ -66,6 +66,7 @@
     <string name="pro_error_running">Una Pro Mode precedente era ancora attiva e ora è chiusa. Riprova.</string>
     <string name="pro_error_disconnected">Il collegamento con Shizuku si è interrotto. Controlla che Shizuku sia avviato e riprova.</string>
     <string name="pro_error_no_answer">Shizuku non ha risposto. Riprova.</string>
+    <string name="pro_error_ended">Il telefono ha chiuso Pro Mode subito dopo l’avvio. Riprova.</string>
     <string name="pro_install_shizuku">Installa Shizuku</string>
     <string name="pro_open_shizuku">Apri Shizuku</string>
     <string name="pro_shizuku_title">Solo telefono (Shizuku)</string>

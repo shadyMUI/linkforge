@@ -21,6 +21,19 @@ internal class StartGuard {
         failed = true
     }
 
+    /**
+     * A server that worked has ended after [livedMs] while Shizuku still runs.
+     * False when that was too soon: a phone that closes the server each time
+     * would otherwise start and stop it forever.
+     */
+    @Synchronized
+    fun mayStartAfterEnd(livedMs: Long): Boolean {
+        if (livedMs < MIN_LIFE_MS) {
+            failed = true
+        }
+        return !failed
+    }
+
     /** The user asked for a start, or a start worked. */
     @Synchronized
     fun reset() {
@@ -39,5 +52,9 @@ internal class StartGuard {
             shizukuLost = false
             failed = false
         }
+    }
+
+    companion object {
+        const val MIN_LIFE_MS = 60_000L
     }
 }

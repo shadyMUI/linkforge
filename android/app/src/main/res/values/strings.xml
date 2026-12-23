@@ -67,6 +67,7 @@
     <string name="pro_error_running">An older Pro Mode was still running and is now closed. Try again.</string>
     <string name="pro_error_disconnected">The connection to Shizuku was lost. Check that Shizuku is running and try again.</string>
     <string name="pro_error_no_answer">Shizuku did not answer. Try again.</string>
+    <string name="pro_error_ended">The phone closed Pro Mode soon after it started. Try again.</string>
     <string name="pro_install_shizuku">Install Shizuku</string>
     <string name="pro_open_shizuku">Open Shizuku</string>
     <string name="pro_shizuku_title">Phone only (Shizuku)</string>

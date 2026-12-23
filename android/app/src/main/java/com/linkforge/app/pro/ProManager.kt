@@ -1,26 +1,31 @@
 package com.linkforge.app.pro
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.StringRes
 import com.linkforge.app.BuildConfig
 import com.linkforge.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import rikka.shizuku.Shizuku
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -75,11 +80,28 @@ class ProManager(context: Context) {
 
     private val guard = StartGuard()
 
-    /** One UserService connection; callbacks of an older one are ignored. */
-    private class Binding(val args: Shizuku.UserServiceArgs, val connection: ServiceConnection)
+    /** One start; callbacks of an older one are ignored. */
+    private class Binding(val args: Shizuku.UserServiceArgs, val connection: ServiceConnection) {
+        /** True once the UserService was given up for [DirectShell]. */
+        var direct = false
+        var process: Process? = null
+        var startedAt = 0L
+    }
 
     private val bindLock = Any()
     private var bound: Binding? = null
+
+    private val reconnectLock = Any()
+    private var reconnectJob: Job? = null
+
+    /** The user may have started Shizuku while LinkForge was in the background. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (prefs.getBoolean(KEY_AUTO, false) && _state.value.status == ProStatus.NotRunning) {
+                reconnect(SCREEN_PAUSES_MS)
+            }
+        }
+    }
 
     init {
         Shizuku.addBinderReceivedListenerSticky {
@@ -101,6 +123,10 @@ class ProManager(context: Context) {
                 _state.value = ProState(ProStatus.Denied)
             }
         }
+        appContext.registerReceiver(
+            screenReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_OFF) },
+        )
         refresh()
     }
 
@@ -130,9 +156,7 @@ class ProManager(context: Context) {
                 onTokenChanged?.invoke(null)
             }
             if (!shizukuReady()) {
-                _state.value = ProState(
-                    if (shizukuInstalled()) ProStatus.NotRunning else ProStatus.Missing,
-                )
+                reportNoShizuku()
                 return@launch
             }
             if (Shizuku.isPreV11()) {
@@ -168,6 +192,38 @@ class ProManager(context: Context) {
         }
     }
 
+    private fun reportNoShizuku() {
+        if (shizukuInstalled()) {
+            _state.value = ProState(ProStatus.NotRunning)
+            reconnect(RECONNECT_PAUSES_MS)
+        } else {
+            _state.value = ProState(ProStatus.Missing)
+        }
+    }
+
+    /**
+     * Ask Shizuku for its service a few times. The answer arrives at the
+     * binder listener. The tries end, so that a Shizuku that stays off is not
+     * woken forever; a screen lock or unlock asks again.
+     */
+    private fun reconnect(pauses: LongArray) {
+        synchronized(reconnectLock) {
+            if (pauses === SCREEN_PAUSES_MS && reconnectJob?.isActive == true) {
+                return
+            }
+            reconnectJob?.cancel()
+            reconnectJob = scope.launch {
+                for (pause in pauses) {
+                    delay(pause)
+                    if (shizukuReady() || !shizukuInstalled()) {
+                        break
+                    }
+                    ShizukuLink.request(appContext)
+                }
+            }
+        }
+    }
+
     /** Ask Shizuku for permission, then start the shell server. */
     fun activate() {
         guard.reset()
@@ -179,9 +235,7 @@ class ProManager(context: Context) {
                 return@launch
             }
             if (!shizukuReady()) {
-                _state.value = ProState(
-                    if (shizukuInstalled()) ProStatus.NotRunning else ProStatus.Missing,
-                )
+                reportNoShizuku()
                 return@launch
             }
             if (Shizuku.isPreV11()) {
@@ -267,6 +321,16 @@ class ProManager(context: Context) {
         if (!starting.compareAndSet(false, true)) {
             return
         }
+        if (!ShizukuLink.isGenuine()) {
+            Log.w(TAG, "the Shizuku service is neither shell nor root")
+            guard.onFailed()
+            _state.value = failed(R.string.pro_error_service)
+            starting.set(false)
+            if (!shizukuReady()) {
+                reportNoShizuku()
+            }
+            return
+        }
         _state.value = ProState(ProStatus.Starting)
         val token = ProShell.freshToken()
         val args = Shizuku.UserServiceArgs(
@@ -279,11 +343,11 @@ class ProManager(context: Context) {
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 // Shizuku can also call the connection of an earlier try.
-                if (!isCurrent(this)) {
+                if (!isCurrent(this) || isDirect(this)) {
                     return
                 }
                 if (service == null) {
-                    fail(this, R.string.pro_error_service)
+                    startDirect(this, token, R.string.pro_error_service)
                     return
                 }
                 val connection = this
@@ -299,49 +363,23 @@ class ProManager(context: Context) {
                             fail(connection, startError(error))
                             return@launch
                         }
-                        var probe = ProShell.Probe.NotListening
-                        for (attempt in 0 until 24) {
-                            probe = ProShell.probe(token)
-                            if (probe == ProShell.Probe.Alive) {
-                                break
-                            }
-                            delay(250)
-                        }
-                        if (probe != ProShell.Probe.Alive) {
-                            fail(
-                                connection,
-                                if (probe == ProShell.Probe.Rejected) {
-                                    R.string.pro_error_port
-                                } else {
-                                    R.string.pro_error_no_start
-                                },
-                            )
-                            return@launch
-                        }
-                        if (!isCurrent(connection)) {
-                            return@launch
-                        }
-                        prefs.edit()
-                            .putString(KEY_TOKEN, token)
-                            .putBoolean(KEY_AUTO, true)
-                            .apply()
-                        clearWatchdog()
-                        guard.reset()
-                        starting.set(false)
-                        _state.value = ProState(ProStatus.Active)
-                        onTokenChanged?.invoke(token)
+                        finishStart(connection, token, direct = false)
                     } catch (error: Exception) {
                         Log.w(TAG, "shell server start failed", error)
-                        fail(connection, R.string.pro_error_service)
+                        startDirect(connection, token, R.string.pro_error_service)
                     }
                 }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
+                if (isDirect(this)) {
+                    // The UserService was removed on purpose.
+                    return
+                }
                 if (starting.get()) {
-                    fail(this, R.string.pro_error_disconnected)
-                } else if (release(this) != null) {
-                    refresh()
+                    startDirect(this, token, R.string.pro_error_disconnected)
+                } else {
+                    onServerEnded(this)
                 }
             }
         }
@@ -350,16 +388,110 @@ class ProManager(context: Context) {
             Shizuku.bindUserService(args, connection)
         } catch (error: Exception) {
             Log.w(TAG, "Shizuku bind failed", error)
-            fail(connection, R.string.pro_error_service)
+            startDirect(connection, token, R.string.pro_error_service)
             return
         }
-        val timer = Runnable {
-            if (starting.get()) {
-                fail(connection, R.string.pro_error_no_answer)
+        val timer = Runnable { startDirect(connection, token, R.string.pro_error_no_answer) }
+        watchdog = timer
+        mainHandler.postDelayed(timer, SERVICE_TIMEOUT_MS)
+    }
+
+    /**
+     * Give up the UserService of [connection] and start the server as a plain
+     * process. [message] is shown when that does not work either.
+     */
+    private fun startDirect(connection: ServiceConnection, token: String, @StringRes message: Int) {
+        val binding = synchronized(bindLock) {
+            bound?.takeIf { it.connection === connection && !it.direct }?.also { it.direct = true }
+        } ?: return
+        clearWatchdog()
+        Log.i(TAG, "the Shizuku service did not start; starting the server directly")
+        unbind(binding)
+        scope.launch {
+            val process = try {
+                DirectShell.start(appContext.applicationInfo.sourceDir, token)
+            } catch (error: Exception) {
+                Log.w(TAG, "direct start failed", error)
+                fail(connection, message)
+                return@launch
+            }
+            val current = synchronized(bindLock) {
+                (bound === binding).also { if (it) binding.process = process }
+            }
+            if (!current) {
+                end(process)
+                return@launch
+            }
+            if (finishStart(connection, token, direct = true)) {
+                watch(connection, process)
             }
         }
-        watchdog = timer
-        mainHandler.postDelayed(timer, 15_000)
+    }
+
+    /** Look at the state again when the directly started server ends. */
+    private suspend fun watch(connection: ServiceConnection, process: Process) {
+        try {
+            runInterruptible { process.waitFor() }
+        } catch (error: RuntimeException) {
+            // Shizuku itself ended. The server notices that and ends too.
+            Log.d(TAG, "direct server not watched", error)
+            delay(OWNER_EXIT_MS)
+        }
+        onServerEnded(connection)
+    }
+
+    /** A server that worked is gone. Start it again unless that was too soon. */
+    private fun onServerEnded(connection: ServiceConnection) {
+        val binding = release(connection) ?: return
+        val lived = SystemClock.elapsedRealtime() - binding.startedAt
+        if (shizukuReady() && !guard.mayStartAfterEnd(lived)) {
+            _state.value = failed(R.string.pro_error_ended)
+        }
+        refresh()
+    }
+
+    /** Wait until the server accepts [token], then share it with the desktop. */
+    private suspend fun finishStart(
+        connection: ServiceConnection,
+        token: String,
+        direct: Boolean,
+    ): Boolean {
+        // A direct start also has to bring up its process.
+        val end = SystemClock.elapsedRealtime() + if (direct) DIRECT_START_MS else SERVICE_START_MS
+        var probe: ProShell.Probe
+        while (true) {
+            probe = ProShell.probe(token)
+            if (!isCurrent(connection) || isDirect(connection) != direct) {
+                // The other way to start took over.
+                return false
+            }
+            if (probe == ProShell.Probe.Alive || SystemClock.elapsedRealtime() > end) {
+                break
+            }
+            delay(250)
+        }
+        if (probe != ProShell.Probe.Alive) {
+            fail(
+                connection,
+                if (probe == ProShell.Probe.Rejected) {
+                    R.string.pro_error_port
+                } else {
+                    R.string.pro_error_no_start
+                },
+            )
+            return false
+        }
+        synchronized(bindLock) { bound?.startedAt = SystemClock.elapsedRealtime() }
+        prefs.edit()
+            .putString(KEY_TOKEN, token)
+            .putBoolean(KEY_AUTO, true)
+            .apply()
+        clearWatchdog()
+        guard.reset()
+        starting.set(false)
+        _state.value = ProState(ProStatus.Active)
+        onTokenChanged?.invoke(token)
+        return true
     }
 
     /**
@@ -371,9 +503,18 @@ class ProManager(context: Context) {
         val binding = release(connection) ?: return
         guard.onFailed()
         clearWatchdog()
-        unbind(binding)
+        val process = synchronized(bindLock) { binding.process }
+        if (process != null) {
+            end(process)
+        } else if (!binding.direct) {
+            unbind(binding)
+        }
         _state.value = failed(message)
         starting.set(false)
+        if (!shizukuReady()) {
+            // Shizuku ended during the start; refresh() was skipped then.
+            reportNoShizuku()
+        }
     }
 
     private fun failed(@StringRes message: Int): ProState =
@@ -388,6 +529,17 @@ class ProManager(context: Context) {
 
     private fun isCurrent(connection: ServiceConnection): Boolean =
         synchronized(bindLock) { bound?.connection === connection }
+
+    private fun isDirect(connection: ServiceConnection): Boolean =
+        synchronized(bindLock) { bound?.let { it.connection === connection && it.direct } ?: false }
+
+    private fun end(process: Process) {
+        try {
+            process.destroy()
+        } catch (error: RuntimeException) {
+            Log.d(TAG, "direct server not ended", error)
+        }
+    }
 
     /** Give up [connection]; null when it is not the current one. */
     private fun release(connection: ServiceConnection): Binding? = synchronized(bindLock) {
@@ -428,7 +580,18 @@ class ProManager(context: Context) {
         const val REQUEST_CODE = 4201
         const val PROBE_TRIES = 3
         const val PROBE_PAUSE_MS = 500L
-        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        const val SHIZUKU_PACKAGE = ShizukuLink.PACKAGE
+
+        /** A working UserService answers in about one second. */
+        const val SERVICE_TIMEOUT_MS = 10_000L
+        const val SERVICE_START_MS = 6_000L
+        const val DIRECT_START_MS = 20_000L
+        const val OWNER_EXIT_MS = 1_000L
+        val RECONNECT_PAUSES_MS =
+            longArrayOf(0, 3_000, 7_000, 10_000, 15_000, 15_000, 30_000, 40_000, 60_000, 60_000)
+
+        /** The second try is for a Shizuku app that was not running yet. */
+        val SCREEN_PAUSES_MS = longArrayOf(0, 3_000)
         const val SHIZUKU_URL = "https://shizuku.rikka.app/download/"
     }
 }

@@ -30,6 +30,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Arrays;
 
 /**
  * Entry point of the UID 2000 shell server.
@@ -71,6 +72,9 @@ public final class Main {
             Logs.error("missing or invalid --token", null);
             return;
         }
+        if (Arrays.asList(args).contains("--exit-with-stdin")) {
+            exitWithStdin();
+        }
         try {
             Looper.prepareMainLooper();
             Context context = systemContext();
@@ -78,6 +82,26 @@ public final class Main {
         } catch (Throwable error) {
             Logs.error("shell server stopped", error);
         }
+    }
+
+    /**
+     * End this process when its standard input closes. Shizuku holds the other
+     * end, so the server cannot outlive it and keep the port.
+     */
+    private static void exitWithStdin() {
+        Thread thread = new Thread(() -> {
+            try {
+                while (System.in.read() != -1) {
+                    // Nothing is sent after the token.
+                }
+            } catch (IOException error) {
+                Logs.warn("standard input failed: " + error.getMessage());
+            }
+            Logs.info("the owner is gone; stopping");
+            System.exit(0);
+        }, "lf-owner");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /**

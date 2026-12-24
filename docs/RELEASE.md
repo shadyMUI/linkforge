@@ -389,6 +389,11 @@ Xiaomi HyperOS (RikkaApps/Shizuku issues 2800 and 2871); no such phone was tried
 Also not tried: starting Shizuku with wireless debugging, a phone restart, root,
 Sui and Shizuku forks.
 
+The 0.1.13 installer was tried on 2026-12-24 in a folder of its own: a silent
+install, the same installer over the running program, and the uninstall. Not
+tried: "Update now" from 0.1.12, and the final APK on the phone, which was not
+connected; the same code was tested there the day before as version 0.1.12.
+
 ## Missing before a public release
 
 - Device verification on a Linux PC and on Android 11-16 phones.

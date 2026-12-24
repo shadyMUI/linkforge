@@ -13,12 +13,12 @@ no code-signing certificate.
 | Android APK | `android/app` | Release build, signed with the debug key |
 | `linkforge-shell.dex` | `android-shell-server` | Built, attached to the release |
 
-Every part has version `0.1.12`: the workspace `Cargo.toml`, `tauri.conf.json`,
+Every part has version `0.1.13`: the workspace `Cargo.toml`, `tauri.conf.json`,
 `apps/desktop/ui/package.json` and `android/app/build.gradle.kts` (APK
-`versionCode` 13). Raise `versionCode` too for the next APK.
+`versionCode` 14). Raise `versionCode` too for the next APK.
 
-The last published release is 0.1.12 (pre-release); its text is
-`docs/release-notes/0.1.12.md`. It has the Windows installer, the Android APK and
+The last published release is 0.1.13 (pre-release); its text is
+`docs/release-notes/0.1.13.md`. It has the Windows installer, the Android APK and
 `linkforge-shell.dex`. The Linux packages come from the Linux packages workflow
 and are not attached to that release.
 
@@ -328,7 +328,7 @@ that the phone did not open a video stream.
 Not tried: Shizuku (not on that phone), `enable-pro` over USB, pairing a new
 phone, SMS and calls (no SIM), an Android emulator, Linux.
 
-## Device test: PC control after 0.1.12, 2026-12-23
+## Device test: PC control in 0.1.13, 2026-12-23
 
 Redmi Note 10S (Android 17) and Windows 11, 1920x1080 at 125%, same Wi-Fi
 network. A Chrome window with its own profile and a local test page was the
@@ -363,7 +363,7 @@ repeated.
 Not tried: slow Wi-Fi, Word and Firefox, a PC with two monitors, turning the
 phone by hand, other keyboards than the one of LineageOS.
 
-## Device test: Shizuku after 0.1.12, 2026-12-23
+## Device test: Shizuku in 0.1.13, 2026-12-23
 
 Redmi Note 10S (Android 17, LineageOS) with Shizuku 13.6.0 from its GitHub
 release, started as the shell user from ADB. Shizuku was removed after the test.

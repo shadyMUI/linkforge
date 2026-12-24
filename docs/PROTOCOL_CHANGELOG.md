@@ -193,7 +193,7 @@ All fields are new and optional: an older peer ignores them and sends 0.
 - Local desktop IPC only: photo thumbnails travel as base64, `filesMore` is new
   in the snapshot, and the daemon refuses a request line above 64 KiB.
 
-## v1 — PC control: sharp picture and text cursor (after 0.1.12, 2026-12-23)
+## v1 — 0.1.13: PC control, sharp picture and text cursor (2026-12-23)
 
 All fields are new and optional. An older peer ignores them and sends 0, so an
 old phone with a new PC, or the reverse, works as before.
